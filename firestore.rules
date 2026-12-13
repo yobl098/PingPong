@@ -7,10 +7,12 @@ service cloud.firestore {
 
     // Compte de connexion actif, rattaché à un joueur par l'admin.
     function uidDoc() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
-    function isActivePlayer() {
-      return request.auth != null && exists(uidDoc()) && get(uidDoc()).data.active == true;
-    }
     function myPid() { return get(uidDoc()).data.pid; }
+    // Compte actif ET joueur non désactivé (pub/main/players/{pid}.active != false).
+    function isActivePlayer() {
+      return request.auth != null && exists(uidDoc()) && get(uidDoc()).data.active == true
+        && get(/databases/$(database)/documents/pub/main/players/$(myPid())).data.active != false;
+    }
 
     // ---- Comptes et identifiants ----
     match /uids/{uid} {

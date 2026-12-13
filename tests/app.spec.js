@@ -97,11 +97,13 @@ test.describe('comptes et connexion', () => {
     await createPlayer(page, 'Court', '12345');
     await expect(page.getByRole('alert').first()).toContainText('6 caractères');
     await expect(page.locator('[data-player]')).toHaveCount(0);
-    const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'court@joueurs.pingpong', password: '12345', returnSecureToken: true }),
+    const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-pingpong/accounts:query', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+      body: JSON.stringify({ returnUserInfo: true }),
     });
-    expect(r.ok).toBe(false);
+    expect(r.ok).toBe(true);
+    const { userInfo = [] } = await r.json();
+    expect(userInfo.map((u) => u.email)).toEqual([ADMIN.email]);
   });
 
   test('duplicate normalized name is refused and admin stays admin after creation', async ({ page }) => {
@@ -115,6 +117,27 @@ test.describe('comptes et connexion', () => {
     await expect(page.locator('[data-player]')).toHaveCount(1);
     await page.reload();
     await expect(page.getByText('Espace admin')).toBeVisible();
+  });
+
+  test('player credentials on the admin form end signed out on the login screen (no stale session)', async ({ page, browser }) => {
+    await seed(browser);
+    await openApp(page, 'admin-login');
+    await page.getByLabel('E-mail', { exact: true }).fill('younes@joueurs.pingpong');
+    await page.getByLabel('Mot de passe', { exact: true }).fill('secret1');
+    await page.getByRole('button', { name: 'Connexion admin' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
+    await expect.poll(() => page.evaluate(() => window.PP.data.auth.currentUser)).toBeNull();
+    await expect(page.locator('#hello')).toHaveCount(0);
+    await expect(page.locator('#admin-login-form')).toBeVisible();
+  });
+
+  test('one-time password box can be dismissed', async ({ page }) => {
+    await adminLogin(page);
+    await createPlayer(page, 'Zed', 'secret1');
+    await expect(page.getByText('À transmettre au joueur')).toBeVisible();
+    await expect(page.locator('.once .credit')).toHaveCount(0);
+    await page.getByRole('button', { name: 'OK, transmis' }).click();
+    await expect(page.locator('.once')).toHaveCount(0);
   });
 
   test('admin password is a password field and wrong admin login is refused', async ({ page }) => {
@@ -141,6 +164,9 @@ test.describe('comptes et connexion', () => {
     await playerLogin(pl, 'Younes', 'newpass2');
     await expect(pl.getByText('Salut Younès')).toBeVisible();
     await pl.getByRole('button', { name: 'Se déconnecter' }).click();
+    // e-mail de remplacement : séparateur « . » (impossible dans un loginId)
+    const logins = await (await fetch('http://127.0.0.1:8080/v1/projects/demo-pingpong/databases/(default)/documents/logins/younes', { headers: { authorization: 'Bearer owner' } })).json();
+    expect(logins.fields.email.stringValue).toBe('younes.2@joueurs.pingpong');
 
     // L'ancien compte Auth existe encore mais son uids/* est inactif : il est rejeté.
     const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key', {

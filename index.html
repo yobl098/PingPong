@@ -45,6 +45,7 @@ h1 b { color: var(--accent); font-weight: 900; }
 main { padding: 8px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
 .credit { color: var(--muted); font-size: 12px; }
+.muted { color: var(--muted); font-size: 12px; }
 .banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
 .card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; font-style: italic; text-transform: uppercase; }
@@ -360,7 +361,7 @@ try {
   D.app = app; D.auth = auth; D.db = db;
 
   // ---- Noms ----
-  D.normalizeName = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
+  D.normalizeName = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().trim().replace(/\s+/g, ' ');
   D.loginIdFor = (name) => D.normalizeName(name).replace(/[^a-z0-9]/g, '');
   const needLoginId = (name) => {
@@ -372,8 +373,12 @@ try {
   const EMAIL_DOMAIN = '@joueurs.pingpong';
 
   // ---- Session ----
+  const BAD_CREDENTIALS = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'];
   const authError = (e) => {
-    if (e && typeof e.code === 'string' && e.code.startsWith('auth/')) return new Error(NAME_OR_PASSWORD_ERROR);
+    const c = e && e.code;
+    if (BAD_CREDENTIALS.includes(c)) return new Error(NAME_OR_PASSWORD_ERROR);
+    if (c === 'auth/network-request-failed') return new Error('Pas de connexion, réessaie');
+    if (c === 'auth/too-many-requests') return new Error("Trop d'essais, attends un peu");
     return e;
   };
   async function resolveRole(user) {
@@ -389,7 +394,14 @@ try {
       return { role: null };
     }
   }
-  D.onSession = (cb) => A.onAuthStateChanged(auth, async (user) => cb(await resolveRole(user)));
+  // Un événement plus récent invalide les résolutions en cours (évite qu'un rôle périmé écrase le nouveau).
+  let sessionSeq = 0;
+  D.onSession = (cb) => A.onAuthStateChanged(auth, async (user) => {
+    const seq = ++sessionSeq;
+    const r = await resolveRole(user);
+    if (seq !== sessionSeq || (auth.currentUser && auth.currentUser.uid) !== (user && user.uid)) return;
+    cb(r);
+  });
   D.logout = () => A.signOut(auth);
 
   D.playerLogin = async (name, password) => {
@@ -397,6 +409,8 @@ try {
     if (!loginId || !password) throw new Error(NAME_OR_PASSWORD_ERROR);
     const l = await F.getDoc(doc('logins', loginId));
     if (!l.exists()) throw new Error(NAME_OR_PASSWORD_ERROR);
+    const pp = await F.getDoc(doc('pub', 'main', 'players', l.data().pid));
+    if (!pp.exists() || pp.data().active === false) throw new Error(NAME_OR_PASSWORD_ERROR);
     let cred;
     try { cred = await A.signInWithEmailAndPassword(auth, l.data().email, password); } catch (e) { throw authError(e); }
     const r = await resolveRole(cred.user);
@@ -427,14 +441,14 @@ try {
     }
     return creatorAuth;
   }
+  // Crée le compte Auth ; l'instance « creator » reste connectée jusqu'à finishAccount (pour pouvoir le supprimer).
   async function makeAccount(email, password) {
     const ca = await creator();
-    try {
-      const cred = await A.createUserWithEmailAndPassword(ca, email, password);
-      return cred.user.uid;
-    } finally {
-      await A.signOut(ca);
-    }
+    return (await A.createUserWithEmailAndPassword(ca, email, password)).user;
+  }
+  async function finishAccount(user, committed) {
+    try { if (!committed) await A.deleteUser(user); } catch (e) { console.error('Compte orphelin non supprimé', e); }
+    try { await A.signOut(await creator()); } catch (e) { console.error(e); }
   }
   const checkPassword = (pw) => {
     if (typeof pw !== 'string' || pw.length < 6) throw new Error('Le mot de passe doit faire au moins 6 caractères');
@@ -447,12 +461,22 @@ try {
     if ((await F.getDoc(doc('logins', loginId))).exists()) throw new Error('Ce nom existe déjà');
     const pid = window.PP.logic.newPid();
     const email = loginId + EMAIL_DOMAIN;
-    const uid = await makeAccount(email, password);
-    const b = F.writeBatch(db);
-    b.set(doc('pub', 'main', 'players', pid), { name: clean, active: true });
-    b.set(doc('logins', loginId), { pid, email });
-    b.set(doc('uids', uid), { pid, active: true });
-    await b.commit();
+    let user;
+    try { user = await makeAccount(email, password); } catch (e) {
+      if (e && e.code === 'auth/email-already-in-use') throw new Error('Ce nom existe déjà');
+      throw e;
+    }
+    let committed = false;
+    try {
+      const b = F.writeBatch(db);
+      b.set(doc('pub', 'main', 'players', pid), { name: clean, active: true });
+      b.set(doc('logins', loginId), { pid, email });
+      b.set(doc('uids', user.uid), { pid, active: true });
+      await b.commit();
+      committed = true;
+    } finally {
+      await finishAccount(user, committed);
+    }
     return pid;
   };
 
@@ -463,16 +487,29 @@ try {
     const loginDoc = ls.docs[0];
     const loginId = loginDoc.id;
     const cur = loginDoc.data().email;
-    const suffix = cur.startsWith(loginId) && cur.endsWith(EMAIL_DOMAIN) ? cur.slice(loginId.length, -EMAIL_DOMAIN.length) : '';
-    const n = (Number(suffix) || 1) + 1;
-    const email = loginId + n + EMAIL_DOMAIN;
+    // e-mails de remplacement : <loginId>.<n>@… (le point ne peut pas figurer dans un loginId)
+    const m = cur.startsWith(loginId + '.') && cur.endsWith(EMAIL_DOMAIN) ? Number(cur.slice(loginId.length + 1, -EMAIL_DOMAIN.length)) : 1;
+    let n = (m || 1) + 1;
     const olds = await F.getDocs(F.query(F.collection(db, 'uids'), F.where('pid', '==', pid)));
-    const uid = await makeAccount(email, newPassword);
-    const b = F.writeBatch(db);
-    olds.forEach((d) => b.update(d.ref, { active: false }));
-    b.set(doc('uids', uid), { pid, active: true });
-    b.update(loginDoc.ref, { email });
-    await b.commit();
+    let user, email;
+    for (let tries = 0; ; tries++, n++) {
+      email = loginId + '.' + n + EMAIL_DOMAIN;
+      try { user = await makeAccount(email, newPassword); break; } catch (e) {
+        if (e && e.code === 'auth/email-already-in-use' && tries < 4) continue;
+        throw e;
+      }
+    }
+    let committed = false;
+    try {
+      const b = F.writeBatch(db);
+      olds.forEach((d) => b.update(d.ref, { active: false }));
+      b.set(doc('uids', user.uid), { pid, active: true });
+      b.update(loginDoc.ref, { email });
+      await b.commit();
+      committed = true;
+    } finally {
+      await finishAccount(user, committed);
+    }
   };
 
   D.setPlayerActive = (pid, active) => F.updateDoc(doc('pub', 'main', 'players', pid), { active: !!active });
@@ -484,18 +521,23 @@ try {
 
   // ---- Écoutes ----
   const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  D.watchPlayers = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'players'), (s) => cb(snapList(s)));
-  D.watchTournaments = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments'), (s) => cb(snapList(s)));
+  // En cas d'erreur d'écoute : on journalise et on garde les dernières données (pas de rappel de cb).
+  const onErr = (what) => (e) => console.error('Écoute interrompue : ' + what, e);
+  D.watchPlayers = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'players'), (s) => cb(snapList(s)), onErr('players'));
+  D.watchTournaments = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments'), (s) => cb(snapList(s)), onErr('tournaments'));
   D.watchMatches = (tid, cb) =>
-    F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), (s) => cb(snapList(s)));
-  // Pas de collectionGroup (les règles ne l'autorisent pas) : une écoute par tournoi. cb({ [tid]: matches[] }).
+    F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), (s) => cb(snapList(s)), onErr('matches ' + tid));
+  // Pas de collectionGroup (les règles ne l'autorisent pas) : une écoute par tournoi.
+  // cb({ [tid]: matches[] }) n'est appelé que lorsque tous les tournois listés ont répondu.
   D.watchAllMatches = (cb) => {
     const subs = {}, byT = {};
+    let ids = new Set();
+    const emit = () => { if ([...ids].every((id) => id in byT)) cb({ ...byT }); };
     const stopT = D.watchTournaments((ts) => {
-      const ids = new Set(ts.map((t) => t.id));
+      ids = new Set(ts.map((t) => t.id));
       for (const id of Object.keys(subs)) if (!ids.has(id)) { subs[id](); delete subs[id]; delete byT[id]; }
-      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { byT[id] = ms; cb({ ...byT }); });
-      cb({ ...byT });
+      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { byT[id] = ms; emit(); });
+      emit();
     });
     return () => { stopT(); Object.values(subs).forEach((u) => u()); };
   };
@@ -555,20 +597,21 @@ try {
       h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
 
   UI.adminPlayersSection = () => {
+    const okBtn = () => h('button', { class: 'btn ghost small', type: 'button', id: 'once-ok', onclick: () => once.replaceChildren() }, 'OK, transmis');
     const sec = h('section', { class: 'card', id: 'players-section' }, h('h2', null, 'Joueurs'));
     const err = errorBox();
     const once = h('div', { id: 'once' });
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Créer le compte');
     const form = h('form', { id: 'create-player-form' },
       field('new-name', 'Nom', { type: 'text', autocomplete: 'off', required: true }),
-      field('new-pass', 'Mot de passe (6 caractères min.)', { type: 'text', autocomplete: 'off', autocapitalize: 'none' }),
+      field('new-pass', 'Mot de passe (6 caractères min.)', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
       err, btn);
     form.addEventListener('submit', guarded(btn, err, async () => {
       const name = form.querySelector('#new-name').value.trim();
       const pw = form.querySelector('#new-pass').value;
       await D.createPlayer(name, pw);
       once.replaceChildren(h('div', { class: 'once ok' }, 'Compte de ' + name + ' créé',
-        h('div', null, name + ' · ' + pw), h('div', { class: 'credit' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.')));
+        h('div', null, name + ' · ' + pw), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
       form.reset();
     }));
     const list = h('div', { id: 'players-list' });
@@ -576,14 +619,14 @@ try {
       players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       list.replaceChildren(...players.map((p) => {
         const msg = errorBox();
-        const pw = h('input', { type: 'text', 'aria-label': 'Nouveau mot de passe de ' + p.name, autocomplete: 'off', autocapitalize: 'none' });
+        const pw = h('input', { type: 'text', 'aria-label': 'Nouveau mot de passe de ' + p.name, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
         const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
         const reset = h('form', { hidden: true, class: 'row' }, pw, ok);
         reset.addEventListener('submit', guarded(ok, msg, async () => {
           const v = pw.value;
           await D.resetPlayerPassword(p.id, v);
           once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau mot de passe de ' + p.name,
-            h('div', null, p.name + ' · ' + v), h('div', { class: 'credit' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.')));
+            h('div', null, p.name + ' · ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
           reset.hidden = true; pw.value = '';
         }));
         return h('div', null,

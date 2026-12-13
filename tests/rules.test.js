@@ -31,7 +31,9 @@ async function seed(tournamentStatus = 'live') {
     await db.doc('uids/ub').set({ pid: 'pb', active: true });
     await db.doc('uids/uc').set({ pid: 'pc', active: true });
     await db.doc('uids/uold').set({ pid: 'pa', active: false });
-    await db.doc('pub/main/players/pa').set({ name: 'A', active: true });
+    for (const [pid, name] of [['pa', 'A'], ['pb', 'B'], ['pc', 'C'], ['pd', 'D']]) {
+      await db.doc('pub/main/players/' + pid).set({ name, active: true });
+    }
     await db.doc(T).set({ name: 'T', status: tournamentStatus, format: 'elim', setsToWin: 2 });
     await db.doc(M('g1')).set(todo({ pool: 'A' }));
     await db.doc(M('g2')).set(todo({ pool: 'A', status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
@@ -100,6 +102,15 @@ test('entry: unauthenticated denied', async () => {
 
 test('entry: replaced account (active == false) denied', async () => {
   await assertFails(as('uold').doc(M('g1')).update(entry()));
+});
+
+test('deactivated player (pub players active false, uids active true) cannot enter, confirm or contest', async () => {
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc('pub/main/players/pb').update({ active: false }));
+  await assertFails(as('ub').doc(M('g1')).update(entry({ enteredBy: 'pb', winner: 'pb' })));
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'todo', sets: [], enteredBy: null, winner: null }));
+  // le joueur resté actif n'est pas affecté
+  await assertSucceeds(as('ua').doc(M('g1')).update(entry()));
 });
 
 test('entry: tournament not live denied', async () => {
