@@ -10,6 +10,7 @@ module.exports = defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     viewport: { width: 375, height: 700 },
+    serviceWorkers: 'block', // les tests hors ligne l'autorisent explicitement sur leur propre contexte
     ...(process.env.PW_CHROMIUM ? { launchOptions: { executablePath: process.env.PW_CHROMIUM } } : {}),
   },
   // Serveur statique local pour index.html (devDependency serve-handler).

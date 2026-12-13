@@ -493,6 +493,66 @@ test.describe('espace admin', () => {
   });
 });
 
+// ---- Task 9 : hors ligne et écran d'accueil iPhone ----
+test.describe('hors ligne et écran d’accueil', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const root = path.join(__dirname, '..');
+
+  test('APP_VERSION / APP_DATE and CACHE_NAME stay in sync', async () => {
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    const version = /APP_VERSION = '([^']+)'/.exec(html)[1];
+    const [, dd, mm, yyyy] = /APP_DATE = '(\d{2})\/(\d{2})\/(\d{4})'/.exec(html);
+    expect(/CACHE_NAME = '([^']+)'/.exec(sw)[1]).toBe('pingpong-v' + version + '-' + yyyy + mm + dd);
+    expect(/FIREBASE_VERSION = '([^']+)'/.exec(sw)[1]).toBe(/FIREBASE_VERSION = '([^']+)'/.exec(html)[1]);
+  });
+
+  test('home screen metas and 180x180 apple-touch-icon', async ({ page }) => {
+    await openApp(page);
+    const meta = (n) => page.locator('meta[name="' + n + '"]').getAttribute('content');
+    expect(await meta('apple-mobile-web-app-capable')).toBe('yes');
+    expect(await meta('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
+    expect(await meta('apple-mobile-web-app-title')).toBe('PingPong');
+    expect(await meta('theme-color')).toBe('#0b0f19');
+    expect(await meta('viewport')).toContain('viewport-fit=cover');
+    const href = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+    expect(href).toMatch(/^data:image\/png;base64,/);
+    const png = Buffer.from(href.split(',')[1], 'base64');
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
+    await expect(page.locator('header svg.logo use')).toHaveAttribute('href', '#pp-icon');
+  });
+
+  test('offline banner follows navigator.onLine', async ({ page, context }) => {
+    await openApp(page);
+    await expect(page.locator('#offline-banner')).toBeHidden();
+    await context.setOffline(true);
+    await expect(page.locator('#offline-banner')).toHaveText('Hors ligne');
+    await expect(page.locator('#offline-banner')).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.locator('#offline-banner')).toBeHidden();
+  });
+
+  test('second visit offline: the app shell loads from the service worker cache with the banner', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' });
+    const page = await ctx.newPage();
+    await openApp(page, '', { sw: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true))).toBeTruthy();
+    const cached = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map((r) => r.url));
+    expect(cached.some((u) => u.endsWith('/index.html'))).toBe(true);
+    expect(cached.filter((u) => u.startsWith('https://www.gstatic.com/firebasejs/')).length).toBe(3);
+    await ctx.setOffline(true);
+    await page.reload();
+    await expect(page.locator('h1')).toContainText('PingPong');
+    await expect(page.locator('#offline-banner')).toBeVisible();
+    await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
+    await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
+    await ctx.close();
+  });
+});
+
 // ---- Task 8 : espace joueur et affichage public ----
 test.describe('espace joueur', () => {
   test.beforeEach(async () => {
@@ -593,6 +653,48 @@ test.describe('espace joueur', () => {
     await expect(pa.locator('[data-general="' + B + '"]')).toContainText('495');
     await expect(pa.locator('[data-general="' + A + '"]')).toContainText('1–0');
     await expect(pa.getByRole('link', { name: /Comment ça marche/ })).toHaveAttribute('href', '#regles');
+  });
+
+  test('offline score is synced', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2 });
+    const m = matches[0];
+    const A = names[m.p1];
+    const ctx = await browser.newContext();
+    const pa = await ctx.newPage();
+    await openApp(pa);
+    await pa.getByLabel('Nom', { exact: true }).fill(A);
+    await pa.getByLabel('Mot de passe', { exact: true }).fill('secret' + A.replace('Joueur', ''));
+    await pa.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+    await expect(pa.locator('#hello')).toHaveText('Salut ' + A);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await expect(pa.locator('[data-set="1"][data-side="a"]')).toBeVisible();
+    const writes = [];
+    pa.on('request', (r) => { if (r.method() === 'POST' && /Firestore\/Write\/channel/.test(r.url()) && /pending/.test(r.postData() || '')) writes.push(r.url()); });
+    await ctx.setOffline(true);
+    await expect(pa.locator('#offline-banner')).toBeVisible();
+    await fillSets(pa, [[11, 8], [11, 6], [11, 5]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    // hors ligne : rien n'est parti, le serveur voit toujours le match « à jouer »
+    expect(writes).toHaveLength(0);
+    const admin = await browser.newContext();
+    const ap = await admin.newPage();
+    await adminLogin(ap);
+    // lecture admin directe sur le serveur (jamais depuis le cache local)
+    const serverMatch = () => ap.evaluate(async ({ tid, mid, cdn }) => {
+      const F = await import(cdn + 'firebase-firestore.js');
+      return (await F.getDocFromServer(F.doc(window.PP.data.db, 'pub', 'main', 'tournaments', tid, 'matches', mid))).data();
+    }, { tid, mid: m.id, cdn: 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/' });
+    expect(await serverMatch()).toMatchObject({ status: 'todo', enteredBy: null });
+    await ctx.setOffline(false);
+    await expect(pa.locator('#pending-note')).toHaveText(/En attente de/);
+    await expect(pa.locator('#score-error')).toHaveCount(0);
+    await expect.poll(async () => (await serverMatch()).status, { timeout: 20000 }).toBe('pending');
+    const after = await serverMatch();
+    expect(after).toMatchObject({ status: 'pending', enteredBy: m.p1, winner: m.p1, sets: [{ a: 11, b: 8 }, { a: 11, b: 6 }, { a: 11, b: 5 }] });
+    // une seule écriture du score (pas de doublon au retour du réseau)
+    expect(writes.length).toBe(1);
+    await admin.close();
+    await ctx.close();
   });
 
   test('no Saisir button on matches of other players; nav links', async ({ browser }) => {
