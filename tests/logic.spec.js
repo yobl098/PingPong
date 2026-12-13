@@ -52,3 +52,27 @@ test('matchOutcome rejects no winner, extra set, invalid set, empty', async ({ p
   }
   expect((await outcome(page, [[11, 5], [11, 5], [11, 5]], 2)).error).toBe('Set joué après la victoire');
 });
+
+test('matchOutcome fails closed on bad setsToWin', async ({ page }) => {
+  for (const n of [1, 4, 0, '2', null]) {
+    const r = await page.evaluate((n) => PP.logic.matchOutcome([{ a: 11, b: 5 }, { a: 11, b: 5 }], n), n);
+    expect(r, String(n)).toMatchObject({ ok: false, setsA: 0, setsB: 0 });
+    expect(r.error.length).toBeGreaterThan(0);
+  }
+});
+
+test('matchOutcome fails closed when sets is not an array', async ({ page }) => {
+  for (const s of [null, undefined, 'abc', { length: 2 }, 5]) {
+    const r = await page.evaluate((s) => PP.logic.matchOutcome(s, 2), s);
+    expect(r, JSON.stringify(s)).toMatchObject({ ok: false, setsA: 0, setsB: 0 });
+    expect(r.error.length).toBeGreaterThan(0);
+  }
+});
+
+test('matchOutcome fails closed on malformed set entries', async ({ page }) => {
+  for (const e of [null, 5, 'x', [11, 5], { a: 11 }, { a: '11', b: 5 }, { a: 11, b: null }]) {
+    const r = await page.evaluate((e) => PP.logic.matchOutcome([e], 2), e);
+    expect(r, JSON.stringify(e)).toMatchObject({ ok: false, setsA: 0, setsB: 0 });
+    expect(r.error.length).toBeGreaterThan(0);
+  }
+});

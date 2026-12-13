@@ -78,6 +78,14 @@ PP.logic.validateSet = function (a, b) {
 };
 
 PP.logic.matchOutcome = function (sets, setsToWin) {
+  const bad = (error) => ({ ok: false, error, setsA: 0, setsB: 0 });
+  if (setsToWin !== 2 && setsToWin !== 3) return bad('Nombre de sets gagnants invalide : 2 ou 3 attendus');
+  if (!Array.isArray(sets)) return bad('Liste de sets invalide');
+  for (const s of sets) {
+    if (!s || typeof s !== 'object' || typeof s.a !== 'number' || typeof s.b !== 'number') {
+      return bad('Set invalide : un score numérique est attendu');
+    }
+  }
   let setsA = 0, setsB = 0;
   for (let i = 0; i < sets.length; i++) {
     if (setsA === setsToWin || setsB === setsToWin) {
