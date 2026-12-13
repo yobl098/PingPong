@@ -49,6 +49,8 @@ h1 b { color: var(--accent); font-weight: 900; }
 .logo { border-radius: 8px; flex: none; }
 .offline-banner { background: var(--live); color: #fff; font-weight: 800; text-align: center; padding: 8px 14px; margin: 0 -16px; }
 .offline-banner[hidden] { display: none; }
+.update-banner { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; background: var(--accent); color: #000; font-weight: 800; padding: 8px 14px; margin: 0 -16px; }
+.update-banner .btn { min-height: 44px; width: auto; padding: 0 16px; background: #000; color: var(--accent); }
 main { padding: 8px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
 .credit { color: var(--muted); font-size: 12px; }
@@ -535,7 +537,25 @@ document.getElementById('version-pill').textContent = 'v' + APP_VERSION + ' · '
 // Service worker : https ou localhost uniquement (exigé par les navigateurs). Aussi actif avec ?emulator=1
 // (localhost) : c'est ce qui permet de tester le vrai cache hors ligne.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.error('Service worker non enregistré', e));
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch((e) => console.error('Service worker non enregistré', e));
+  // Nouvelle version prête : bandeau non bloquant, jamais de rechargement automatique.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || document.getElementById('update-banner')) return;
+    const b = document.createElement('div');
+    b.id = 'update-banner';
+    b.className = 'update-banner';
+    b.setAttribute('role', 'status');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn';
+    btn.textContent = 'Recharger';
+    btn.addEventListener('click', () => location.reload());
+    b.append('Nouvelle version disponible · ', btn);
+    document.body.prepend(b);
+  });
 }
 
 const emulator = new URLSearchParams(location.search).get('emulator') === '1';
@@ -1566,8 +1586,13 @@ try {
       };
       add.addEventListener('click', () => { draft.push(['', '']); drawRows(); });
       const send = h('button', { class: 'btn', type: 'submit' }, 'Envoyer');
+      const offNote = h('div', { class: 'muted', id: 'offline-send-note', role: 'status' }, 'Hors ligne : envoi dès le retour du réseau');
+      const syncNote = () => { offNote.hidden = navigator.onLine; };
+      syncNote();
+      window.addEventListener('online', syncNote);
+      window.addEventListener('offline', syncNote);
       const form = h('form', { class: 'card', id: 'score-form' },
-        h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), rowsBox, add, err, send);
+        h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), rowsBox, add, err, send, offNote);
       form.addEventListener('submit', guarded(send, err, async () => {
         const sets = parse();
         const out = L.matchOutcome(sets, t.setsToWin);

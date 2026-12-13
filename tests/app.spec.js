@@ -534,13 +534,20 @@ test.describe('hors ligne et écran d’accueil', () => {
     await expect(page.locator('#offline-banner')).toBeHidden();
   });
 
+  const expectedCache = (() => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'sw.js'), 'utf8');
+    return /const CACHE_NAME = '([^']+)'/.exec(src)[1];
+  })();
+
   test('second visit offline: the app shell loads from the service worker cache with the banner', async ({ browser }) => {
     const ctx = await browser.newContext({ serviceWorkers: 'allow' });
     const page = await ctx.newPage();
     await openApp(page, '', { sw: true });
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true))).toBeTruthy();
-    const cached = await page.evaluate(async () => (await (await caches.open((await caches.keys())[0])).keys()).map((r) => r.url));
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    const keys = await page.evaluate(() => caches.keys());
+    expect(keys).toEqual([expectedCache]);
+    const cached = await page.evaluate(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url), expectedCache);
     expect(cached.some((u) => u.endsWith('/index.html'))).toBe(true);
     expect(cached.filter((u) => u.startsWith('https://www.gstatic.com/firebasejs/')).length).toBe(3);
     await ctx.setOffline(true);
@@ -549,6 +556,59 @@ test.describe('hors ligne et écran d’accueil', () => {
     await expect(page.locator('#offline-banner')).toBeVisible();
     await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
     await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('navigations are network-first: a changed index.html shows on reload; offline still works; update banner', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' });
+    const page = await ctx.newPage();
+    await openApp(page, '', { sw: true });
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    // le serveur change : la page contient maintenant un marqueur
+    let serveNew = true;
+    await ctx.route(/\/index\.html/, async (route) => {
+      if (!serveNew) return route.fallback();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('</body>', '<p id="marker-v2">v2</p></body>') });
+    });
+    await page.reload();
+    await expect(page.locator('#marker-v2')).toHaveCount(1);
+    // hors ligne : la dernière version reçue est servie depuis le cache
+    serveNew = false;
+    await ctx.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#marker-v2')).toHaveCount(1);
+    await expect(page.locator('h1')).toContainText('PingPong');
+    await ctx.setOffline(false);
+    // nouveau sw.js (autre CACHE_NAME) : bandeau non bloquant, pas de rechargement automatique
+    await page.evaluate(() => { window.__noReload = true; });
+    // nouveau sw.js (octets différents) : le serveur statique lit le fichier à chaque requête
+    const swPath = require('path').join(__dirname, '..', 'sw.js');
+    const swOriginal = require('fs').readFileSync(swPath, 'utf8');
+    try {
+      require('fs').writeFileSync(swPath, swOriginal + '\n// test: nouvelle version\n');
+      await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+      await expect(page.locator('#update-banner')).toContainText('Nouvelle version disponible');
+      expect(await page.evaluate(() => window.__noReload)).toBe(true);
+    } finally {
+      require('fs').writeFileSync(swPath, swOriginal);
+    }
+    await ctx.close();
+  });
+
+  test('network timeout falls back to the cache (~3 s)', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' });
+    const page = await ctx.newPage();
+    await openApp(page, '', { sw: true });
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await ctx.route(/\/index\.html/, async (route) => {
+      await new Promise((r) => setTimeout(r, 8000));
+      await route.abort().catch(() => {});
+    });
+    const t0 = Date.now();
+    await page.reload();
+    await expect(page.locator('h1')).toContainText('PingPong');
+    expect(Date.now() - t0).toBeLessThan(7000);
     await ctx.close();
   });
 });
@@ -672,6 +732,7 @@ test.describe('espace joueur', () => {
     pa.on('request', (r) => { if (r.method() === 'POST' && /Firestore\/Write\/channel/.test(r.url()) && /pending/.test(r.postData() || '')) writes.push(r.url()); });
     await ctx.setOffline(true);
     await expect(pa.locator('#offline-banner')).toBeVisible();
+    await expect(pa.locator('#offline-send-note')).toHaveText('Hors ligne : envoi dès le retour du réseau');
     await fillSets(pa, [[11, 8], [11, 6], [11, 5]]);
     await pa.getByRole('button', { name: 'Envoyer' }).click();
     // hors ligne : rien n'est parti, le serveur voit toujours le match « à jouer »

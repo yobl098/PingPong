@@ -8,7 +8,7 @@ const SHELL_URLS = ['./', './index.html'];
 const PRECACHE = [...SHELL_URLS, ...FIREBASE_URLS];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -19,19 +19,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const NAV_TIMEOUT_MS = 3000;
+
+// Navigation : réseau d'abord (3 s max) pour que l'app installée reste à jour ; cache en secours hors ligne.
+async function navigate(req) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), NAV_TIMEOUT_MS);
+  try {
+    const res = await fetch(req, { signal: ctrl.signal });
+    if (res.ok && res.type === 'basic') {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put('./index.html', res.clone());
+    }
+    return res;
+  } catch (e) {
+    const cache = await caches.open(CACHE_NAME);
+    return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || Response.error();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Les modules Firebase (CDN, version figée) : cache-first. Les appels Firestore/Auth (API) ne sont jamais interceptés.
+  // Modules Firebase (CDN, version figée) : cache-first. Les appels Firestore/Auth (API) ne sont jamais interceptés.
   if (FIREBASE_URLS.includes(url.origin + url.pathname)) {
-    event.respondWith(caches.match(req.url).then((hit) => hit || fetch(req)));
+    event.respondWith(caches.open(CACHE_NAME).then((c) => c.match(req.url)).then((hit) => hit || fetch(req)));
     return;
   }
-  // Page de l'app : cache-first, sans tenir compte de ?emulator=1 ni du #hash.
-  if (url.origin === self.location.origin && req.mode === 'navigate') {
-    event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./index.html')).then((hit) => hit || fetch(req))
-    );
-  }
+  // Page de l'app : réseau d'abord.
+  if (url.origin === self.location.origin && req.mode === 'navigate') event.respondWith(navigate(req));
 });
