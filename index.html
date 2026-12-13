@@ -67,6 +67,26 @@ input:focus { outline: 2px solid var(--accent); }
 .row .name { flex: 1; font-weight: 800; text-transform: uppercase; min-width: 120px; }
 .row.off .name { color: var(--muted); text-decoration: line-through; }
 .once { border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin: 8px 0; }
+.tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.tabs a { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 13px; text-transform: uppercase; }
+.tabs a.on { border-color: var(--accent); color: var(--accent); }
+select { width: 100%; min-height: 48px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; }
+select:focus { outline: 2px solid var(--accent); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; text-transform: uppercase; }
+.check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--accent); }
+.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; border: 1px solid var(--line); color: var(--muted); }
+.pill.live { color: var(--live); border-color: var(--live); }
+.pill.pending { color: var(--accent); border-color: var(--accent); }
+.pill.done { color: var(--up); border-color: var(--up); }
+.match { padding: 10px 0; border-top: 1px solid var(--line); }
+.match .vs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.match .names { flex: 1; font-weight: 800; text-transform: uppercase; min-width: 150px; }
+.match .score { font-style: italic; font-weight: 900; color: var(--accent); }
+.setrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.setrow input { width: 72px; text-align: center; font-weight: 900; font-size: 18px; }
+.sub { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 0; font-weight: 800; }
+a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; text-transform: uppercase; }
+.btn + .btn { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -379,7 +399,7 @@ try {
     if (BAD_CREDENTIALS.includes(c)) return new Error(NAME_OR_PASSWORD_ERROR);
     if (c === 'auth/network-request-failed') return new Error('Pas de connexion, réessaie');
     if (c === 'auth/too-many-requests') return new Error("Trop d'essais, attends un peu");
-    return e;
+    return new Error('Une erreur est survenue, réessaie');
   };
   async function resolveRole(user) {
     if (!user) return { role: null };
@@ -513,42 +533,143 @@ try {
   };
 
   D.setPlayerActive = (pid, active) => F.updateDoc(doc('pub', 'main', 'players', pid), { active: !!active });
-  D.renamePlayer = (pid, name) => {
+  D.renamePlayer = async (pid, name) => {
     const clean = String(name || '').trim().replace(/\s+/g, ' ');
-    needLoginId(clean);
-    return F.updateDoc(doc('pub', 'main', 'players', pid), { name: clean });
+    const loginId = needLoginId(clean);
+    const l = await F.getDoc(doc('logins', loginId));
+    if (l.exists() && l.data().pid !== pid) throw new Error('Ce nom existe déjà');
+    const others = await F.getDocs(F.collection(db, 'pub', 'main', 'players'));
+    if (others.docs.some((d) => d.id !== pid && D.loginIdFor(d.data().name) === loginId)) throw new Error('Ce nom existe déjà');
+    await F.updateDoc(doc('pub', 'main', 'players', pid), { name: clean });
   };
 
   // ---- Écoutes ----
   const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  // En cas d'erreur d'écoute : on journalise et on garde les dernières données (pas de rappel de cb).
-  const onErr = (what) => (e) => console.error('Écoute interrompue : ' + what, e);
-  D.watchPlayers = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'players'), (s) => cb(snapList(s)), onErr('players'));
-  D.watchTournaments = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments'), (s) => cb(snapList(s)), onErr('tournaments'));
-  D.watchMatches = (tid, cb) =>
-    F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), (s) => cb(snapList(s)), onErr('matches ' + tid));
+  // Écoute : si elle échoue avant le 1er instantané, onError (message d'état dans l'UI) ; ensuite on garde les dernières données.
+  const watch = (ref, what, cb, onError) => {
+    let got = false;
+    return F.onSnapshot(ref, (s) => { got = true; cb(snapList(s)); },
+      (e) => { console.error('Écoute interrompue : ' + what, e); if (!got && onError) onError(e); });
+  };
+  D.watchPlayers = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'players'), 'players', cb, onError);
+  D.watchTournaments = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'tournaments'), 'tournaments', cb, onError);
+  D.watchMatches = (tid, cb, onError) =>
+    watch(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), 'matches ' + tid, cb, onError);
   // Pas de collectionGroup (les règles ne l'autorisent pas) : une écoute par tournoi.
   // cb({ [tid]: matches[] }) n'est appelé que lorsque tous les tournois listés ont répondu.
-  D.watchAllMatches = (cb) => {
+  D.watchAllMatches = (cb, onError) => {
     const subs = {}, byT = {};
     let ids = new Set();
     const emit = () => { if ([...ids].every((id) => id in byT)) cb({ ...byT }); };
     const stopT = D.watchTournaments((ts) => {
       ids = new Set(ts.map((t) => t.id));
       for (const id of Object.keys(subs)) if (!ids.has(id)) { subs[id](); delete subs[id]; delete byT[id]; }
-      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { byT[id] = ms; emit(); });
+      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { byT[id] = ms; emit(); }, onError);
       emit();
-    });
+    }, onError);
     return () => { stopT(); Object.values(subs).forEach((u) => u()); };
   };
+
+  // ---- Tournois (admin) ----
+  const L = window.PP.logic;
+  const matchesCol = (tid) => F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches');
+  const matchDoc = (tid, mid) => doc('pub', 'main', 'tournaments', tid, 'matches', mid);
+
+  D.launchTournament = async ({ name, date, format, setsToWin, playerIds, poolCount }) => {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!clean) throw new Error('Donne un nom au tournoi');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Date invalide');
+    if (format !== 'pools' && format !== 'elim') throw new Error('Format invalide');
+    if (setsToWin !== 2 && setsToWin !== 3) throw new Error('Sets gagnants : 2 ou 3');
+    const pids = [...new Set(playerIds || [])];
+    if (pids.length < 2) throw new Error('Il faut au moins 2 joueurs');
+    const tref = F.doc(F.collection(db, 'pub', 'main', 'tournaments'));
+    const b = F.writeBatch(db);
+    const base = { name: clean, date, format, setsToWin, playerIds: pids, status: 'live', createdAt: F.serverTimestamp() };
+    if (format === 'pools') {
+      if (!Number.isInteger(poolCount) || poolCount < 1 || poolCount > Math.floor(pids.length / 2)) {
+        throw new Error('Nombre de poules invalide : chaque poule doit avoir au moins 2 joueurs');
+      }
+      const pools = L.splitPools(pids, poolCount);
+      b.set(tref, { ...base, pools });
+      for (const [letter, members] of Object.entries(pools)) {
+        L.roundRobin(members).forEach(([p1, p2], i) => {
+          b.set(F.doc(matchesCol(tref.id), letter + (i + 1)),
+            { pool: letter, p1, p2, sets: [], status: 'todo', enteredBy: null, winner: null, bye: false });
+        });
+      }
+    } else {
+      b.set(tref, base);
+      for (const { id, ...m } of L.buildBracket(pids)) b.set(F.doc(matchesCol(tref.id), id), m);
+    }
+    await b.commit();
+    return tref.id;
+  };
+
+  const RESET = () => ({ status: 'todo', sets: [], winner: null, enteredBy: null, confirmedAt: F.deleteField() });
+
+  D.adminSetScore = async (tid, mid, sets) => {
+    const tsnap = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
+    if (!tsnap.exists()) throw new Error('Tournoi introuvable');
+    const t = tsnap.data();
+    const all = snapList(await F.getDocs(matchesCol(tid)));
+    const byId = Object.fromEntries(all.map((m) => [m.id, m]));
+    const m = byId[mid];
+    if (!m) throw new Error('Match introuvable');
+    if (!m.p1 || !m.p2) throw new Error("Ce match n'a pas encore ses deux joueurs");
+    const out = L.matchOutcome(sets, t.setsToWin);
+    if (!out.ok) throw new Error(out.error);
+    const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
+    const oldWinner = m.status === 'done' ? m.winner : null;
+    const writes = []; // [mid, data]
+    writes.push([mid, { sets: sets.map((s) => ({ a: s.a, b: s.b })), status: 'done', winner, enteredBy: null, confirmedAt: F.serverTimestamp() }]);
+    if (t.format === 'elim') {
+      const nx = L.nextSlot(m.round, m.slot);
+      if (byId[nx.id]) {
+        if (oldWinner && oldWinner !== winner) {
+          // On suit le chemin de l'ancien vainqueur : le nouveau prend sa place, et chaque match en aval
+          // déjà joué ou en attente est remis à jouer (son vainqueur quitte alors la case suivante).
+          const place = {}, resets = [];
+          let cur = byId[nx.id], side = nx.side, put = winner;
+          while (cur) {
+            place[cur.id] = { [side]: put };
+            if (cur.status === 'todo') break;
+            resets.push(cur.id);
+            const had = cur.status === 'done' ? cur.winner : null;
+            const nxt = L.nextSlot(cur.round, cur.slot);
+            const next = byId[nxt.id];
+            if (!had || !next) break;
+            cur = next; side = nxt.side; put = null;
+          }
+          if (resets.length && !window.confirm('Le vainqueur change : les matchs suivants seront remis à jouer')) {
+            throw new Error('Correction annulée');
+          }
+          for (const [id, slots] of Object.entries(place)) {
+            writes.push([id, resets.includes(id) ? { ...slots, ...RESET() } : slots]);
+          }
+        } else if (!oldWinner) {
+          const next = byId[nx.id];
+          if (!next[nx.side]) writes.push([nx.id, { [nx.side]: winner }]);
+        }
+      }
+    }
+    const b = F.writeBatch(db);
+    for (const [id, data] of writes) b.update(matchDoc(tid, id), data);
+    await b.commit();
+  };
+
+  D.closeTournament = (tid) => F.updateDoc(doc('pub', 'main', 'tournaments', tid), { status: 'done' });
 
   // ---- UI ----
   const UI = window.PP.ui;
   let session; // undefined = inconnu, sinon { role, pid?, name? }
-  let stopPlayers = null;
+  const stops = [];
+  const track = (unsub) => { stops.push(unsub); return unsub; };
   let lastKey = null;
   const root = () => document.getElementById('app');
 
+  const LOADING = 'Chargement…';
+  const LOAD_ERROR = 'Impossible de charger les données, vérifie ta connexion';
   const field = (id, label, attrs) =>
     h('label', { class: 'field', for: id }, h('span', null, label), h('input', { id, ...attrs }));
   const errorBox = () => h('div', { class: 'error', role: 'alert', id: 'form-error' });
@@ -614,6 +735,7 @@ try {
         h('div', null, name + ' · ' + pw), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
       form.reset();
     }));
+    const note = h('div', { id: 'rename-note' });
     const list = h('div', { id: 'players-list' });
     const renderList = (players) => {
       players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
@@ -629,32 +751,236 @@ try {
             h('div', null, p.name + ' · ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
           reset.hidden = true; pw.value = '';
         }));
+        const nn = h('input', { type: 'text', 'aria-label': 'Nouveau nom de ' + p.name, autocomplete: 'off' });
+        const nok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer le nom');
+        const rename = h('form', { hidden: true, class: 'row' }, nn, nok);
+        rename.addEventListener('submit', guarded(nok, msg, async () => {
+          await D.renamePlayer(p.id, nn.value);
+          say(note, 'Le nom de connexion reste ' + p.name, 'ok');
+          rename.hidden = true;
+        }));
         return h('div', null,
           h('div', { class: 'row' + (p.active === false ? ' off' : ''), 'data-player': p.name },
             h('span', { class: 'name' }, p.name),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rename.hidden = !rename.hidden; } }, 'Renommer'),
             h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau mdp'),
             h('button', { class: 'btn ghost small', type: 'button',
               onclick: () => D.setPlayerActive(p.id, p.active === false).catch((e) => say(msg, e.message)) },
               p.active === false ? 'Activer' : 'Désactiver')),
-          reset, msg);
+          rename, reset, msg);
       }));
     };
-    stopPlayers = D.watchPlayers(renderList);
-    sec.append(form, once, list);
+    list.textContent = LOADING;
+    track(D.watchPlayers(renderList, () => say(list, LOAD_ERROR)));
+    sec.append(form, once, note, list);
     return sec;
   };
 
-  UI.adminScreen = () => h('div', null,
-    h('div', { class: 'admin-bar' }, '👑 Espace admin'),
-    UI.adminPlayersSection(),
-    h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+  // ---- Espace admin : nouveau tournoi ----
+  const todayStr = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  const selectField = (id, label, options) =>
+    h('label', { class: 'field', for: id }, h('span', null, label),
+      h('select', { id }, options.map(([v, t]) => h('option', { value: v }, t))));
+
+  UI.poolPreview = (n, count) => {
+    const base = Math.floor(n / count), extra = n % count;
+    return extra === 0 ? count + ' × ' + base + ' joueurs'
+      : Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0)).join(' + ') + ' joueurs';
+  };
+
+  UI.adminNewSection = () => {
+    const sec = h('section', { class: 'card', id: 'new-tournament' }, h('h2', null, 'Nouveau tournoi'));
+    const err = errorBox();
+    const selected = new Set();
+    const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
+    const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
+    const fmt = selectField('t-format', 'Format', [['pools', 'Poules'], ['elim', 'Élimination directe']]);
+    const stw = selectField('t-sets', 'Sets gagnants', [['2', '2 sets gagnants (au meilleur de 3)'], ['3', '3 sets gagnants (au meilleur de 5)']]);
+    const poolSel = h('select', { id: 't-pools' });
+    const poolField = h('label', { class: 'field', for: 't-pools' }, h('span', null, 'Nombre de poules'), poolSel);
+    const preview = h('div', { class: 'muted', id: 'preview' });
+    const list = h('div', { id: 'new-players' }, LOADING);
+    const btn = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Lancer le tournoi');
+    const format = () => fmt.querySelector('select').value;
+
+    const refresh = () => {
+      const n = selected.size;
+      const max = Math.floor(n / 2);
+      if (format() === 'pools') {
+        const keep = Number(poolSel.value) || 1;
+        poolSel.replaceChildren(...Array.from({ length: max }, (_, i) => h('option', { value: i + 1 }, String(i + 1))));
+        if (max) poolSel.value = String(Math.min(keep, max));
+        poolField.hidden = false;
+        if (!poolField.isConnected) form.insertBefore(poolField, preview);
+        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs' : UI.poolPreview(n, Number(poolSel.value));
+      } else {
+        poolField.remove();
+        let size = 2;
+        while (size < n) size *= 2;
+        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs'
+          : 'Tableau de ' + size + (size > n ? ' (' + (size - n) + ' exempt' + (size - n > 1 ? 's' : '') + ')' : '');
+      }
+      btn.disabled = n < 2;
+    };
+
+    const all = h('button', { class: 'btn ghost small', type: 'button' }, 'Tout cocher');
+    const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, stw, poolField, preview,
+      h('div', { class: 'sub' }, 'Joueurs'), all, list, err, btn);
+    let boxes = [];
+    all.addEventListener('click', () => { boxes.forEach((c) => { c.checked = true; selected.add(c.value); }); refresh(); });
+    track(D.watchPlayers((players) => {
+      players = players.filter((p) => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      for (const id of [...selected]) if (!players.some((p) => p.id === id)) selected.delete(id);
+      boxes = players.map((p) => h('input', { type: 'checkbox', value: p.id, checked: selected.has(p.id),
+        onchange: (ev) => { if (ev.target.checked) selected.add(p.id); else selected.delete(p.id); refresh(); } }));
+      list.replaceChildren(...players.map((p, i) => h('label', { class: 'check' }, boxes[i], p.name)));
+      if (!players.length) list.textContent = 'Aucun joueur : crée d’abord des comptes dans Joueurs.';
+      refresh();
+    }, () => say(list, LOAD_ERROR)));
+    fmt.addEventListener('change', refresh);
+    poolSel.addEventListener('change', refresh);
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      err.textContent = '';
+      btn.disabled = true;
+      try {
+        const tid = await D.launchTournament({
+          name: nameIn.querySelector('input').value, date: dateIn.querySelector('input').value,
+          format: format(), setsToWin: Number(stw.querySelector('select').value),
+          playerIds: [...selected], poolCount: format() === 'pools' ? Number(poolSel.value) : undefined });
+        location.hash = 'admin/t/' + tid;
+      } catch (e) { say(err, e.message || 'Erreur'); } finally { refresh(); }
+    });
+    sec.append(form);
+    return sec;
+  };
+
+  // ---- Espace admin : liste et gestion des tournois ----
+  const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination' };
+  const tStatusPill = (t) => h('span', { class: 'pill ' + (t.status === 'done' ? 'done' : 'live') }, t.status === 'done' ? 'Terminé' : 'En cours');
+
+  UI.adminTournamentsSection = () => {
+    const sec = h('section', { class: 'card', id: 'tournaments-section' }, h('h2', null, 'Tournois'));
+    const list = h('div', { id: 'tournaments-list' }, LOADING);
+    track(D.watchTournaments((ts) => {
+      ts.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name), 'fr'));
+      list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
+        h('span', null, t.name, h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format])), tStatusPill(t))) : ['Aucun tournoi pour le moment.']));
+    }, () => say(list, LOAD_ERROR)));
+    sec.append(list);
+    return sec;
+  };
+
+  const roundLabel = (r, max) => (r === max ? 'Finale' : r === max - 1 ? 'Demi-finales' : r === max - 2 ? 'Quarts de finale' : 'Tour ' + r);
+  const matchNum = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
+
+  UI.adminTournamentSection = (tid) => {
+    const sec = h('section', { class: 'card', id: 'tournament-section' });
+    const head = h('div', null, LOADING);
+    const body = h('div', { id: 'matches-list' });
+    const err = errorBox();
+    sec.append(head, err, body);
+    let t = null, matches = null, names = null;
+    const open = new Set();
+    const drafts = {};
+    const fail = () => { head.replaceChildren(); say(body, LOAD_ERROR); };
+    const nm = (pid) => (pid ? (names[pid] || '?') : 'À déterminer');
+
+    const scoreForm = (m) => {
+      const n = t.setsToWin * 2 - 1;
+      const ferr = errorBox();
+      const draft = drafts[m.id] || (drafts[m.id] = Array.from({ length: n }, (_, i) =>
+        m.sets[i] ? [String(m.sets[i].a), String(m.sets[i].b)] : ['', '']));
+      const rows = draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
+        ...[0, 1].map((k) => h('input', { type: 'number', inputmode: 'numeric', min: 0, value: d[k], 'data-set': i + 1, 'data-side': k ? 'b' : 'a',
+          'aria-label': 'Set ' + (i + 1) + ', score de ' + nm(k ? m.p2 : m.p1),
+          oninput: (ev) => { d[k] = ev.target.value; } })),
+        ));
+      const ok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer');
+      const cancel = h('button', { class: 'btn ghost small', type: 'button', onclick: () => { open.delete(m.id); delete drafts[m.id]; render(); } }, 'Annuler');
+      const form = h('form', null, h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), ...rows, ferr, ok, cancel);
+      form.addEventListener('submit', guarded(ok, ferr, async () => {
+        const sets = [];
+        let gap = false;
+        draft.forEach((d, i) => {
+          const empty = d[0] === '' && d[1] === '';
+          if (empty) { gap = true; return; }
+          if (d[0] === '' || d[1] === '') throw new Error('Set ' + (i + 1) + ' incomplet');
+          if (gap) throw new Error('Remplis les sets dans l’ordre');
+          sets.push({ a: Number(d[0]), b: Number(d[1]) });
+        });
+        await D.adminSetScore(tid, m.id, sets);
+        open.delete(m.id); delete drafts[m.id];
+        render();
+      }));
+      return form;
+    };
+
+    const matchRow = (m) => {
+      const st = m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending'] : ['À jouer', ''];
+      const score = (m.sets || []).map((s) => s.a + '-' + s.b).join(' · ');
+      const canEdit = m.p1 && m.p2 && !m.bye;
+      const row = h('div', { class: 'match', 'data-match': m.id },
+        h('div', { class: 'vs' },
+          h('span', { class: 'names' }, nm(m.p1) + ' vs ' + (m.bye ? 'exempt' : nm(m.p2))),
+          score ? h('span', { class: 'score' }, score) : null,
+          h('span', { class: 'pill ' + st[1] }, st[0]),
+          canEdit ? h('button', { class: 'btn ghost small', type: 'button',
+            onclick: () => { if (open.has(m.id)) { open.delete(m.id); delete drafts[m.id]; } else open.add(m.id); render(); } }, 'Corriger') : null));
+      if (canEdit && open.has(m.id)) row.append(scoreForm(m));
+      return row;
+    };
+
+    const render = () => {
+      if (!t || !matches || !names) return;
+      const closeBtn = h('button', { class: 'btn ghost', type: 'button', id: 'close-tournament' }, 'Clôturer le tournoi');
+      closeBtn.addEventListener('click', guarded(closeBtn, err, () => D.closeTournament(tid)));
+      head.replaceChildren(h('h2', null, t.name),
+        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '), tStatusPill(t),
+        t.status === 'live' ? closeBtn : null);
+      const groups = [];
+      if (t.format === 'pools') {
+        const letters = [...new Set(matches.map((m) => m.pool))].sort();
+        for (const l of letters) groups.push([letters.length > 1 ? 'Poule ' + l : null,
+          matches.filter((m) => m.pool === l).sort((a, b) => matchNum(a.id) - matchNum(b.id))]);
+      } else {
+        const max = Math.max(1, ...matches.map((m) => m.round));
+        for (let r = 1; r <= max; r++) groups.push([roundLabel(r, max), matches.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot)]);
+      }
+      body.replaceChildren(...groups.flatMap(([label, ms]) => [label ? h('div', { class: 'sub' }, label) : null, ...ms.map(matchRow)]));
+    };
+
+    track(D.watchTournaments((ts) => { t = ts.find((x) => x.id === tid) || null;
+      if (!t) { head.textContent = 'Tournoi introuvable'; return; } render(); }, fail));
+    track(D.watchMatches(tid, (ms) => { matches = ms; render(); }, fail));
+    track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); render(); }, fail));
+    return sec;
+  };
+
+  UI.adminScreen = () => {
+    const sub = location.hash.replace(/^#/, '').split('/').slice(1);
+    const tab = sub[0] === 'new' ? 'new' : sub[0] === 'tournaments' || sub[0] === 't' ? 'tournaments' : 'players';
+    const view = sub[0] === 't' && sub[1] ? UI.adminTournamentSection(sub[1])
+      : tab === 'new' ? UI.adminNewSection() : tab === 'tournaments' ? UI.adminTournamentsSection() : UI.adminPlayersSection();
+    const link = (id, href, text) => h('a', { href, class: tab === id ? 'on' : null, 'aria-current': tab === id ? 'page' : null }, text);
+    return h('div', null,
+      h('div', { class: 'admin-bar' }, '👑 Espace admin'),
+      h('nav', { class: 'tabs' }, link('players', '#admin', 'Joueurs'), link('new', '#admin/new', 'Nouveau tournoi'), link('tournaments', '#admin/tournaments', 'Tournois')),
+      view,
+      h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se connecter en joueur'));
+  };
 
   const routes = {
     '': 'login', home: 'home', regles: 'regles', 'admin-login': 'admin-login', admin: 'admin'
   };
   UI.render = () => {
     if (session === undefined) return;
-    let r = routes[location.hash.replace(/^#/, '')] || 'login';
+    const hash = location.hash.replace(/^#/, '');
+    const base = hash.split('/')[0];
+    let r = routes[base] || 'login';
     const role = session.role;
     if (r === 'regles') { /* public */ }
     else if (role === 'admin') r = 'admin';
@@ -662,15 +988,15 @@ try {
     else if (r === 'admin' || r === 'home') r = 'login';
     const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
       home: UI.homeScreen, admin: UI.adminScreen };
-    const target = { login: '', 'admin-login': '#admin-login', regles: '#regles', home: '#home', admin: '#admin' }[r];
-    if (r !== 'regles' && location.hash !== (target || '') && !(target === '' && location.hash === '')) {
-      history.replaceState(null, '', location.pathname + location.search + target);
+    const want = r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', regles: 'regles', home: 'home' }[r];
+    if (r !== 'regles' && hash !== want) {
+      history.replaceState(null, '', location.pathname + location.search + (want ? '#' + want : ''));
     }
     // Même écran, même session : on ne reconstruit pas (garde le message d'erreur et la saisie en cours).
-    const key = r + '|' + role + '|' + (session.pid || '');
+    const key = r + '|' + role + '|' + (session.pid || '') + '|' + (r === 'admin' ? want : '');
     if (key === lastKey) return;
     lastKey = key;
-    if (stopPlayers) { stopPlayers(); stopPlayers = null; }
+    stops.splice(0).forEach((stop) => stop());
     root().replaceChildren(screens[r]());
   };
   window.addEventListener('hashchange', UI.render);

@@ -193,3 +193,172 @@ test.describe('comptes et connexion', () => {
     await ctx.close();
   });
 });
+
+// ---- Task 7 : espace admin ----
+test.describe('espace admin', () => {
+  test.beforeEach(async () => {
+    await resetEmulators();
+    await createAdminUser();
+  });
+
+  async function adminIn(page, hash = 'admin') {
+    await openApp(page, 'admin-login');
+    await page.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
+    await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
+    await page.getByRole('button', { name: 'Connexion admin' }).click();
+    await expect(page.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
+    if (hash !== 'admin') await page.evaluate((h) => { location.hash = h; }, hash);
+  }
+
+  // Crée Joueur1..JoueurN via la couche données (l'admin est connecté dans la page).
+  async function seedPlayers(page, n) {
+    await page.evaluate(async (count) => {
+      for (let i = 1; i <= count; i++) await window.PP.data.createPlayer('Joueur' + i, 'secret' + i);
+    }, n);
+  }
+
+  // Remplit « Nouveau tournoi » : coche les n premiers joueurs.
+  async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools }) {
+    await page.goto(page.url().split('#')[0] + '#admin/new');
+    await page.getByLabel('Nom du tournoi').fill(name);
+    await page.getByLabel('Format').selectOption(format);
+    await page.getByLabel('Sets gagnants').selectOption(setsToWin);
+    for (let i = 1; i <= n; i++) await page.getByLabel('Joueur' + i, { exact: true }).check();
+    if (pools) await page.getByLabel('Nombre de poules').selectOption(String(pools));
+  }
+
+  const tidOf = (page) => page.url().split('#admin/t/')[1];
+  const matchesOf = (page, tid) => page.evaluate((id) => new Promise((res) => {
+    const un = window.PP.data.watchMatches(id, (ms) => { un(); res(ms); });
+  }), tid);
+
+  test('pools: 10 players in 2 pools gives 20 matches todo', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 10);
+    await fillTournament(page, { n: 10, pools: 2 });
+    await expect(page.getByText('2 × 5 joueurs')).toBeVisible();
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(20);
+    const ms = await matchesOf(page, tidOf(page));
+    expect(ms).toHaveLength(20);
+    expect(ms.every((m) => m.status === 'todo' && m.winner === null && m.sets.length === 0 && /^[AB]\d+$/.test(m.id))).toBe(true);
+    await expect(page.locator('[data-match] .pill', { hasText: 'À jouer' })).toHaveCount(20);
+  });
+
+  test('elimination: 5 players gives 3 byes already done', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 5);
+    await fillTournament(page, { format: 'elim', n: 5 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]').first()).toBeVisible();
+    const ms = await matchesOf(page, tidOf(page));
+    expect(ms).toHaveLength(7);
+    const byes = ms.filter((m) => m.bye);
+    expect(byes).toHaveLength(3);
+    expect(byes.every((m) => m.status === 'done' && m.winner)).toBe(true);
+  });
+
+  test('pool count is capped at n/2 and Lancer needs 2 players', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 5);
+    await fillTournament(page, { n: 0 });
+    await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
+    await page.getByLabel('Joueur1', { exact: true }).check();
+    await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
+    await page.getByLabel('Joueur2', { exact: true }).check();
+    await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
+    for (const n of [3, 4, 5]) await page.getByLabel('Joueur' + n, { exact: true }).check();
+    await expect(page.getByLabel('Nombre de poules').locator('option')).toHaveText(['1', '2']);
+    await page.getByLabel('Format').selectOption('elim');
+    await expect(page.getByLabel('Nombre de poules')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
+  });
+
+  async function setScore(page, mid, sets) {
+    const row = page.locator('[data-match="' + mid + '"]');
+    await row.getByRole('button', { name: 'Corriger' }).click();
+    for (let i = 0; i < sets.length; i++) {
+      await row.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
+      await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
+    }
+    await row.getByRole('button', { name: 'Enregistrer' }).click();
+  }
+
+  test('admin correction changing a winner resets downstream match with the new player', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 4);
+    await fillTournament(page, { format: 'elim', n: 4 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+    const tid = tidOf(page);
+    await setScore(page, 'r1s0', [[11, 5], [11, 7]]);
+    await expect(page.locator('[data-match="r1s0"] .pill')).toHaveText('Confirmé');
+    await setScore(page, 'r1s1', [[11, 5], [11, 7]]);
+    await expect(page.locator('[data-match="r1s1"] .pill')).toHaveText('Confirmé');
+    await setScore(page, 'r2s0', [[11, 1], [11, 1]]);
+    await expect(page.locator('[data-match="r2s0"] .pill')).toHaveText('Confirmé');
+    let ms = Object.fromEntries((await matchesOf(page, tid)).map((m) => [m.id, m]));
+    const oldWinner = ms.r1s0.winner;
+    expect(ms.r1s0.winner).toBe(ms.r1s0.p1);
+    expect(ms.r2s0.p1).toBe(oldWinner);
+    expect(ms.r2s0.status).toBe('done');
+    const messages = [];
+    page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
+    await setScore(page, 'r1s0', [[5, 11], [7, 11]]);
+    await expect(page.locator('[data-match="r2s0"] .pill')).toHaveText('À jouer');
+    expect(messages).toEqual(['Le vainqueur change : les matchs suivants seront remis à jouer']);
+    ms = Object.fromEntries((await matchesOf(page, tid)).map((m) => [m.id, m]));
+    expect(ms.r1s0.winner).toBe(ms.r1s0.p2);
+    expect(ms.r2s0).toMatchObject({ p1: ms.r1s0.p2, p2: ms.r1s1.winner, status: 'todo', winner: null, sets: [], enteredBy: null });
+    expect(ms.r2s0.confirmedAt).toBeUndefined();
+  });
+
+  test('admin confirms a pending-less elim match: winner advances; invalid score is refused', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 4);
+    await fillTournament(page, { format: 'elim', n: 4 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+    await setScore(page, 'r1s0', [[11, 10], [11, 7]]);
+    await expect(page.getByText(/2 points d.écart/)).toBeVisible();
+    await page.locator('[data-match="r1s0"]').getByRole('button', { name: 'Annuler' }).click();
+    await setScore(page, 'r1s0', [[11, 9], [11, 7]]);
+    await expect(page.locator('[data-match="r1s0"] .pill')).toHaveText('Confirmé');
+    const ms = Object.fromEntries((await matchesOf(page, tidOf(page))).map((m) => [m.id, m]));
+    expect(ms.r2s0.p1).toBe(ms.r1s0.p1);
+    await expect.poll(async () => (await matchesOf(page, tidOf(page))).find((m) => m.id === 'r1s0').confirmedAt).toBeTruthy();
+    expect(ms.r1s0.enteredBy).toBeNull();
+  });
+
+  test('close tournament, list shows it', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 2);
+    await fillTournament(page, { name: 'Finale', n: 2 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await page.getByRole('button', { name: 'Clôturer le tournoi' }).click();
+    await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Tournois' }).click();
+    await expect(page.getByRole('link', { name: /Finale/ })).toContainText('Terminé');
+  });
+
+  test('rename player: uniqueness check and login-name note', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 2);
+    const row = (n) => page.locator('[data-player="' + n + '"]').locator('xpath=..');
+    await row('Joueur1').getByRole('button', { name: 'Renommer' }).click();
+    await row('Joueur1').getByLabel('Nouveau nom de Joueur1').fill('joueur 2');
+    await row('Joueur1').getByRole('button', { name: 'Enregistrer le nom' }).click();
+    await expect(row('Joueur1').getByText('Ce nom existe déjà')).toBeVisible();
+    await row('Joueur1').getByLabel('Nouveau nom de Joueur1').fill('Zoé');
+    await row('Joueur1').getByRole('button', { name: 'Enregistrer le nom' }).click();
+    await expect(page.locator('[data-player="Zoé"]')).toBeVisible();
+    await expect(page.getByText('Le nom de connexion reste Joueur1')).toBeVisible();
+  });
+
+  test('logout button and nav', async ({ page }) => {
+    await adminIn(page);
+    await expect(page.getByRole('link', { name: 'Nouveau tournoi' })).toBeVisible();
+    await page.getByRole('button', { name: 'Se connecter en joueur' }).click();
+    await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
+  });
+});
