@@ -1,0 +1,16 @@
+{
+  "name": "pingpong-tests",
+  "private": true,
+  "description": "Outils de test uniquement. L'app (index.html) n'utilise pas npm.",
+  "scripts": {
+    "test": "firebase emulators:exec --only auth,firestore --project demo-pingpong \"node --test tests/rules.test.js && playwright test\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-pingpong \"node --test tests/rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "1.63.0",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.39.0",
+    "serve-handler": "^6.1.8"
+  }
+}
