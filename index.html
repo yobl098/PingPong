@@ -559,11 +559,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 
 const emulator = new URLSearchParams(location.search).get('emulator') === '1';
-// Config réelle fournie par Younes en Task 10 ; factice en attendant.
+// Config web Firebase réelle (publique : la protection vient de firestore.rules) ; l'émulateur utilise demo-pingpong.
 const FIREBASE_CONFIG = emulator
   ? { apiKey: 'demo-key', projectId: 'demo-pingpong', authDomain: 'demo-pingpong.firebaseapp.com' }
-  : { apiKey: 'A_REMPLIR', projectId: 'A_REMPLIR', authDomain: 'A_REMPLIR' };
-window.PP.ADMIN_UID = emulator ? 'test-admin' : 'A_REMPLIR';
+  : {
+    apiKey: 'AIzaSyBzbc6B0xxJKeMgXDnehG5EohconXNfctY',
+    authDomain: 'pingpong-frv-app.firebaseapp.com',
+    projectId: 'pingpong-frv-app',
+    storageBucket: 'pingpong-frv-app.firebasestorage.app',
+    messagingSenderId: '1053601715239',
+    appId: '1:1053601715239:web:1d6814ef473a92130faa02',
+  };
+window.PP.ADMIN_UID = emulator ? 'test-admin' : 'OIjXppQmYFWnbZbRa4RUqa01Zfh2';
 
 // ---- DOM minimal ----
 function h(tag, attrs, ...kids) {

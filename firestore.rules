@@ -2,8 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // UID du compte admin (remplacé par l'UID réel à la Task 10).
-    function isAdmin() { return request.auth != null && request.auth.uid == 'ADMIN_UID'; }
+    // UID du compte admin réel (compte créé par Younes dans Firebase Authentication ; public, non secret).
+    function isAdmin() { return request.auth != null && request.auth.uid == 'OIjXppQmYFWnbZbRa4RUqa01Zfh2'; }
 
     // Compte de connexion actif, rattaché à un joueur par l'admin.
     function uidDoc() { return /databases/$(database)/documents/uids/$(request.auth.uid); }

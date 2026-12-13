@@ -1,12 +1,11 @@
 // Tests des règles Firestore. Lancés par `npm run test:rules` (émulateur Firestore, projet demo-pingpong).
 const { test, before, after, beforeEach } = require('node:test');
-const fs = require('node:fs');
-const path = require('node:path');
+const assert = require('node:assert/strict');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const firebase = require('firebase/compat/app');
 require('firebase/compat/firestore');
 
-const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8').replace('ADMIN_UID', 'test-admin');
+const { TEST_RULES: RULES, PROD_RULES, PROD_ADMIN_UID } = require('./rules-source');
 firebase.firestore.setLogLevel('silent');
 const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 const T = 'pub/main/tournaments/t1';
@@ -325,4 +324,12 @@ test('elim advance: odd ids r2s1x, r02s1, r2s99 are denied', async () => {
     for (const id of ['r2s1x', 'r02s1', 'r2s99']) await db.doc(M(id)).set(todo({ p1: null, p2: null }));
   });
   for (const id of ['r2s1x', 'r02s1', 'r2s99']) await assertFails(as('ua').doc(M(id)).update({ p1: 'pc' }));
+});
+
+test('production rules: real admin UID, no test-admin, no placeholder', () => {
+  assert.match(PROD_ADMIN_UID, /^[A-Za-z0-9]{20,40}$/);
+  assert.notEqual(PROD_ADMIN_UID, 'test-admin');
+  assert.ok(!PROD_RULES.includes('test-admin'));
+  assert.ok(!PROD_RULES.includes('ADMIN_UID'));
+  assert.ok(RULES.includes("'test-admin'") && !RULES.includes(PROD_ADMIN_UID));
 });
