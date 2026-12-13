@@ -18,6 +18,7 @@ test('Firebase SDK loads from the local CDN mapping and connects to emulators', 
 });
 
 // ---- Task 6 : données et connexion ----
+const FIREBASE_VERSION = /FIREBASE_VERSION = '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8'))[1];
 const { ADMIN, resetEmulators, createAdminUser } = require('./emu');
 
 test.describe('comptes et connexion', () => {
@@ -532,6 +533,14 @@ test.describe('espace joueur', () => {
     return page;
   }
 
+  async function adminLogin(page) {
+    await openApp(page, 'admin-login');
+    await page.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
+    await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
+    await page.getByRole('button', { name: 'Connexion admin' }).click();
+    await expect(page.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
+  }
+
   const goto = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash);
   const fillSets = async (page, sets) => {
     for (let i = 0; i < sets.length; i++) {
@@ -600,7 +609,96 @@ test.describe('espace joueur', () => {
     const other = (await matchesOfTid(p, tid)).find((m) => ![m.p1, m.p2].includes(Object.keys(names).find((k) => names[k] === 'Joueur1')));
     await goto(p, 't/' + tid + '/m/' + other.id);
     await expect(p.locator('[data-set="1"][data-side="a"]')).toHaveCount(0);
-    expect(names).toBeTruthy();
+  });
+
+  test('closed tournament: pending score has no Confirmer/Contester', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2 });
+    const m = matches[0];
+    const pa = await playerPage(browser, names[m.p1]);
+    const pb = await playerPage(browser, names[m.p2]);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await fillSets(pa, [[11, 8], [11, 6], [11, 5]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toBeVisible();
+    await goto(pb, 't/' + tid + '/m/' + m.id);
+    await expect(pb.getByRole('button', { name: /Confirmer/ })).toBeVisible();
+    const ctx = await browser.newContext();
+    const admin = await ctx.newPage();
+    await adminLogin(admin);
+    await admin.evaluate((id) => window.PP.data.closeTournament(id), tid);
+    await ctx.close();
+    await expect(pb.locator('#closed-note')).toBeVisible();
+    await expect(pb.getByRole('button', { name: /Confirmer|Contester/ })).toHaveCount(0);
+  });
+
+  test('admin sees a back link to #admin on #general', async ({ browser }) => {
+    const ctx = await browser.newContext();
+    const admin = await ctx.newPage();
+    await adminLogin(admin);
+    await goto(admin, 'general');
+    await expect(admin.locator('#back-admin')).toHaveAttribute('href', '#admin');
+    await ctx.close();
+  });
+
+  test('confirming the final of a 4-player bracket: no next match, no error', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 4, format: 'elim', setsToWin: 2 });
+    const play = async (mid) => {
+      const read = async () => (await matchesOfTid(await anyPage, tid)).find((x) => x.id === mid);
+      await expect.poll(async () => { const x = await read(); return !!(x.p1 && x.p2); }).toBe(true);
+      const mm = await read();
+      const pa = await playerPage(browser, names[mm.p1]);
+      const pb = await playerPage(browser, names[mm.p2]);
+      await goto(pa, 't/' + tid + '/m/' + mid);
+      await fillSets(pa, [[11, 5], [11, 7]]);
+      await pa.getByRole('button', { name: 'Envoyer' }).click();
+      await expect(pa.locator('#pending-note')).toBeVisible();
+      await goto(pb, 't/' + tid + '/m/' + mid);
+      await pb.getByRole('button', { name: /Confirmer/ }).click();
+      await expect(pb.getByText('Confirmé', { exact: true })).toBeVisible();
+      return pb;
+    };
+    const anyPage = (async () => { const c = await browser.newContext(); const p = await c.newPage(); await openApp(p, 'public'); await p.waitForFunction(() => window.PP && window.PP.data && window.PP.data.watchMatches); return p; })();
+    await play('r1s0');
+    await play('r1s1');
+    const pb = await play('r2s0');
+    await expect(pb.locator('#score-error')).toHaveCount(0);
+    const finRead = async () => (await matchesOfTid(pb, tid)).find((x) => x.id === 'r2s0');
+    await expect.poll(async () => (await finRead()).status).toBe('done');
+    await expect.poll(async () => (await finRead()).confirmedAt).toBeTruthy();
+    expect(matches.filter((x) => x.round === 2)).toHaveLength(1);
+  });
+
+  test('5-player bracket: bye already fed r2, advancement skipped, confirm succeeds', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 5, format: 'elim', setsToWin: 2 });
+    const real = matches.find((x) => x.round === 1 && !x.bye);
+    const nx = 'r2s' + Math.floor(real.slot / 2);
+    const mySide = real.slot % 2 === 0 ? 'p1' : 'p2', otherSide = mySide === 'p1' ? 'p2' : 'p1';
+    const byeFed = matches.find((x) => x.id === nx)[otherSide];
+    expect(byeFed).toBeTruthy();
+    // l'admin place déjà un joueur (p2) dans la case que le vainqueur (p1) viendrait occuper : l'avancement doit être ignoré
+    const ctx = await browser.newContext();
+    const admin = await ctx.newPage();
+    await adminLogin(admin);
+    await admin.evaluate(async ({ tid, nx, mySide, pid, cdn }) => {
+      const F = await import(cdn + 'firebase-firestore.js');
+      const D = window.PP.data;
+      await F.updateDoc(F.doc(D.db, 'pub', 'main', 'tournaments', tid, 'matches', nx), { [mySide]: pid });
+    }, { tid, nx, mySide, pid: real.p2, cdn: 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/' });
+    await ctx.close();
+    const pa = await playerPage(browser, names[real.p1]);
+    const pb = await playerPage(browser, names[real.p2]);
+    await goto(pa, 't/' + tid + '/m/' + real.id);
+    await fillSets(pa, [[11, 5], [11, 7]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toBeVisible();
+    await goto(pb, 't/' + tid + '/m/' + real.id);
+    await pb.getByRole('button', { name: /Confirmer/ }).click();
+    await expect(pb.getByText('Confirmé', { exact: true })).toBeVisible();
+    await expect(pb.locator('#score-error')).toHaveCount(0);
+    const ms = Object.fromEntries((await matchesOfTid(pb, tid)).map((x) => [x.id, x]));
+    expect(ms[real.id].status).toBe('done');
+    expect(ms[nx][mySide]).toBe(real.p2);
+    expect(ms[nx][otherSide]).toBe(byeFed);
   });
 
   test('impossible score shows inline error and sends nothing', async ({ browser }) => {

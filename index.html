@@ -1223,7 +1223,8 @@ try {
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
     track(D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(box)));
-    return h('div', null, box, session && session.role === 'player' ? null : h('div', { class: 'links' }, h('a', { href: '#public' }, '‹ Affichage public')));
+    return h('div', null, box, session && session.role === 'player' ? null : h('div', { class: 'links' },
+      session && session.role === 'admin' ? h('a', { href: '#admin', id: 'back-admin' }, '‹ Retour admin') : h('a', { href: '#public' }, '‹ Affichage public')));
   };
 
   UI.homeScreen = () => {
@@ -1308,6 +1309,8 @@ try {
       const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
       if (mine && m.status === 'pending' && m.enteredBy === me) {
         parts.push(h('div', { class: 'card', id: 'pending-note' }, 'En attente de ' + nm(opp)));
+      } else if (mine && m.status === 'pending' && t.status !== 'live') {
+        parts.push(h('div', { class: 'card', id: 'closed-note' }, 'Tournoi terminé : ce score ne peut plus être confirmé ni contesté.'));
       } else if (mine && m.status === 'pending') {
         const ok = h('button', { class: 'btn', type: 'button' }, '✅ Confirmer');
         const no = h('button', { class: 'btn ghost', type: 'button' }, '✋ Contester');
