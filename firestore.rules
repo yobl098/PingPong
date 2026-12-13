@@ -60,6 +60,8 @@ service cloud.firestore {
       function isEntry() {
         let d = request.resource.data;
         return resource.data.status == 'todo'
+          && resource.data.p1 != null && resource.data.p2 != null
+          && resource.data.get('bye', false) != true
           && d.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'sets', 'enteredBy', 'winner'])
@@ -100,7 +102,8 @@ service cloud.firestore {
       function isAdvanceOn(side, offset) {
         let rs = mid.split('r')[1].split('s');
         let feeder = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)/matches/$('r' + string(int(rs[0]) - 1) + 's' + string(2 * int(rs[1]) + offset))).data;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([side])
+        return resource.data.status == 'todo'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([side])
           && resource.data[side] == null
           && request.resource.data[side] != null
           && feeder.status == 'done'

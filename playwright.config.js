@@ -5,6 +5,7 @@ module.exports = defineConfig({
   testMatch: /.*\.spec\.js/,
   timeout: 30000,
   workers: 1,
+  globalSetup: './tests/global-setup.js',
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:4173',

@@ -36,7 +36,7 @@ async function seed(tournamentStatus = 'live') {
     await db.doc(M('g1')).set(todo({ pool: 'A' }));
     await db.doc(M('g2')).set(todo({ pool: 'A', status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
     await db.doc(M('g3')).set(todo({ pool: 'A', status: 'done', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
-    // tableau : r1s1 (pa-pb), r1s2 (pc-pd), r2s1 (null-null)
+    // tableau (créneaux 0-based) : r1s1 (pa-pb) alimente r2s0.p2 ; r1s2 (pc-pd) et r1s3 alimentent r2s1 (p1 et p2) ; r2s1 vide
     await db.doc(M('r1s1')).set(todo({ round: 1, slot: 1 }));
     await db.doc(M('r1s2')).set(todo({ round: 1, slot: 2, p1: 'pc', p2: 'pd', status: 'pending', sets: sets2, enteredBy: 'pc', winner: 'pc' }));
     await db.doc(M('r2s1')).set(todo({ round: 2, slot: 1, p1: null, p2: null }));
@@ -273,4 +273,45 @@ test('elim advance: tournament not live, or inactive account, denied', async () 
   await assertFails(anon().doc(M('r2s1')).update({ p1: 'pc' }));
   await env.withSecurityRulesDisabled((c) => c.firestore().doc(T).update({ status: 'done' }));
   await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' }));
+});
+
+test('entry: match with an unknown opponent (p2 null) or a bye is denied', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc(M('r2s0')).set(todo({ round: 2, slot: 0, p1: 'pa', p2: null }));
+    await db.doc(M('r1s9')).set(todo({ round: 1, slot: 9, p2: null, bye: true }));
+  });
+  await assertFails(as('ua').doc(M('r2s0')).update(entry()));
+  await assertFails(as('ua').doc(M('r1s9')).update(entry()));
+});
+
+test('elim advance: target already past todo (pending) denied', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc(M('r1s2')).update({ status: 'done', confirmedAt: new Date() });
+    await db.doc(M('r2s1')).update({ p2: 'pz', status: 'pending', sets: sets2, enteredBy: 'pz', winner: 'pz' });
+  });
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' }));
+});
+
+test('authenticated user with no uids doc cannot enter a score', async () => {
+  await assertFails(as('nobody').doc(M('g1')).update(entry()));
+});
+
+test('elim advance: a done feeder in another tournament does not count', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc('pub/main/tournaments/t2').set({ name: 'T2', status: 'live' });
+    await db.doc('pub/main/tournaments/t2/matches/r1s2').set(todo({ round: 1, slot: 2, p1: 'pc', p2: 'pd', status: 'done', sets: sets2, enteredBy: 'pc', winner: 'pc' }));
+  });
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' })); // r1s2 de t1 est pending
+});
+
+test('elim advance: odd ids r2s1x, r02s1, r2s99 are denied', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc(M('r1s2')).update({ status: 'done', confirmedAt: new Date() });
+    for (const id of ['r2s1x', 'r02s1', 'r2s99']) await db.doc(M(id)).set(todo({ p1: null, p2: null }));
+  });
+  for (const id of ['r2s1x', 'r02s1', 'r2s99']) await assertFails(as('ua').doc(M(id)).update({ p1: 'pc' }));
 });
