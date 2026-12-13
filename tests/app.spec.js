@@ -748,3 +748,63 @@ test.describe('espace joueur', () => {
     expect(page.url()).toContain('#public');
   });
 });
+
+test.describe('règles du jeu', () => {
+  const TITRES = ['Le set', 'Le match', 'Le service', 'Trajectoire du service', 'Le let (à rejouer)', 'Qui sert ?',
+    'Changement de côté', 'Point perdu si…', 'Le classement', 'Double'];
+
+  test('#regles sans connexion : 10 cartes, titres, 16 cm, lien officiel, crédit', async ({ page }) => {
+    await openApp(page, 'regles');
+    await expect(page.locator('#rules section.rule')).toHaveCount(10);
+    for (const t of TITRES.slice(0, 9)) await expect(page.locator('#rules section.rule h2', { hasText: t })).toBeVisible();
+    await expect(page.locator('#rules section.rule h2', { hasText: /^Le double$|^Double$/ })).toBeVisible();
+    await expect(page.locator('#rule-service')).toContainText('16 cm');
+    await expect(page.getByRole('link', { name: /Texte officiel/ })).toHaveAttribute('href',
+      'https://www.tabletennisengland.co.uk/content/uploads/2026/07/Laws-of-Table-Tennis-2026-27.pdf');
+    await expect(page.locator('.credit')).toBeVisible();
+    await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
+    await expect(page.locator('#rules-back')).toHaveAttribute('href', '#');
+    // 8 démos, aucune sur « Le match » ni « Point perdu si… »
+    await expect(page.locator('#rules svg.demo')).toHaveCount(8);
+    await expect(page.locator('#rule-match svg, #rule-perdu svg')).toHaveCount(0);
+  });
+
+  test('Rejouer ajoute .playing au SVG de la carte', async ({ page }) => {
+    await openApp(page, 'regles');
+    const svg = page.locator('#demo-service');
+    await expect(svg).not.toHaveClass(/playing/);
+    await page.locator('#rule-service').getByRole('button', { name: /Rejouer/ }).click();
+    await expect(svg).toHaveClass(/playing/);
+    await page.locator('#rule-service').getByRole('button', { name: /Rejouer/ }).click();
+    await expect(svg).toHaveClass(/playing/);
+  });
+
+  test('carte classement : grille FFTT en décimales françaises et exemple', async ({ page }) => {
+    await openApp(page, 'regles');
+    const card = page.locator('#rule-classement');
+    await expect(card.locator('#fftt-grid tbody tr')).toHaveCount(9);
+    await expect(card.locator('#fftt-grid')).toContainText('+5,5 / −4,5');
+    await expect(card.locator('#fftt-grid')).toContainText('+17 / −12,5');
+    await expect(card.locator('#fftt-example')).toContainText('Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim +7, Younes −6');
+  });
+
+  test('prefers-reduced-motion : aucune animation, image finale visible', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openApp(page, 'regles');
+    await page.locator('#rule-set').getByRole('button', { name: /Rejouer/ }).click();
+    await expect(page.locator('#demo-set')).toHaveClass(/playing/);
+    expect(await page.locator('#demo-set .d-set3').evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+    expect(await page.locator('#demo-set .d-set3').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    expect(await page.locator('#demo-set .d-set1').evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+  });
+
+  test('durées d’animation ≤ 4 s', async ({ page }) => {
+    await openApp(page, 'regles');
+    for (const id of ['set', 'service', 'trajectoire', 'let', 'qui-sert', 'cotes', 'classement', 'double']) {
+      await page.locator('#demo-' + id).evaluate((e) => e.classList.add('playing'));
+      const max = await page.locator('#demo-' + id + ' *').evaluateAll((els) => Math.max(0, ...els.map((e) => parseFloat(getComputedStyle(e).animationDuration) || 0)));
+      expect(max, id).toBeGreaterThan(0);
+      expect(max, id).toBeLessThanOrEqual(4);
+    }
+  });
+});

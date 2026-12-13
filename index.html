@@ -116,6 +116,79 @@ nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; backg
 nav.bottom a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 12px; text-transform: uppercase; }
 nav.bottom a.on { color: var(--accent); }
 body.has-nav { padding-bottom: 76px; }
+
+.demo { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.demo .dt { fill: var(--text); font-weight: 900; font-style: italic; text-anchor: middle; font-size: 14px; }
+.demo .t-big { font-size: 34px; fill: var(--accent); }
+.demo .t-sm { font-size: 11px; fill: var(--muted); font-weight: 700; font-style: normal; }
+.demo .t-ok { fill: var(--accent); font-size: 12px; }
+.demo .ball { fill: #fff; }
+.demo .tab { fill: var(--accent); }
+.demo .net { fill: var(--text); }
+.demo .dash { stroke: var(--muted); stroke-dasharray: 4 4; }
+.demo .palm { fill: var(--line); }
+.demo .racket { fill: var(--live); }
+.demo .handle { stroke: #b45309; stroke-width: 5; stroke-linecap: round; }
+.demo .box { fill: var(--card); stroke: var(--line); stroke-width: 2; }
+.demo .net-l { stroke: var(--muted); stroke-width: 1.5; }
+.demo .pl { fill: var(--accent); } .demo .pl2 { fill: var(--live); }
+.demo .half { fill: var(--accent); opacity: .25; }
+.demo .d-darrow { fill: none; stroke: var(--accent); stroke-width: 4; stroke-dasharray: 100; stroke-linecap: round; }
+.demo .d-dhead { fill: var(--accent); }
+.demo .d-set1, .demo .d-set2, .demo .d-q1, .demo .d-q2, .demo .d-cb4 { opacity: 0; }
+.demo .d-sball { transform: translate(0, -30px); }
+.demo .d-tball { transform: translate(275px, 55px); }
+.demo .d-lball { transform: translate(260px, 104px); }
+.demo .d-ca { transform: translate(180px, 0); }
+.demo .d-cb { transform: translate(-180px, 0); }
+.demo .d-srv { transform: translate(0, 0); }
+.demo.playing .d-set1 { animation: k-set1 3.6s both; }
+.demo.playing .d-set2 { animation: k-set2 3.6s both; }
+.demo.playing .d-set3 { animation: k-set3 3.6s both; }
+.demo.playing .d-sball { animation: k-sball 3.6s both; }
+.demo.playing .d-srack { animation: k-srack 3.6s both; }
+.demo.playing .d-tball { animation: k-tball 3.6s linear both; }
+.demo.playing .d-b1 { animation: k-b1 3.6s both; }
+.demo.playing .d-b2 { animation: k-b2 3.6s both; }
+.demo.playing .d-lball { animation: k-lball 3.6s linear both; }
+.demo.playing .d-let { animation: k-let 3.6s both; }
+.demo.playing .d-srv { animation: k-srv 3.6s both; }
+.demo.playing .d-q1 { animation: k-q1 3.6s both; }
+.demo.playing .d-q2 { animation: k-q2 3.6s both; }
+.demo.playing .d-q3 { animation: k-q3 3.6s both; }
+.demo.playing .d-ca { animation: k-ca 3.6s ease-in-out both; }
+.demo.playing .d-cb { animation: k-cb 3.6s ease-in-out both; }
+.demo.playing .d-cb4 { animation: k-cb4 3.6s both; }
+.demo.playing .d-caf { animation: k-caf 3.6s both; }
+.demo.playing .d-darrow { animation: k-darrow 3.2s both; }
+.demo.playing .d-dhead { animation: k-dhead 3.2s both; }
+@keyframes k-set1 { 0%, 30% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes k-set2 { 0%, 32% { opacity: 0; } 36%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes k-set3 { 0%, 64% { opacity: 0; } 72%, 100% { opacity: 1; } }
+@keyframes k-sball { 0% { transform: translate(0, 0); } 40% { transform: translate(0, -70px); } 72%, 100% { transform: translate(0, -30px); } }
+@keyframes k-srack { 0%, 60% { opacity: 0; transform: translate(40px, -25px); } 80%, 100% { opacity: 1; transform: translate(0, 0); } }
+@keyframes k-tball { 0% { transform: translate(20px, 50px); } 25% { transform: translate(80px, 104px); } 50% { transform: translate(150px, 65px); } 75% { transform: translate(215px, 104px); } 100% { transform: translate(275px, 55px); } }
+@keyframes k-b1 { 0%, 24% { opacity: 0; } 28%, 100% { opacity: 1; } }
+@keyframes k-b2 { 0%, 74% { opacity: 0; } 78%, 100% { opacity: 1; } }
+@keyframes k-lball { 0% { transform: translate(20px, 55px); } 45% { transform: translate(150px, 90px); } 65% { transform: translate(185px, 104px); } 85% { transform: translate(230px, 82px); } 100% { transform: translate(260px, 104px); } }
+@keyframes k-let { 0%, 44% { opacity: 0; } 55%, 100% { opacity: 1; } }
+@keyframes k-srv { 0%, 30% { transform: translate(0, 0); } 36%, 64% { transform: translate(190px, 0); } 70%, 100% { transform: translate(0, 0); } }
+@keyframes k-q1 { 0%, 30% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes k-q2 { 0%, 32% { opacity: 0; } 36%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes k-q3 { 0%, 64% { opacity: 0; } 72%, 100% { opacity: 1; } }
+@keyframes k-ca { 0% { transform: translate(0, 0); } 50% { transform: translate(90px, -45px); } 100% { transform: translate(180px, 0); } }
+@keyframes k-cb { 0% { transform: translate(0, 0); } 50% { transform: translate(-90px, 45px); } 100% { transform: translate(-180px, 0); } }
+@keyframes k-cb4 { 0%, 40% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes k-caf { 0%, 45% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes k-darrow { 0% { stroke-dashoffset: 100; } 80%, 100% { stroke-dashoffset: 0; } }
+@keyframes k-dhead { 0%, 75% { opacity: 0; } 90%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .demo.playing, .demo.playing * { animation: none !important; } }
+.rule .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.rule .top h2 { margin: 0; }
+.rule p { margin: 0 0 10px; line-height: 1.45; }
+.rule .replay { min-height: 44px; padding: 0 12px; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.rule .tbl td, .rule .tbl th { font-size: 12px; font-style: normal; padding: 6px 3px; }
+.rule .ex { margin-top: 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 12px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -362,6 +435,66 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament) {
     g.tournaments = _t.size;
     return g;
   }).sort((x, y) => y.points - x.points || y.wins - x.wins || (x.pid < y.pid ? -1 : x.pid > y.pid ? 1 : 0));
+};
+
+// ---- Règles du jeu (résumé en français des Lois du tennis de table ITTF 2026-27) ----
+PP.RULES_URL = 'https://www.tabletennisengland.co.uk/content/uploads/2026/07/Laws-of-Table-Tennis-2026-27.pdf';
+PP.rules = [
+  { id: 'set', titre: 'Le set', demo: 'set',
+    texte: 'Le premier à 11 points gagne le set, mais il faut au moins 2 points d’avance. À 10-10, on continue jusqu’à ce que l’écart soit de 2 : 12-10, 13-11, 14-12…' },
+  { id: 'match', titre: 'Le match',
+    texte: 'Un match se joue en plusieurs sets : au meilleur de 3, 5 ou 7. Chez nous, l’admin choisit 2 ou 3 sets gagnants pour chaque tournoi.' },
+  { id: 'service', titre: 'Le service', demo: 'service',
+    texte: 'La balle repose, immobile, sur la paume de la main ouverte. On la lance presque à la verticale, d’au moins 16 cm, puis on la frappe pendant qu’elle redescend. Elle part de derrière la ligne de fond, au-dessus du plan de la table, et l’adversaire doit toujours la voir.' },
+  { id: 'trajectoire', titre: 'Trajectoire du service', demo: 'trajectoire',
+    texte: 'Au service, la balle doit d’abord rebondir dans le camp du serveur, passer au-dessus du filet, puis rebondir dans le camp adverse.' },
+  { id: 'let', titre: 'Le let (à rejouer)', demo: 'let',
+    texte: 'Si le service frôle le filet puis retombe au bon endroit, ou si l’adversaire n’était pas prêt, le point est rejoué sans rien compter.' },
+  { id: 'qui-sert', titre: 'Qui sert ?', demo: 'qui-sert',
+    texte: 'Le service change tous les 2 points. À partir de 10-10, il change à chaque point.' },
+  { id: 'cotes', titre: 'Changement de côté', demo: 'cotes',
+    texte: 'Les joueurs échangent leur côté de table après chaque set. Dans le set décisif, ils le refont dès que l’un d’eux atteint 5 points.' },
+  { id: 'perdu', titre: 'Point perdu si…',
+    texte: 'On perd le point si on ne renvoie pas la balle, si elle sort de la table, si elle rebondit deux fois chez soi, si la main libre touche la table, si on bouge la table, ou si on frappe la balle avant son rebond alors qu’elle est au-dessus de sa propre table (volée).' },
+  { id: 'classement', titre: 'Le classement', demo: 'classement',
+    texte: 'Chacun démarre à 500 points. Après chaque match confirmé, le vainqueur gagne des points et le perdant en perd, selon l’écart entre les deux joueurs : battre plus fort que soi (surprise) rapporte davantage.' },
+  { id: 'double', titre: 'Double', demo: 'double',
+    texte: 'Au service, la balle va en diagonale, de la moitié droite du serveur vers la moitié droite du relanceur. Ensuite, les partenaires frappent à tour de rôle.' }
+];
+
+PP.demos = {
+  set: '<text class="dt t-big d-set1" x="150" y="80">10 – 10</text><text class="dt t-big d-set2" x="150" y="80">11 – 10</text>' +
+    '<g class="d-set3"><text class="dt t-big" x="150" y="70">12 – 10</text><text class="dt t-ok" x="150" y="105">SET GAGNÉ ✓ (2 points d’écart)</text></g>',
+  service: '<line x1="40" y1="100" x2="40" y2="30" class="dash"/><text class="dt t-ok" x="34" y="68" text-anchor="end">≥ 16 cm</text>' +
+    '<ellipse cx="80" cy="108" rx="22" ry="5" class="palm"/><text class="dt t-sm" x="80" y="126">paume ouverte</text>' +
+    '<circle class="ball d-sball" cx="80" cy="100" r="6"/>' +
+    '<g class="d-srack"><ellipse cx="125" cy="62" rx="14" ry="11" class="racket"/><line x1="135" y1="70" x2="150" y2="82" class="handle"/></g>' +
+    '<text class="dt t-sm" x="195" y="60">frappe en descente</text><rect x="0" y="132" width="300" height="4" class="tab"/>',
+  trajectoire: '<rect x="20" y="112" width="260" height="5" class="tab"/><rect x="148" y="94" width="4" height="18" class="net"/>' +
+    '<text class="dt t-sm d-b1" x="80" y="134">1</text><text class="dt t-sm d-b2" x="215" y="134">2</text>' +
+    '<text class="dt t-sm" x="80" y="20">son camp</text><text class="dt t-sm" x="215" y="20">camp adverse</text>' +
+    '<circle class="ball d-tball" cx="0" cy="0" r="6"/>',
+  let: '<rect x="20" y="112" width="260" height="5" class="tab"/><rect x="148" y="94" width="4" height="18" class="net"/>' +
+    '<circle class="ball d-lball" cx="0" cy="0" r="6"/><text class="dt t-big d-let" x="150" y="50" style="fill:var(--live)">LET</text>',
+  'qui-sert': '<rect x="20" y="20" width="70" height="40" rx="8" class="box"/><text class="dt" x="55" y="46">A</text>' +
+    '<rect x="210" y="20" width="70" height="40" rx="8" class="box"/><text class="dt" x="245" y="46">B</text>' +
+    '<g class="d-srv"><ellipse cx="55" cy="78" rx="10" ry="8" class="racket"/><line x1="62" y1="84" x2="70" y2="92" class="handle"/></g>' +
+    '<text class="dt t-sm d-q1" x="150" y="118">points 1-2 : A sert</text><text class="dt t-sm d-q2" x="150" y="118">points 3-4 : B sert</text>' +
+    '<text class="dt t-ok d-q3" x="150" y="118">dès 10-10 : on change à chaque point</text>',
+  cotes: '<rect x="125" y="10" width="50" height="120" rx="4" class="box"/><line x1="125" y1="70" x2="175" y2="70" class="net-l"/>' +
+    '<circle class="pl d-ca" cx="60" cy="70" r="14"/><text class="dt t-sm d-ca" x="60" y="74">A</text>' +
+    '<circle class="pl2 d-cb" cx="240" cy="70" r="14"/><text class="dt t-sm d-cb" x="240" y="74">B</text>' +
+    '<text class="dt t-sm" x="150" y="146">fin du set : on échange les côtés</text>',
+  classement: '<text class="dt" x="70" y="30">KARIM</text><text class="dt" x="230" y="30">YOUNES</text>' +
+    '<text class="dt t-big d-cb4" x="70" y="75">490</text><text class="dt t-big d-cb4" x="230" y="75">530</text>' +
+    '<text class="dt t-big d-caf" x="70" y="75" style="fill:var(--up)">497</text><text class="dt t-big d-caf" x="230" y="75" style="fill:var(--down)">524</text>' +
+    '<text class="dt t-ok d-caf" x="70" y="105" style="fill:var(--up)">▲ +7</text><text class="dt t-ok d-caf" x="230" y="105" style="fill:var(--down)">▼ −6</text>' +
+    '<text class="dt t-sm" x="150" y="130">Karim bat Younes : surprise ⚡</text>',
+  double: '<rect x="60" y="14" width="180" height="116" class="box"/><line x1="150" y1="14" x2="150" y2="130" class="net-l"/>' +
+    '<line x1="60" y1="72" x2="240" y2="72" class="net-l" style="stroke-width:3"/>' +
+    '<rect x="60" y="14" width="90" height="58" class="half"/><rect x="150" y="72" width="90" height="58" class="half"/>' +
+    '<path class="d-darrow" pathLength="100" d="M200 112 L108 34"/><polygon class="d-dhead" points="104,30 120,34 110,46"/>' +
+    '<text class="dt t-sm" x="30" y="48">relance</text><text class="dt t-sm" x="272" y="104">service</text>'
 };
 </script>
 <script type="module">
@@ -798,9 +931,46 @@ try {
     return form;
   };
 
-  UI.rulesScreen = () =>
-    h('div', { class: 'card' }, h('h2', null, 'Règles du jeu'), h('p', null, 'Bientôt disponible.'),
-      h('a', { href: '#' }, '‹ Retour'));
+  // Relance une démonstration : retire puis remet `.playing` (l'image de base = image finale).
+  UI.playDemo = (id) => {
+    const el = document.getElementById('demo-' + id);
+    if (!el) return;
+    el.classList.remove('playing');
+    void el.getBoundingClientRect();
+    el.classList.add('playing');
+  };
+
+  UI.rulesScreen = () => {
+    const back = session && session.role === 'admin' ? '#admin' : session && session.role === 'player' ? '#home' : '#';
+    const sign = (v) => v === 0 ? '0' : (v > 0 ? '+' : '−') + frNum(Math.abs(v));
+    const grid = () => h('table', { class: 'tbl', id: 'fftt-grid' },
+      h('thead', null, h('tr', null, h('th', null, 'Écart'), h('th', null, 'Favori gagne'), h('th', null, 'Surprise'))),
+      h('tbody', null, L.FFTT_GRID.map((r, i) => {
+        const next = L.FFTT_GRID[i + 1];
+        return h('tr', null, h('td', null, next ? r[0] + '–' + (next[0] - 1) : r[0] + '+'),
+          h('td', null, sign(r[1]) + ' / ' + sign(r[2])), h('td', null, sign(r[3]) + ' / ' + sign(r[4])));
+      })));
+    const cards = PP.rules.map((r) => {
+      const demo = r.demo ? h('div', { class: 'demo-box' }) : null;
+      if (demo) demo.innerHTML = '<svg class="demo" id="demo-' + r.demo + '" viewBox="0 0 300 150" role="img" aria-label="Démonstration : ' + r.titre + '">' + PP.demos[r.demo] + '</svg>';
+      let extra = null;
+      if (r.id === 'classement') {
+        const d = L.fftDelta(490, 530);
+        extra = [grid(), h('div', { class: 'ex', id: 'fftt-example' },
+          'Exemple : Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim ' + sign(d.win) + ', Younes ' + sign(d.loss)),
+          h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : pingmap.fr')];
+      }
+      return h('section', { class: 'card rule', id: 'rule-' + r.id, 'data-rule': r.id },
+        h('div', { class: 'top' }, h('h2', null, r.titre),
+          r.demo ? h('button', { class: 'replay', type: 'button', 'aria-label': 'Rejouer la démonstration : ' + r.titre, onclick: () => UI.playDemo(r.demo) }, '▶ Rejouer') : null),
+        h('p', null, r.texte), demo, extra);
+    });
+    return h('div', { id: 'rules' },
+      h('a', { class: 'back', id: 'rules-back', href: back }, '‹ Retour'),
+      h('div', { class: 'card' }, h('h2', null, '📖 Règles du jeu'), h('p', { class: 'muted' }, 'Résumé des Lois officielles du tennis de table (ITTF 2026-27), avec nos mots.')),
+      cards,
+      h('div', { class: 'links' }, h('a', { href: PP.RULES_URL, target: '_blank', rel: 'noopener' }, '🔗 Texte officiel')));
+  };
 
   UI.adminPlayersSection = () => {
     const okBtn = () => h('button', { class: 'btn ghost small', type: 'button', id: 'once-ok', onclick: () => once.replaceChildren() }, 'OK, transmis');
