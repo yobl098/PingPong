@@ -175,3 +175,148 @@ test('newPid is 12 chars [a-z0-9] and uses rng', async ({ page }) => {
   expect(p).toMatch(/^[a-z0-9]{12}$/);
   expect(await page.evaluate(() => PP.logic.newPid(() => 0))).toBe('aaaaaaaaaaaa');
 });
+
+// ---- Classements ----
+const mk = (p1, p2, sets, extra = {}) => ({ p1, p2, sets: sets.map(([a, b]) => ({ a, b })), status: 'done', bye: false, confirmedAt: 1, winner: null, ...extra });
+const win = (p1, p2, sets, extra) => {
+  const m = mk(p1, p2, sets, extra);
+  const sa = sets.filter(([a, b]) => a > b).length;
+  m.winner = sa > sets.length - sa ? p1 : p2;
+  return m;
+};
+const pool = (page, pids, ms) => page.evaluate(([p, m]) => PP.logic.poolStandings(p, m), [pids, ms]);
+
+test('poolStandings: pool of 3 simple order and row fields', async ({ page }) => {
+  const ms = [win('a', 'b', [[11, 5], [11, 6]]), win('a', 'c', [[11, 5], [11, 6]]), win('b', 'c', [[11, 9], [8, 11], [11, 7]])];
+  const r = await pool(page, ['c', 'b', 'a'], ms);
+  expect(r.map((x) => x.pid)).toEqual(['a', 'b', 'c']);
+  expect(r[0]).toEqual({ pid: 'a', played: 2, wins: 2, losses: 0, setDiff: 4, pointDiff: 22 });
+  expect(r[1]).toMatchObject({ pid: 'b', played: 2, wins: 1, losses: 1, setDiff: -1 });
+});
+
+test('poolStandings: spec simulation, head-to-head beats point diff', async ({ page }) => {
+  const ms = [
+    win('Younes', 'Amine', [[11, 8], [9, 11], [11, 7]]),
+    win('Sara', 'Karim', [[11, 6], [11, 9]]),
+    win('Younes', 'Sara', [[11, 9], [12, 10]]),
+    win('Amine', 'Karim', [[11, 13], [11, 5], [11, 8]]),
+    win('Younes', 'Karim', [[11, 7], [8, 11], [10, 12]]),
+    win('Amine', 'Sara', [[11, 4], [11, 8]])
+  ];
+  const r = await pool(page, ['Younes', 'Amine', 'Sara', 'Karim'], ms);
+  expect(r.map((x) => x.pid)).toEqual(['Younes', 'Amine', 'Sara', 'Karim']);
+  const by = Object.fromEntries(r.map((x) => [x.pid, x]));
+  expect(by.Younes.wins).toBe(2);
+  expect(by.Amine.wins).toBe(2);
+  expect(by.Sara.wins).toBe(1);
+  expect(by.Karim.wins).toBe(1);
+  expect(by.Younes.pointDiff).toBeLessThan(by.Amine.pointDiff); // -4 vs Amine : face-à-face prime
+});
+
+test('poolStandings: 3-way tie resolved by mini-ranking among the tied', async ({ page }) => {
+  // a>b, b>c, c>a, tous battent d : 3 victoires... a,b,c à 2 victoires (1 + d)
+  const ms = [
+    win('a', 'b', [[11, 9], [11, 9]]), win('b', 'c', [[11, 9], [11, 9]]), win('c', 'a', [[11, 9], [11, 9]]),
+    win('a', 'd', [[11, 0], [11, 0]]), win('b', 'd', [[11, 5], [11, 5]]), win('c', 'd', [[11, 9], [11, 9]])
+  ];
+  // mini-classement : 1 victoire chacun -> repli sur différence de sets globale (égale) puis points globale : a > b > c
+  const r = await pool(page, ['a', 'b', 'c', 'd'], ms);
+  expect(r.map((x) => x.pid)).toEqual(['a', 'b', 'c', 'd']);
+  // mini-classement décisif : e bat f et g, f bat g, tous 2 victoires contre h sauf g
+  const ms2 = [
+    win('e', 'f', [[11, 9], [11, 9]]), win('e', 'g', [[11, 9], [11, 9]]), win('f', 'g', [[11, 9], [11, 9]]),
+    win('g', 'h', [[11, 0], [11, 0]]), win('f', 'h', [[11, 9], [11, 9]]), win('h', 'e', [[11, 0], [11, 0]])
+  ];
+  // e: 2 v, f: 2 v, g: 1 v, h: 1 v. e bat f -> e, f ; g et h : g bat h
+  const r2 = await pool(page, ['g', 'h', 'f', 'e'], ms2);
+  expect(r2.map((x) => x.pid)).toEqual(['e', 'f', 'g', 'h']);
+  // 3 à égalité où le mini-classement décide contre la différence globale
+  const ms3 = [
+    win('x', 'y', [[11, 9], [11, 9]]), win('x', 'z', [[11, 9], [11, 9]]), win('y', 'z', [[11, 9], [11, 9]]),
+    win('z', 'w', [[11, 0], [11, 0]]), win('y', 'w', [[11, 9], [11, 9]]), win('x', 'w', [[11, 9], [11, 9]])
+  ];
+  const r3 = await pool(page, ['z', 'y', 'x', 'w'], ms3);
+  expect(r3.map((x) => x.pid)).toEqual(['x', 'y', 'z', 'w']);
+});
+
+test('poolStandings: pending/todo/bye ignored, empty pool', async ({ page }) => {
+  const ms = [win('a', 'b', [[11, 5], [11, 5]], { status: 'pending' }), win('a', 'b', [[11, 5], [11, 5]], { bye: true }), { p1: 'a', p2: 'b', sets: [], status: 'todo', winner: null, bye: false }];
+  const r = await pool(page, ['a', 'b'], ms);
+  expect(r.map((x) => x.played)).toEqual([0, 0]);
+  expect(r.map((x) => x.pid)).toEqual(['a', 'b']); // ordre stable par pid
+  expect(await pool(page, [], [])).toEqual([]);
+});
+
+const delta = (page, w, l) => page.evaluate(([w, l]) => PP.logic.fftDelta(w, l), [w, l]);
+
+test('fftDelta: spec examples and extremes', async ({ page }) => {
+  expect(await delta(page, 500, 500)).toEqual({ win: 6, loss: -5 });
+  expect(await delta(page, 490, 530)).toEqual({ win: 7, loss: -6 });
+  expect(await delta(page, 530, 490)).toEqual({ win: 5.5, loss: -4.5 });
+  expect(await delta(page, 1100, 500)).toEqual({ win: 0, loss: 0 });
+  expect(await delta(page, 500, 1100)).toEqual({ win: 40, loss: -29 });
+});
+
+test('fftDelta: every row, both columns, inclusive lower bounds', async ({ page }) => {
+  const rows = [
+    [0, 6, -5, 6, -5], [24, 6, -5, 6, -5], [25, 5.5, -4.5, 7, -6], [49, 5.5, -4.5, 7, -6],
+    [50, 5, -4, 8, -7], [99, 5, -4, 8, -7], [100, 4, -3, 10, -8], [149, 4, -3, 10, -8],
+    [150, 3, -2, 13, -10], [199, 3, -2, 13, -10], [200, 2, -1, 17, -12.5], [299, 2, -1, 17, -12.5],
+    [300, 1, -0.5, 22, -16], [399, 1, -0.5, 22, -16], [400, 0.5, 0, 28, -20], [499, 0.5, 0, 28, -20],
+    [500, 0, 0, 40, -29], [2000, 0, 0, 40, -29]
+  ];
+  for (const [gap, fw, fl, sw, sl] of rows) {
+    expect(await delta(page, 1000 + gap, 1000), `fav ${gap}`).toEqual({ win: fw, loss: fl });
+    expect(await delta(page, 1000, 1000 + gap), `upset ${gap}`).toEqual({ win: sw, loss: sl });
+  }
+});
+
+const general = (page, ts, by) => page.evaluate(([t, b]) => PP.logic.generalStandings(t, b), [ts, by]);
+
+test('generalStandings: exact points, order matters, Timestamp-like confirmedAt', async ({ page }) => {
+  const T = [{ id: 't1' }];
+  const X = (n, t) => win('x', 'y', [[11, 5], [11, 5]], { confirmedAt: t });
+  const Y = (t) => win('y', 'x', [[11, 5], [11, 5]], { confirmedAt: t });
+  // x gagne 4 fois puis y surprend : x 523,5 / y 480,5 puis surprise (écart 43) +7 / -6
+  const order1 = [X(0, 1), X(0, 2), X(0, 3), X(0, 4), Y(5)];
+  const r1 = await general(page, T, { t1: order1 });
+  expect(r1.find((r) => r.pid === 'x')).toMatchObject({ points: 517.5, lastDelta: -6, wins: 4, losses: 1, tournaments: 1 });
+  expect(r1.find((r) => r.pid === 'y')).toMatchObject({ points: 487.5, lastDelta: 7, wins: 1, losses: 4 });
+  expect(r1.map((r) => r.pid)).toEqual(['x', 'y']);
+  // y gagne d'abord : ordre différent, résultat différent (x 519 / y 486), même si la liste est mélangée
+  const order2 = [Y(1), X(0, 2), X(0, 3), X(0, 4), X(0, 5)];
+  const r2 = await general(page, T, { t1: [order2[3], order2[0], order2[4], order2[1], order2[2]] });
+  expect(r2.map((r) => [r.pid, r.points])).toEqual([['x', 519], ['y', 486]]);
+  // confirmedAt de type Timestamp
+  const r3 = await page.evaluate((ms) => PP.logic.generalStandings([{ id: 't1' }], { t1: ms.map((m) => ({ ...m, confirmedAt: { toMillis: () => m.confirmedAt } })) }), order1);
+  expect(r3.map((r) => [r.pid, r.points])).toEqual([['x', 517.5], ['y', 487.5]]);
+});
+
+test('generalStandings: bye and pending ignored, tournaments counted, ties by wins then pid', async ({ page }) => {
+  const T = [{ id: 't1' }, { id: 't2' }];
+  const ms = {
+    t1: [win('a', 'b', [[11, 5], [11, 5]], { confirmedAt: 1 }), win('a', 'c', [[11, 5], [11, 5]], { confirmedAt: 2, bye: true }), win('b', 'c', [[11, 5], [11, 5]], { confirmedAt: 3, status: 'pending' })],
+    t2: [win('b', 'a', [[11, 5], [11, 5]], { confirmedAt: 4 })]
+  };
+  const r = await general(page, T, ms);
+  expect(r.find((x) => x.pid === 'c')).toBeUndefined();
+  // a 506 / b 495 ; b bat a (écart 11) : +6 / -5 -> 501 chacun
+  expect(r.map((x) => [x.pid, x.points, x.wins, x.tournaments])).toEqual([['a', 501, 1, 2], ['b', 501, 1, 2]]);
+  expect(await general(page, [], {})).toEqual([]);
+  // un tournoi sans match confirmé ne compte pas
+  const r2 = await general(page, T, { t1: [win('a', 'b', [[11, 5], [11, 5]], { confirmedAt: 1 })], t2: [] });
+  expect(r2.every((x) => x.tournaments === 1)).toBe(true);
+});
+
+test('poolStandings: 3-way tie, mini-ranking overrides better global set/point diff', async ({ page }) => {
+  const ms = [
+    win('x', 'y', [[11, 9], [11, 9]]), win('x', 'z', [[11, 9], [11, 9]]), win('w', 'x', [[11, 0], [11, 0]]),
+    win('y', 'z', [[11, 9], [11, 9]]), win('y', 'w', [[11, 9], [11, 9]]),
+    win('z', 'w', [[11, 0], [11, 0]]), win('z', 'v', [[11, 0], [11, 0]])
+  ];
+  const r = await pool(page, ['z', 'y', 'x', 'w', 'v'], ms);
+  const by = Object.fromEntries(r.map((q) => [q.pid, q]));
+  expect(by.z.wins).toBe(2);
+  expect(by.z.pointDiff).toBeGreaterThan(by.x.pointDiff); // z meilleur au global
+  expect(r.map((q) => q.pid)).toEqual(['x', 'y', 'z', 'w', 'v']); // mais x > y > z au mini-classement
+});
