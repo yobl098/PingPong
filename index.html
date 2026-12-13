@@ -100,6 +100,91 @@ PP.logic.matchOutcome = function (sets, setsToWin) {
   }
   return { ok: true, setsA, setsB, winnerSide: setsA > setsB ? 'a' : 'b' };
 };
+
+// ---- Génération des matchs ----
+PP.logic.newPid = function (rng = Math.random) {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  for (let i = 0; i < 12; i++) id += chars[Math.floor(rng() * chars.length)];
+  return id;
+};
+
+function shuffled(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+PP.logic.splitPools = function (pids, poolCount, rng = Math.random) {
+  const pools = {};
+  for (let i = 0; i < poolCount; i++) pools[String.fromCharCode(65 + i)] = [];
+  shuffled(pids, rng).forEach((pid, i) => {
+    pools[String.fromCharCode(65 + (i % poolCount))].push(pid);
+  });
+  return pools;
+};
+
+// Méthode du cercle : chaque paire une fois, joueurs alternés d'une journée à l'autre.
+PP.logic.roundRobin = function (pids) {
+  const list = pids.slice();
+  if (list.length % 2) list.push(null);
+  const n = list.length, pairs = [];
+  for (let r = 0; r < n - 1; r++) {
+    for (let i = 0; i < n / 2; i++) {
+      const a = list[i], b = list[n - 1 - i];
+      if (a === null || b === null) continue;
+      pairs.push(r % 2 && i === 0 ? [b, a] : [a, b]);
+    }
+    list.splice(1, 0, list.pop());
+  }
+  return pairs;
+};
+
+PP.logic.nextSlot = function (round, slot) {
+  return { id: 'r' + (round + 1) + 's' + Math.floor(slot / 2), side: slot % 2 === 0 ? 'p1' : 'p2' };
+};
+
+PP.logic.buildBracket = function (pids, rng = Math.random) {
+  const n = pids.length;
+  if (n < 2) return [];
+  let size = 2;
+  while (size < n) size *= 2;
+  // Placement standard des têtes de série : les exemptions (têtes > n) tombent chacune face à une vraie tête.
+  let order = [1];
+  while (order.length < size) {
+    const m = order.length * 2;
+    order = order.flatMap((x) => [x, m + 1 - x]);
+  }
+  const players = shuffled(pids, rng);
+  const seat = (seed) => (seed <= n ? players[seed - 1] : null);
+  const rounds = Math.log2(size);
+  const matches = [];
+  const byId = {};
+  for (let r = 1; r <= rounds; r++) {
+    for (let slot = 0; slot < size / 2 ** r; slot++) {
+      const m = { id: 'r' + r + 's' + slot, round: r, slot, p1: null, p2: null, bye: false,
+        status: 'todo', winner: null, sets: [], enteredBy: null };
+      matches.push(m);
+      byId[m.id] = m;
+    }
+  }
+  for (let slot = 0; slot < size / 2; slot++) {
+    const m = byId['r1s' + slot];
+    m.p1 = seat(order[2 * slot]);
+    m.p2 = seat(order[2 * slot + 1]);
+    if (m.p1 === null || m.p2 === null) {
+      m.bye = true;
+      m.status = 'done';
+      m.winner = m.p1 !== null ? m.p1 : m.p2;
+      const nx = PP.logic.nextSlot(1, slot);
+      byId[nx.id][nx.side] = m.winner;
+    }
+  }
+  return matches;
+};
 </script>
 <script type="module">
 const APP_VERSION = '1.0';
