@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f19">
+<title>PingPong</title>
+<style>
+:root {
+  --bg: #0b0f19;
+  --card: #121a2b;
+  --line: #1f2a44;
+  --text: #e6edf7;
+  --muted: #8ea0c0;
+  --accent: #c6ff00;
+  --live: #ff2d55;
+  --up: #34d399;
+  --down: #ff4d6d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+}
+header { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; }
+h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+h1 b { color: var(--accent); font-weight: 900; }
+.version-pill {
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+main { padding: 8px 0 24px; }
+footer { padding: 16px 0; text-align: center; }
+.credit { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <ellipse cx="13" cy="13" rx="10" ry="10.5" fill="#c6ff00"/>
+    <rect x="17.5" y="21" width="5" height="9" rx="2" transform="rotate(-40 20 25)" fill="#c6ff00"/>
+    <circle cx="25" cy="8" r="4" fill="#fff"/>
+  </svg>
+  <h1>Ping<b>Pong</b></h1>
+  <span class="version-pill" id="version-pill"></span>
+</header>
+<main id="app"></main>
+<footer><span class="credit">Développé par Younes Bouchta</span></footer>
+
+<script>
+window.PP = { logic: {}, data: {}, ui: {} };
+</script>
+<script type="module">
+const APP_VERSION = '1.0';
+const APP_DATE = '13/12/2026';
+const FIREBASE_VERSION = '12.19.0';
+const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
+
+document.getElementById('version-pill').textContent = 'v' + APP_VERSION + ' · ' + APP_DATE;
+
+const emulator = new URLSearchParams(location.search).get('emulator') === '1';
+// Config réelle fournie par Younes en Task 10 ; factice en attendant.
+const FIREBASE_CONFIG = emulator
+  ? { apiKey: 'demo-key', projectId: 'demo-pingpong', authDomain: 'demo-pingpong.firebaseapp.com' }
+  : { apiKey: 'A_REMPLIR', projectId: 'A_REMPLIR', authDomain: 'A_REMPLIR' };
+window.PP.ADMIN_UID = emulator ? 'test-admin' : 'A_REMPLIR';
+
+try {
+  const { initializeApp } = await import(CDN + 'firebase-app.js');
+  const { getAuth, connectAuthEmulator } = await import(CDN + 'firebase-auth.js');
+  const { getFirestore, connectFirestoreEmulator } = await import(CDN + 'firebase-firestore.js');
+  const app = initializeApp(FIREBASE_CONFIG);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  if (emulator) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
+  window.PP.data.app = app;
+  window.PP.data.auth = auth;
+  window.PP.data.db = db;
+} catch (e) {
+  console.error('Firebase indisponible', e);
+}
+</script>
+</body>
+</html>
