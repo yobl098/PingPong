@@ -45,6 +45,7 @@ h1 b { color: var(--accent); font-weight: 900; }
 main { padding: 8px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
 .credit { color: var(--muted); font-size: 12px; }
+.muted a { color: var(--accent); }
 .muted { color: var(--muted); font-size: 12px; }
 .banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
@@ -455,7 +456,7 @@ PP.rules = [
   { id: 'cotes', titre: 'Changement de côté', demo: 'cotes',
     texte: 'Les joueurs échangent leur côté de table après chaque set. Dans le set décisif, ils le refont dès que l’un d’eux atteint 5 points.' },
   { id: 'perdu', titre: 'Point perdu si…',
-    texte: 'On perd le point si on ne renvoie pas la balle, si elle sort de la table, si elle rebondit deux fois chez soi, si la main libre touche la table, si on bouge la table, ou si on frappe la balle avant son rebond alors qu’elle est au-dessus de sa propre table (volée).' },
+    texte: 'On perd le point si on ne renvoie pas la balle, si ta balle ne retombe pas sur la table adverse, si elle rebondit deux fois chez soi, si on frappe la balle deux fois de suite, si la main libre touche la table, si on bouge la table, si on touche le filet, ou si on frappe la balle en volée (balle au-dessus de ta table ou qui s’y dirige, avant qu’elle ait rebondi).' },
   { id: 'classement', titre: 'Le classement', demo: 'classement',
     texte: 'Chacun démarre à 500 points. Après chaque match confirmé, le vainqueur gagne des points et le perdant en perd, selon l’écart entre les deux joueurs : battre plus fort que soi (surprise) rapporte davantage.' },
   { id: 'double', titre: 'Double', demo: 'double',
@@ -492,9 +493,11 @@ PP.demos = {
     '<text class="dt t-sm" x="150" y="130">Karim bat Younes : surprise ⚡</text>',
   double: '<rect x="60" y="14" width="180" height="116" class="box"/><line x1="150" y1="14" x2="150" y2="130" class="net-l"/>' +
     '<line x1="60" y1="72" x2="240" y2="72" class="net-l" style="stroke-width:3"/>' +
-    '<rect x="60" y="14" width="90" height="58" class="half"/><rect x="150" y="72" width="90" height="58" class="half"/>' +
-    '<path class="d-darrow" pathLength="100" d="M200 112 L108 34"/><polygon class="d-dhead" points="104,30 120,34 110,46"/>' +
-    '<text class="dt t-sm" x="30" y="48">relance</text><text class="dt t-sm" x="272" y="104">service</text>'
+    '<rect x="150" y="14" width="90" height="58" class="half d-half-srv"/><rect x="60" y="72" width="90" height="58" class="half d-half-rcv"/>' +
+    '<circle class="pl" cx="252" cy="43" r="9"/><text class="dt t-sm" x="252" y="47">S</text>' +
+    '<circle class="pl2" cx="48" cy="101" r="9"/><text class="dt t-sm" x="48" y="105">R</text>' +
+    '<path class="d-darrow" pathLength="100" d="M200 34 L114 106"/><polygon class="d-dhead" points="106,114 120.5,109.5 112.7,100.3"/>' +
+    '<text class="dt t-sm" x="195" y="12">service</text><text class="dt t-sm" x="105" y="146">relance</text>'
 };
 </script>
 <script type="module">
@@ -944,7 +947,7 @@ try {
     const back = session && session.role === 'admin' ? '#admin' : session && session.role === 'player' ? '#home' : '#';
     const sign = (v) => v === 0 ? '0' : (v > 0 ? '+' : '−') + frNum(Math.abs(v));
     const grid = () => h('table', { class: 'tbl', id: 'fftt-grid' },
-      h('thead', null, h('tr', null, h('th', null, 'Écart'), h('th', null, 'Favori gagne'), h('th', null, 'Surprise'))),
+      h('thead', null, h('tr', null, h('th', null, 'Écart'), h('th', null, 'Favori : victoire / défaite'), h('th', null, 'Surprise : victoire / défaite'))),
       h('tbody', null, L.FFTT_GRID.map((r, i) => {
         const next = L.FFTT_GRID[i + 1];
         return h('tr', null, h('td', null, next ? r[0] + '–' + (next[0] - 1) : r[0] + '+'),
@@ -958,7 +961,7 @@ try {
         const d = L.fftDelta(490, 530);
         extra = [grid(), h('div', { class: 'ex', id: 'fftt-example' },
           'Exemple : Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim ' + sign(d.win) + ', Younes ' + sign(d.loss)),
-          h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : pingmap.fr')];
+          h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : ', h('a', { href: 'https://pingmap.fr/guide/calcul-points-fftt/', target: '_blank', rel: 'noopener' }, 'pingmap.fr'))];
       }
       return h('section', { class: 'card rule', id: 'rule-' + r.id, 'data-rule': r.id },
         h('div', { class: 'top' }, h('h2', null, r.titre),

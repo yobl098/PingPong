@@ -668,7 +668,7 @@ test.describe('espace joueur', () => {
     expect(matches.filter((x) => x.round === 2)).toHaveLength(1);
   });
 
-  test('5-player bracket: bye already fed r2, advancement skipped, confirm succeeds', async ({ browser }) => {
+  test('5-player bracket: a pre-filled r2 slot is not overwritten by advancement, confirm succeeds', async ({ browser }) => {
     const { tid, names, matches } = await setup(browser, { n: 5, format: 'elim', setsToWin: 2 });
     const real = matches.find((x) => x.round === 1 && !x.bye);
     const nx = 'r2s' + Math.floor(real.slot / 2);
@@ -699,6 +699,17 @@ test.describe('espace joueur', () => {
     expect(ms[real.id].status).toBe('done');
     expect(ms[nx][mySide]).toBe(real.p2);
     expect(ms[nx][otherSide]).toBe(byeFed);
+  });
+
+  test('liens de retour de #regles : joueur vers #home, admin vers #admin', async ({ browser }) => {
+    const { names } = await setup(browser, { n: 2 });
+    const pa = await playerPage(browser, Object.values(names)[0]);
+    await goto(pa, 'regles');
+    await expect(pa.locator('#rules-back')).toHaveAttribute('href', '#home');
+    const ad = await (await browser.newContext()).newPage();
+    await adminLogin(ad);
+    await goto(ad, 'regles');
+    await expect(ad.locator('#rules-back')).toHaveAttribute('href', '#admin');
   });
 
   test('impossible score shows inline error and sends nothing', async ({ browser }) => {
@@ -764,19 +775,65 @@ test.describe('règles du jeu', () => {
     await expect(page.locator('.credit')).toBeVisible();
     await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
     await expect(page.locator('#rules-back')).toHaveAttribute('href', '#');
+    // le crédit est le dernier élément visible, en bas de #regles
+    const last = await page.evaluate(() => {
+      const r = document.querySelector('.credit').getBoundingClientRect();
+      return [...document.querySelectorAll('#rules, #rules *')].every((e) => e.getBoundingClientRect().bottom <= r.top + 1) && r.bottom >= document.documentElement.scrollHeight - 40;
+    });
+    expect(last).toBe(true);
     // 8 démos, aucune sur « Le match » ni « Point perdu si… »
     await expect(page.locator('#rules svg.demo')).toHaveCount(8);
     await expect(page.locator('#rule-match svg, #rule-perdu svg')).toHaveCount(0);
   });
 
-  test('Rejouer ajoute .playing au SVG de la carte', async ({ page }) => {
+  test('Rejouer ajoute .playing au SVG de la carte, et le second clic relance vraiment', async ({ page }) => {
     await openApp(page, 'regles');
     const svg = page.locator('#demo-service');
     await expect(svg).not.toHaveClass(/playing/);
-    await page.locator('#rule-service').getByRole('button', { name: /Rejouer/ }).click();
+    const btn = page.locator('#rule-service').getByRole('button', { name: /Rejouer/ });
+    await btn.click();
     await expect(svg).toHaveClass(/playing/);
-    await page.locator('#rule-service').getByRole('button', { name: /Rejouer/ }).click();
+    await page.waitForTimeout(600);
+    const before = await svg.evaluate((e) => e.querySelector('.d-sball').getAnimations()[0].currentTime);
+    expect(before).toBeGreaterThan(300);
+    await btn.click();
     await expect(svg).toHaveClass(/playing/);
+    // l'animation repart de zéro
+    const after = await svg.evaluate((e) => e.querySelector('.d-sball').getAnimations()[0].currentTime);
+    expect(after).toBeLessThan(before);
+  });
+
+  test('démo « Double » : service dans la moitié droite du serveur vers la moitié droite du relanceur', async ({ page }) => {
+    await openApp(page, 'regles');
+    const r = async (sel) => page.locator('#demo-double ' + sel).evaluate((e) => ({
+      x: +e.getAttribute('x'), y: +e.getAttribute('y'), w: +e.getAttribute('width'), h: +e.getAttribute('height') }));
+    const srv = await r('.d-half-srv'), rcv = await r('.d-half-rcv');
+    // filet vertical en x = 150 ; serveur à droite : sa moitié droite est en haut (y < 72)
+    expect(srv.x).toBeGreaterThanOrEqual(150);
+    expect(srv.y + srv.h).toBeLessThanOrEqual(72);
+    // relanceur à gauche : sa moitié droite est en bas (y >= 72)
+    expect(rcv.x + rcv.w).toBeLessThanOrEqual(150);
+    expect(rcv.y).toBeGreaterThanOrEqual(72);
+    const d = await page.locator('#demo-double .d-darrow').getAttribute('d');
+    const [x1, y1, x2, y2] = d.match(/-?\d+/g).map(Number);
+    expect(x1).toBeGreaterThan(150); expect(y1).toBeLessThan(72);
+    expect(x2).toBeLessThan(150); expect(y2).toBeGreaterThan(72);
+  });
+
+  test('grille FFTT : légende victoire / défaite et lien pingmap.fr', async ({ page }) => {
+    await openApp(page, 'regles');
+    await expect(page.locator('#fftt-grid thead')).toContainText('victoire / défaite');
+    await expect(page.locator('#rule-classement').getByRole('link', { name: 'pingmap.fr' })).toHaveAttribute('href', 'https://pingmap.fr/guide/calcul-points-fftt/');
+  });
+
+  test('« Point perdu si… » : formulation corrigée et règles ajoutées', async ({ page }) => {
+    await openApp(page, 'regles');
+    const t = page.locator('#rule-perdu');
+    await expect(t).toContainText('ne retombe pas sur la table adverse');
+    await expect(t).not.toContainText('sort de la table');
+    await expect(t).toContainText('deux fois de suite');
+    await expect(t).toContainText('touche le filet');
+    await expect(t).toContainText('avant qu’elle ait rebondi');
   });
 
   test('carte classement : grille FFTT en décimales françaises et exemple', async ({ page }) => {
