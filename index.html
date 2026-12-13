@@ -45,6 +45,27 @@ h1 b { color: var(--accent); font-weight: 900; }
 main { padding: 8px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
 .credit { color: var(--muted); font-size: 12px; }
+.banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
+.card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; font-style: italic; text-transform: uppercase; }
+.field { display: block; margin: 0 0 12px; }
+.field span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+input { width: 100%; min-height: 48px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; }
+input:focus { outline: 2px solid var(--accent); }
+.btn { display: block; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: #0b0f19; font-size: 15px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; }
+.btn:disabled { opacity: .5; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-style: normal; text-transform: none; font-weight: 600; }
+.btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.links { display: flex; justify-content: space-between; margin-top: 16px; }
+.links a { color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.error { color: var(--down); font-weight: 600; margin: 8px 0; }
+.ok { color: var(--up); font-weight: 600; margin: 8px 0; }
+.admin-bar { background: var(--card); border: 1px solid var(--accent); color: var(--accent); border-radius: 12px; padding: 8px 12px; font-weight: 900; text-transform: uppercase; font-style: italic; }
+.hello { font-size: 28px; font-weight: 900; font-style: italic; text-transform: uppercase; margin: 16px 0; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.row .name { flex: 1; font-weight: 800; text-transform: uppercase; min-width: 120px; }
+.row.off .name { color: var(--muted); text-decoration: line-through; }
+.once { border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin: 8px 0; }
 </style>
 </head>
 <body>
@@ -296,6 +317,7 @@ const APP_VERSION = '1.0';
 const APP_DATE = '13/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
+const NAME_OR_PASSWORD_ERROR = 'Nom ou mot de passe incorrect';
 
 document.getElementById('version-pill').textContent = 'v' + APP_VERSION + ' · ' + APP_DATE;
 
@@ -306,22 +328,313 @@ const FIREBASE_CONFIG = emulator
   : { apiKey: 'A_REMPLIR', projectId: 'A_REMPLIR', authDomain: 'A_REMPLIR' };
 window.PP.ADMIN_UID = emulator ? 'test-admin' : 'A_REMPLIR';
 
+// ---- DOM minimal ----
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+function showBanner(text) {
+  const b = h('div', { class: 'banner', role: 'alert', id: 'load-error' }, text);
+  document.getElementById('app').replaceChildren(b);
+}
+
 try {
   const { initializeApp } = await import(CDN + 'firebase-app.js');
-  const { getAuth, connectAuthEmulator } = await import(CDN + 'firebase-auth.js');
-  const { getFirestore, connectFirestoreEmulator } = await import(CDN + 'firebase-firestore.js');
+  const A = await import(CDN + 'firebase-auth.js');
+  const F = await import(CDN + 'firebase-firestore.js');
   const app = initializeApp(FIREBASE_CONFIG);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
   if (emulator) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
   }
-  window.PP.data.app = app;
-  window.PP.data.auth = auth;
-  window.PP.data.db = db;
+  const D = window.PP.data;
+  D.app = app; D.auth = auth; D.db = db;
+
+  // ---- Noms ----
+  D.normalizeName = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().trim().replace(/\s+/g, ' ');
+  D.loginIdFor = (name) => D.normalizeName(name).replace(/[^a-z0-9]/g, '');
+  const needLoginId = (name) => {
+    const id = D.loginIdFor(name);
+    if (!id) throw new Error('Le nom doit contenir au moins une lettre ou un chiffre');
+    return id;
+  };
+  const doc = (...path) => F.doc(db, ...path);
+  const EMAIL_DOMAIN = '@joueurs.pingpong';
+
+  // ---- Session ----
+  const authError = (e) => {
+    if (e && typeof e.code === 'string' && e.code.startsWith('auth/')) return new Error(NAME_OR_PASSWORD_ERROR);
+    return e;
+  };
+  async function resolveRole(user) {
+    if (!user) return { role: null };
+    if (user.uid === window.PP.ADMIN_UID) return { role: 'admin' };
+    try {
+      const u = await F.getDoc(doc('uids', user.uid));
+      if (!u.exists() || u.data().active !== true) return { role: null };
+      const p = await F.getDoc(doc('pub', 'main', 'players', u.data().pid));
+      if (!p.exists() || p.data().active === false) return { role: null };
+      return { role: 'player', pid: u.data().pid, name: p.data().name };
+    } catch (e) {
+      return { role: null };
+    }
+  }
+  D.onSession = (cb) => A.onAuthStateChanged(auth, async (user) => cb(await resolveRole(user)));
+  D.logout = () => A.signOut(auth);
+
+  D.playerLogin = async (name, password) => {
+    const loginId = D.loginIdFor(name);
+    if (!loginId || !password) throw new Error(NAME_OR_PASSWORD_ERROR);
+    const l = await F.getDoc(doc('logins', loginId));
+    if (!l.exists()) throw new Error(NAME_OR_PASSWORD_ERROR);
+    let cred;
+    try { cred = await A.signInWithEmailAndPassword(auth, l.data().email, password); } catch (e) { throw authError(e); }
+    const r = await resolveRole(cred.user);
+    if (r.role !== 'player') {
+      await A.signOut(auth);
+      throw new Error(NAME_OR_PASSWORD_ERROR);
+    }
+    return { pid: r.pid, name: r.name };
+  };
+
+  D.adminLogin = async (email, password) => {
+    let cred;
+    try { cred = await A.signInWithEmailAndPassword(auth, String(email).trim(), password); } catch (e) { throw authError(e); }
+    if (cred.user.uid !== window.PP.ADMIN_UID) {
+      await A.signOut(auth);
+      throw new Error(NAME_OR_PASSWORD_ERROR);
+    }
+  };
+
+  // ---- Comptes joueurs (instance secondaire : l'admin reste connecté) ----
+  let creatorAuth = null;
+  async function creator() {
+    if (!creatorAuth) {
+      const { initializeApp: init } = await import(CDN + 'firebase-app.js');
+      const capp = init(FIREBASE_CONFIG, 'creator');
+      creatorAuth = A.getAuth(capp);
+      if (emulator) A.connectAuthEmulator(creatorAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    }
+    return creatorAuth;
+  }
+  async function makeAccount(email, password) {
+    const ca = await creator();
+    try {
+      const cred = await A.createUserWithEmailAndPassword(ca, email, password);
+      return cred.user.uid;
+    } finally {
+      await A.signOut(ca);
+    }
+  }
+  const checkPassword = (pw) => {
+    if (typeof pw !== 'string' || pw.length < 6) throw new Error('Le mot de passe doit faire au moins 6 caractères');
+  };
+
+  D.createPlayer = async (name, password) => {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+    const loginId = needLoginId(clean);
+    checkPassword(password);
+    if ((await F.getDoc(doc('logins', loginId))).exists()) throw new Error('Ce nom existe déjà');
+    const pid = window.PP.logic.newPid();
+    const email = loginId + EMAIL_DOMAIN;
+    const uid = await makeAccount(email, password);
+    const b = F.writeBatch(db);
+    b.set(doc('pub', 'main', 'players', pid), { name: clean, active: true });
+    b.set(doc('logins', loginId), { pid, email });
+    b.set(doc('uids', uid), { pid, active: true });
+    await b.commit();
+    return pid;
+  };
+
+  D.resetPlayerPassword = async (pid, newPassword) => {
+    checkPassword(newPassword);
+    const ls = await F.getDocs(F.query(F.collection(db, 'logins'), F.where('pid', '==', pid)));
+    if (ls.empty) throw new Error('Joueur introuvable');
+    const loginDoc = ls.docs[0];
+    const loginId = loginDoc.id;
+    const cur = loginDoc.data().email;
+    const suffix = cur.startsWith(loginId) && cur.endsWith(EMAIL_DOMAIN) ? cur.slice(loginId.length, -EMAIL_DOMAIN.length) : '';
+    const n = (Number(suffix) || 1) + 1;
+    const email = loginId + n + EMAIL_DOMAIN;
+    const olds = await F.getDocs(F.query(F.collection(db, 'uids'), F.where('pid', '==', pid)));
+    const uid = await makeAccount(email, newPassword);
+    const b = F.writeBatch(db);
+    olds.forEach((d) => b.update(d.ref, { active: false }));
+    b.set(doc('uids', uid), { pid, active: true });
+    b.update(loginDoc.ref, { email });
+    await b.commit();
+  };
+
+  D.setPlayerActive = (pid, active) => F.updateDoc(doc('pub', 'main', 'players', pid), { active: !!active });
+  D.renamePlayer = (pid, name) => {
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+    needLoginId(clean);
+    return F.updateDoc(doc('pub', 'main', 'players', pid), { name: clean });
+  };
+
+  // ---- Écoutes ----
+  const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  D.watchPlayers = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'players'), (s) => cb(snapList(s)));
+  D.watchTournaments = (cb) => F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments'), (s) => cb(snapList(s)));
+  D.watchMatches = (tid, cb) =>
+    F.onSnapshot(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), (s) => cb(snapList(s)));
+  // Pas de collectionGroup (les règles ne l'autorisent pas) : une écoute par tournoi. cb({ [tid]: matches[] }).
+  D.watchAllMatches = (cb) => {
+    const subs = {}, byT = {};
+    const stopT = D.watchTournaments((ts) => {
+      const ids = new Set(ts.map((t) => t.id));
+      for (const id of Object.keys(subs)) if (!ids.has(id)) { subs[id](); delete subs[id]; delete byT[id]; }
+      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { byT[id] = ms; cb({ ...byT }); });
+      cb({ ...byT });
+    });
+    return () => { stopT(); Object.values(subs).forEach((u) => u()); };
+  };
+
+  // ---- UI ----
+  const UI = window.PP.ui;
+  let session; // undefined = inconnu, sinon { role, pid?, name? }
+  let stopPlayers = null;
+  let lastKey = null;
+  const root = () => document.getElementById('app');
+
+  const field = (id, label, attrs) =>
+    h('label', { class: 'field', for: id }, h('span', null, label), h('input', { id, ...attrs }));
+  const errorBox = () => h('div', { class: 'error', role: 'alert', id: 'form-error' });
+  const say = (box, text, cls) => { box.className = cls || 'error'; box.textContent = text; };
+  const guarded = (btn, box, fn) => async (ev) => {
+    ev.preventDefault();
+    box.textContent = '';
+    btn.disabled = true;
+    try { await fn(); } catch (e) { say(box, e.message || 'Erreur'); } finally { btn.disabled = false; }
+  };
+
+  UI.loginScreen = () => {
+    const err = errorBox();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'ENTRER SUR LE COURT ›');
+    const form = h('form', { class: 'card', id: 'login-form' },
+      h('h2', null, 'Connexion'),
+      field('login-name', 'Nom', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true }),
+      field('login-pass', 'Mot de passe', { type: 'password', autocomplete: 'current-password', required: true }),
+      err, btn,
+      h('div', { class: 'links' }, h('a', { href: '#regles' }, '📖 Règles du jeu'), h('a', { href: '#admin-login' }, '👑 Admin')));
+    form.addEventListener('submit', guarded(btn, err, () =>
+      D.playerLogin(form.querySelector('#login-name').value, form.querySelector('#login-pass').value)));
+    return form;
+  };
+
+  UI.adminLoginScreen = () => {
+    const err = errorBox();
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Connexion admin');
+    const form = h('form', { class: 'card', id: 'admin-login-form' },
+      h('div', { class: 'admin-bar' }, '👑 Admin'),
+      field('admin-email', 'E-mail', { type: 'email', autocomplete: 'username', required: true }),
+      field('admin-pass', 'Mot de passe', { type: 'password', autocomplete: 'current-password', required: true }),
+      err, btn,
+      h('div', { class: 'links' }, h('a', { href: '#' }, '‹ Retour')));
+    form.addEventListener('submit', guarded(btn, err, () =>
+      D.adminLogin(form.querySelector('#admin-email').value, form.querySelector('#admin-pass').value)));
+    return form;
+  };
+
+  UI.rulesScreen = () =>
+    h('div', { class: 'card' }, h('h2', null, 'Règles du jeu'), h('p', null, 'Bientôt disponible.'),
+      h('a', { href: '#' }, '‹ Retour'));
+
+  UI.homeScreen = () =>
+    h('div', null, h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name),
+      h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+
+  UI.adminPlayersSection = () => {
+    const sec = h('section', { class: 'card', id: 'players-section' }, h('h2', null, 'Joueurs'));
+    const err = errorBox();
+    const once = h('div', { id: 'once' });
+    const btn = h('button', { class: 'btn', type: 'submit' }, 'Créer le compte');
+    const form = h('form', { id: 'create-player-form' },
+      field('new-name', 'Nom', { type: 'text', autocomplete: 'off', required: true }),
+      field('new-pass', 'Mot de passe (6 caractères min.)', { type: 'text', autocomplete: 'off', autocapitalize: 'none' }),
+      err, btn);
+    form.addEventListener('submit', guarded(btn, err, async () => {
+      const name = form.querySelector('#new-name').value.trim();
+      const pw = form.querySelector('#new-pass').value;
+      await D.createPlayer(name, pw);
+      once.replaceChildren(h('div', { class: 'once ok' }, 'Compte de ' + name + ' créé',
+        h('div', null, name + ' · ' + pw), h('div', { class: 'credit' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.')));
+      form.reset();
+    }));
+    const list = h('div', { id: 'players-list' });
+    const renderList = (players) => {
+      players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      list.replaceChildren(...players.map((p) => {
+        const msg = errorBox();
+        const pw = h('input', { type: 'text', 'aria-label': 'Nouveau mot de passe de ' + p.name, autocomplete: 'off', autocapitalize: 'none' });
+        const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
+        const reset = h('form', { hidden: true, class: 'row' }, pw, ok);
+        reset.addEventListener('submit', guarded(ok, msg, async () => {
+          const v = pw.value;
+          await D.resetPlayerPassword(p.id, v);
+          once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau mot de passe de ' + p.name,
+            h('div', null, p.name + ' · ' + v), h('div', { class: 'credit' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.')));
+          reset.hidden = true; pw.value = '';
+        }));
+        return h('div', null,
+          h('div', { class: 'row' + (p.active === false ? ' off' : ''), 'data-player': p.name },
+            h('span', { class: 'name' }, p.name),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau mdp'),
+            h('button', { class: 'btn ghost small', type: 'button',
+              onclick: () => D.setPlayerActive(p.id, p.active === false).catch((e) => say(msg, e.message)) },
+              p.active === false ? 'Activer' : 'Désactiver')),
+          reset, msg);
+      }));
+    };
+    stopPlayers = D.watchPlayers(renderList);
+    sec.append(form, once, list);
+    return sec;
+  };
+
+  UI.adminScreen = () => h('div', null,
+    h('div', { class: 'admin-bar' }, '👑 Espace admin'),
+    UI.adminPlayersSection(),
+    h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+
+  const routes = {
+    '': 'login', home: 'home', regles: 'regles', 'admin-login': 'admin-login', admin: 'admin'
+  };
+  UI.render = () => {
+    if (session === undefined) return;
+    let r = routes[location.hash.replace(/^#/, '')] || 'login';
+    const role = session.role;
+    if (r === 'regles') { /* public */ }
+    else if (role === 'admin') r = 'admin';
+    else if (role === 'player') r = 'home';
+    else if (r === 'admin' || r === 'home') r = 'login';
+    const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
+      home: UI.homeScreen, admin: UI.adminScreen };
+    const target = { login: '', 'admin-login': '#admin-login', regles: '#regles', home: '#home', admin: '#admin' }[r];
+    if (r !== 'regles' && location.hash !== (target || '') && !(target === '' && location.hash === '')) {
+      history.replaceState(null, '', location.pathname + location.search + target);
+    }
+    // Même écran, même session : on ne reconstruit pas (garde le message d'erreur et la saisie en cours).
+    const key = r + '|' + role + '|' + (session.pid || '');
+    if (key === lastKey) return;
+    lastKey = key;
+    if (stopPlayers) { stopPlayers(); stopPlayers = null; }
+    root().replaceChildren(screens[r]());
+  };
+  window.addEventListener('hashchange', UI.render);
+  D.onSession((s) => { session = s; UI.render(); });
 } catch (e) {
   console.error('Firebase indisponible', e);
+  showBanner("Impossible de charger l'app, vérifie ta connexion");
 }
 </script>
 </body>
