@@ -23,7 +23,7 @@ Tant que les règles ne sont pas publiées, la base reste fermée à tout le mon
 
 | # | Où | Action |
 |---|---|---|
-| 1 | App **GitHub** › dépôt `yobl098/PingPong` › branche `v1.0` › fichier `firestore.rules` | Appuie sur **Raw** (ou « … » › *View raw*) |
+| 1 | App **GitHub** › dépôt `yobl098/PingPong` › branche `v1.0` (ou `main` après la fusion) › fichier `firestore.rules` | Appuie sur **Raw** (ou « … » › *View raw*) |
 | 2 | Page du fichier brut | Appui long › **Tout sélectionner** › **Copier** |
 | 3 | Safari › console Firebase › projet **PingPong FRV APP** › **Firestore Database** › onglet **Règles** | Efface tout le texte existant |
 | 4 | Même zone de texte | **Colle** le contenu copié |
@@ -33,10 +33,12 @@ Tant que les règles ne sont pas publiées, la base reste fermée à tout le mon
 
 ## 3. Activer GitHub Pages (après que tu as fusionné la PR)
 
+L'app GitHub n'a pas les réglages du dépôt (Settings) : fais cette partie dans **Safari**, sur `github.com` (connecte-toi, puis ouvre le dépôt).
+
 | # | Où | Action |
 |---|---|---|
 | 1 | App GitHub › PR `v1.0 → main` | Relis, puis **Merge** (toi seul fusionne) |
-| 2 | GitHub › dépôt › **Settings** › **Pages** | *Build and deployment* › Source : **Deploy from a branch** |
+| 2 | Safari › github.com › dépôt › **Settings** › **Pages** | *Build and deployment* › Source : **Deploy from a branch** |
 | 3 | Même écran | Branche **main**, dossier **/ (root)** › **Save** |
 | 4 | Même écran, 1 à 2 minutes plus tard | L'adresse `https://yobl098.github.io/PingPong/` s'affiche |
 
@@ -44,7 +46,7 @@ Tant que les règles ne sont pas publiées, la base reste fermée à tout le mon
 
 | Option | Comment |
 |---|---|
-| A. Rendre le dépôt public (gratuit) | GitHub › Settings › General › tout en bas **Danger Zone** › **Change visibility** › Public. Le code devient lisible par tous (aucun secret n'y figure : config web publique, pas de mot de passe) |
+| A. Rendre le dépôt public (gratuit) | Safari › github.com › dépôt › Settings › General › tout en bas **Danger Zone** › **Change visibility** › Public. Le code devient lisible par tous (aucun secret n'y figure : config web publique, pas de mot de passe) |
 | B. Garder le dépôt privé | Passer à une offre GitHub payante qui inclut Pages privé |
 
 ## 4. Autoriser le domaine dans Firebase Authentication
@@ -54,7 +56,7 @@ Tant que les règles ne sont pas publiées, la base reste fermée à tout le mon
 | 1 | Console Firebase › **Authentication** › onglet **Paramètres** | Ouvre **Domaines autorisés** |
 | 2 | Même écran | **Ajouter un domaine** › `yobl098.github.io` › **Ajouter** |
 
-Sans cette étape, la connexion échoue sur l'adresse GitHub Pages.
+Les domaines autorisés servent surtout aux connexions par redirection ou OAuth. Pour la connexion e-mail/mot de passe de l'app ce n'est a priori pas bloquant, mais ajouter le domaine est sans risque : fais-le par précaution.
 
 ## 5. Installer l'app sur l'écran d'accueil
 
@@ -73,7 +75,8 @@ Sans cette étape, la connexion échoue sur l'adresse GitHub Pages.
 | 2 | **Joueurs** : crée un compte par ami (nom + mot de passe d'au moins 6 caractères). Le mot de passe s'affiche une seule fois : transmets-le au joueur |
 | 3 | **Nouveau tournoi** : nom, format (poules ou élimination), sets gagnants, joueurs, nombre de poules › **Lancer le tournoi** |
 | 4 | Les joueurs se connectent avec leur nom, saisissent leurs scores ; l'adversaire confirme |
-| 5 | **Classement général** : points FFTT (départ à 500), mis à jour à chaque match confirmé |
+| 5 | **Ton propre compte joueur** : ton compte admin ne joue pas. Crée-toi aussi un compte joueur (onglet **Joueurs**, comme pour un ami) pour pouvoir saisir tes scores |
+| 6 | **Classement général** : points FFTT (départ à 500), mis à jour à chaque match confirmé |
 
 ## 7. Si l'icône n'apparaît pas sur l'iPhone
 

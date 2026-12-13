@@ -49,6 +49,13 @@ const as = (uid) => env.authenticatedContext(uid).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 const entry = (over) => ({ status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa', ...over });
 
+test('logins: public get ok, public list denied, admin list ok', async () => {
+  await assertSucceeds(anon().doc('logins/younes').get());
+  await assertFails(anon().collection('logins').get());
+  await assertFails(anon().collection('logins').where('pid', '==', 'pa').get());
+  await assertSucceeds(as('test-admin').collection('logins').get());
+});
+
 test('public reads pub and logins, not uids; cannot write', async () => {
   const db = anon();
   await assertSucceeds(db.doc('pub/main/players/pa').get());

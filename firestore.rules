@@ -20,7 +20,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /logins/{loginId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 

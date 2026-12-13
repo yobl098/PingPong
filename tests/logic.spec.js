@@ -335,3 +335,20 @@ test('poolStandings: 3-way tie, mini-ranking overrides better global set/point d
   expect(by.z.pointDiff).toBeGreaterThan(by.x.pointDiff); // z meilleur au global
   expect(r.map((q) => q.pid)).toEqual(['x', 'y', 'z', 'w', 'v']); // mais x > y > z au mini-classement
 });
+
+test('poolStandings: 4-way tie, sub-groups still tied are re-ranked head-to-head before global diffs', async ({ page }) => {
+  const W = [[11, 9], [11, 9]], B = [[11, 0], [11, 0]];
+  const ms = [
+    win('a', 'b', W), win('a', 'c', W), win('b', 'c', B), win('b', 'd', B), win('c', 'd', W), win('d', 'a', W),
+    win('c', 'x', W), win('d', 'y', B)
+  ];
+  const r = await pool(page, ['a', 'b', 'c', 'd', 'x', 'y'], ms);
+  expect(r.slice(0, 4).every((q) => q.wins === 2)).toBe(true);
+  // 1er passage : a,b (2 victoires entre eux) devant c,d (1) ; puis a bat b et c bat d, malgré de moins bons écarts globaux.
+  expect(r.map((q) => q.pid)).toEqual(['a', 'b', 'c', 'd', 'x', 'y']);
+});
+
+test('generalStandings: active players without confirmed match listed at 500, 0-0', async ({ page }) => {
+  const r = await page.evaluate(() => PP.logic.generalStandings([], {}, ['p', 'q']));
+  expect(r.map((x) => [x.pid, x.points, x.wins, x.losses, x.tournaments])).toEqual([['p', 500, 0, 0, 0], ['q', 500, 0, 0, 0]]);
+});

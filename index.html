@@ -125,7 +125,7 @@ a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(
 nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 nav.bottom a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 12px; text-transform: uppercase; }
 nav.bottom a.on { color: var(--accent); }
-body.has-nav { padding-bottom: 76px; }
+body.has-nav { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 .demo { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .demo .dt { fill: var(--text); font-weight: 900; font-style: italic; text-anchor: middle; font-size: 14px; }
@@ -388,7 +388,7 @@ PP.logic._counts = function (m) {
   return { sa, sb, pa, pb };
 };
 
-// Départage : victoires, face-à-face (mini-classement entre ex-aequo, une seule fois),
+// Départage : victoires, face-à-face (mini-classement entre ex-aequo, répété sur les sous-groupes encore ex-aequo),
 // puis différence de sets globale, de points globale, puis pid (l'UI peut retrier par nom).
 PP.logic.poolStandings = function (pids, matches) {
   const rows = {};
@@ -407,17 +407,32 @@ PP.logic.poolStandings = function (pids, matches) {
   }
   const fallback = (x, y) => y.setDiff - x.setDiff || y.pointDiff - x.pointDiff || (x.pid < y.pid ? -1 : x.pid > y.pid ? 1 : 0);
   const sorted = Object.values(rows).sort((x, y) => y.wins - x.wins || fallback(x, y));
+  // Mini-classement entre ex-aequo ; les sous-groupes encore à égalité sont re-départagés (groupes strictement plus petits).
+  const breakTie = (group) => {
+    const ids = new Set(group.map((r) => r.pid));
+    const h2h = {};
+    for (const r of group) h2h[r.pid] = 0;
+    for (const m of valid) if (ids.has(m.p1) && ids.has(m.p2)) h2h[m.winner]++;
+    const ordered = group.slice().sort((x, y) => h2h[y.pid] - h2h[x.pid] || fallback(x, y));
+    const res = [];
+    for (let a = 0; a < ordered.length;) {
+      let b = a;
+      while (b < ordered.length && h2h[ordered[b].pid] === h2h[ordered[a].pid]) b++;
+      const sub = ordered.slice(a, b);
+      res.push(...(sub.length > 1 && sub.length < group.length ? breakTie(sub) : sub));
+      a = b;
+    }
+    return res;
+  };
   const out = [];
   for (let i = 0; i < sorted.length;) {
     let j = i;
     while (j < sorted.length && sorted[j].wins === sorted[i].wins) j++;
     const group = sorted.slice(i, j);
     if (group.length > 1) {
-      const ids = new Set(group.map((r) => r.pid));
-      const h2h = {};
-      for (const r of group) h2h[r.pid] = 0;
-      for (const m of valid) if (ids.has(m.p1) && ids.has(m.p2)) h2h[m.winner]++;
-      group.sort((x, y) => h2h[y.pid] - h2h[x.pid] || fallback(x, y));
+      out.push(...breakTie(group));
+      i = j;
+      continue;
     }
     out.push(...group);
     i = j;
@@ -425,7 +440,8 @@ PP.logic.poolStandings = function (pids, matches) {
   return out;
 };
 
-PP.logic.generalStandings = function (tournaments, matchesByTournament) {
+// activePids (optionnel) : joueurs actifs sans match confirmé, listés à 500 points (0–0).
+PP.logic.generalStandings = function (tournaments, matchesByTournament, activePids) {
   const all = [];
   let idx = 0;
   for (const t of tournaments || []) {
@@ -447,6 +463,7 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament) {
     l.points += d.loss; l.lastDelta = d.loss; l.losses++;
     w._t.add(tid); l._t.add(tid);
   }
+  for (const p of activePids || []) row(p);
   return Object.values(rows).map((r) => {
     const { _t, ...g } = r;
     g.tournaments = _t.size;
@@ -472,7 +489,7 @@ PP.rules = [
   { id: 'cotes', titre: 'Changement de côté', demo: 'cotes',
     texte: 'Les joueurs échangent leur côté de table après chaque set. Dans le set décisif, ils le refont dès que l’un d’eux atteint 5 points.' },
   { id: 'perdu', titre: 'Point perdu si…',
-    texte: 'On perd le point si on ne renvoie pas la balle, si ta balle ne retombe pas sur la table adverse, si elle rebondit deux fois chez soi, si on frappe la balle deux fois de suite, si la main libre touche la table, si on bouge la table, si on touche le filet, ou si on frappe la balle en volée (balle au-dessus de ta table ou qui s’y dirige, avant qu’elle ait rebondi).' },
+    texte: 'Tu perds le point si tu ne renvoies pas la balle, si ta balle ne retombe pas sur la table adverse, si elle rebondit deux fois chez toi, si tu frappes la balle deux fois de suite, si ta main libre touche la table, si tu bouges la table, si tu touches le filet, ou si tu frappes la balle en volée (balle au-dessus de ta table ou qui s’y dirige, avant qu’elle ait rebondi).' },
   { id: 'classement', titre: 'Le classement', demo: 'classement',
     texte: 'Chacun démarre à 500 points. Après chaque match confirmé, le vainqueur gagne des points et le perdant en perd, selon l’écart entre les deux joueurs : battre plus fort que soi (surprise) rapporte davantage.' },
   { id: 'double', titre: 'Double', demo: 'double',
@@ -778,7 +795,7 @@ try {
   };
 
   // ---- Écoutes ----
-  const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
   // Écoute : si elle échoue avant le 1er instantané, onError (message d'état dans l'UI) ; ensuite on garde les dernières données.
   const watch = (ref, what, cb, onError) => {
     let got = false;
@@ -901,8 +918,12 @@ try {
   D.closeTournament = (tid) => F.updateDoc(doc('pub', 'main', 'tournaments', tid), { status: 'done' });
 
   // ---- Espace joueur : saisie, confirmation, contestation ----
-  const refused = (e) => (e && e.code === 'permission-denied'
-    ? new Error('Action refusée : le match a déjà changé, vérifie son état') : e);
+  // Refus des règles : si le compte n'est plus actif (désactivé, rattachement retiré), on le dit ; sinon l'action est simplement refusée.
+  const refused = async (e) => {
+    if (!(e && e.code === 'permission-denied')) return e;
+    const r = await resolveRole(auth.currentUser);
+    return new Error(r.role === 'player' || r.role === 'admin' ? 'Action refusée' : 'Action refusée : ton compte a changé, reconnecte-toi');
+  };
 
   D.enterScore = async (tid, mid, sets) => {
     if (!session || session.role !== 'player') throw new Error('Connecte-toi pour saisir un score');
@@ -919,7 +940,7 @@ try {
     const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
     try {
       await F.updateDoc(matchDoc(tid, mid), { status: 'pending', sets: sets.map((s) => ({ a: s.a, b: s.b })), enteredBy: session.pid, winner });
-    } catch (e) { throw refused(e); }
+    } catch (e) { throw await refused(e); }
   };
 
   // En élimination, la confirmation et l'avancement du vainqueur partent dans le même lot.
@@ -937,13 +958,13 @@ try {
         b.update(matchDoc(tid, nx.id), { [nx.side]: m.winner });
       }
     }
-    try { await b.commit(); } catch (e) { throw refused(e); }
+    try { await b.commit(); } catch (e) { throw await refused(e); }
   };
 
   D.contestScore = async (tid, mid) => {
     try {
       await F.updateDoc(matchDoc(tid, mid), { status: 'todo', sets: [], enteredBy: null, winner: null });
-    } catch (e) { throw refused(e); }
+    } catch (e) { throw await refused(e); }
   };
 
   // ---- UI ----
@@ -1187,7 +1208,7 @@ try {
 
   // ---- Espace admin : liste et gestion des tournois ----
   const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination' };
-  const tStatusPill = (t) => h('span', { class: 'pill ' + (t.status === 'done' ? 'done' : 'live') }, t.status === 'done' ? 'Terminé' : 'En cours');
+  const tStatusPill = (t, ms) => { const fin = ms ? isFinished(t, ms) : t.status === 'done'; return h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'); };
 
   UI.adminTournamentsSection = () => {
     const sec = h('section', { class: 'card', id: 'tournaments-section' }, h('h2', null, 'Tournois'));
@@ -1246,6 +1267,25 @@ try {
       return form;
     };
 
+    // Les lignes sont conservées tant que leur signature ne change pas : un formulaire « Corriger » ouvert
+    // n'est jamais reconstruit (clavier et focus préservés) par un instantané qui ne touche pas son match.
+    const rowCache = new Map();
+    const labelCache = new Map();
+    const rowSig = (m) => JSON.stringify([m.status, m.p1, m.p2, m.sets, m.winner, m.bye, open.has(m.id), nm(m.p1), nm(m.p2), t.setsToWin]);
+    const cachedRow = (m) => {
+      const sig = rowSig(m);
+      const c = rowCache.get(m.id);
+      if (c && c.sig === sig) return c.node;
+      if (c && open.has(m.id) && c.open) delete drafts[m.id]; // le match a changé sous le formulaire : on repart des vrais scores
+      const node = matchRow(m);
+      rowCache.set(m.id, { sig, node, open: open.has(m.id) });
+      return node;
+    };
+    const labelNode = (label) => {
+      if (!labelCache.has(label)) labelCache.set(label, h('div', { class: 'sub' }, label));
+      return labelCache.get(label);
+    };
+
     const matchRow = (m) => {
       const st = m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending'] : ['À jouer', ''];
       const score = (m.sets || []).map((s) => s.a + '-' + s.b).join(' · ');
@@ -1264,9 +1304,13 @@ try {
     const render = () => {
       if (!t || !matches || !names) return;
       const closeBtn = h('button', { class: 'btn ghost', type: 'button', id: 'close-tournament' }, 'Clôturer le tournoi');
-      closeBtn.addEventListener('click', guarded(closeBtn, err, () => D.closeTournament(tid)));
+      closeBtn.addEventListener('click', guarded(closeBtn, err, async () => {
+        if (matches.some((m) => !m.bye && m.status !== 'done')
+          && !window.confirm('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?')) return;
+        await D.closeTournament(tid);
+      }));
       head.replaceChildren(h('h2', null, t.name),
-        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '), tStatusPill(t),
+        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '), tStatusPill(t, matches),
         t.status === 'live' ? closeBtn : null);
       const groups = [];
       if (t.format === 'pools') {
@@ -1277,7 +1321,12 @@ try {
         const max = Math.max(1, ...matches.map((m) => m.round));
         for (let r = 1; r <= max; r++) groups.push([roundLabel(r, max), matches.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot)]);
       }
-      body.replaceChildren(...groups.flatMap(([label, ms]) => [label ? h('div', { class: 'sub' }, label) : null, ...ms.map(matchRow)]));
+      const want = groups.flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)]).filter(Boolean);
+      // Mise à jour en place : on ne déplace que ce qui n'est pas déjà à sa place (un champ en saisie garde le focus).
+      want.forEach((node, i) => { if (body.childNodes[i] !== node) body.insertBefore(node, body.childNodes[i] || null); });
+      while (body.childNodes.length > want.length) body.lastChild.remove();
+      const ids = new Set(matches.map((m) => m.id));
+      for (const id of [...rowCache.keys()]) if (!ids.has(id)) rowCache.delete(id);
     };
 
     track(D.watchTournaments((ts) => { t = ts.find((x) => x.id === tid) || null;
@@ -1435,10 +1484,12 @@ try {
 
   UI.generalScreen = () => {
     const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
-    const st = { ts: null, by: null, names: null };
+    const st = { ts: null, by: null, names: null, active: [] };
     const draw = () => {
       if (!st.ts || !st.by || !st.names) return;
-      const rows = L.generalStandings(st.ts, st.by);
+      const nameOf = (pid) => st.names[pid] || '?';
+      const rows = L.generalStandings(st.ts, st.by, st.active)
+        .sort((x, y) => y.points - x.points || y.wins - x.wins || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
       const same = (a, b) => a.points === b.points && a.wins === b.wins;
       const rank = rows.map((r, i) => {
         let first = i;
@@ -1453,12 +1504,12 @@ try {
           h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': st.names[r.pid] || '?', class: session && r.pid === session.pid ? 'me' : null },
             h('td', null, rank[i]), h('td', { class: 'nm' }, st.names[r.pid] || '?'), h('td', { class: 'pts' }, frNum(r.points)),
             h('td', null, delta(r.lastDelta)), h('td', null, r.wins + '–' + r.losses)))))
-          : h('p', { class: 'muted' }, 'Aucun match confirmé pour le moment.'),
+          : h('p', { class: 'muted' }, 'Aucun joueur pour le moment.'),
         h('a', { class: 'how', href: '#regles' }, 'Comment ça marche ›'));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
-    track(D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(box)));
+    track(D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); st.active = ps.filter((p) => p.active !== false).map((p) => p.id); draw(); }, () => loadFail(box)));
     return h('div', null, box, session && session.role === 'player' ? null : h('div', { class: 'links' },
       session && session.role === 'admin' ? h('a', { href: '#admin', id: 'back-admin' }, '‹ Retour admin') : h('a', { href: '#public' }, '‹ Affichage public')));
   };

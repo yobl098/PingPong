@@ -19,6 +19,13 @@ test('Firebase SDK loads from the local CDN mapping and connects to emulators', 
 
 // ---- Task 6 : données et connexion ----
 const FIREBASE_VERSION = /FIREBASE_VERSION = '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8'))[1];
+// Lecture directe sur le serveur : un instantané local contient une estimation du horodatage serveur (en attente d'acquittement).
+const serverMatches = (page, tid) => page.evaluate(async ({ id, cdn }) => {
+  const F = await import(cdn + 'firebase-firestore.js');
+  const D = window.PP.data;
+  const snap = await F.getDocsFromServer(F.collection(D.db, 'pub', 'main', 'tournaments', id, 'matches'));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}, { id: tid, cdn: 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/' });
 const { ADMIN, resetEmulators, createAdminUser } = require('./emu');
 
 test.describe('comptes et connexion', () => {
@@ -229,9 +236,7 @@ test.describe('espace admin', () => {
   }
 
   const tidOf = (page) => page.url().split('#admin/t/')[1];
-  const matchesOf = (page, tid) => page.evaluate((id) => new Promise((res) => {
-    const un = window.PP.data.watchMatches(id, (ms) => { un(); res(ms); });
-  }), tid);
+  const matchesOf = serverMatches;
 
   test('pools: 10 players in 2 pools gives 20 matches todo', async ({ page }) => {
     await adminIn(page);
@@ -275,7 +280,7 @@ test.describe('espace admin', () => {
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
   });
 
-  async function setScore(page, mid, sets) {
+  async function setScore(page, mid, sets, { closes = true } = {}) {
     const row = page.locator('[data-match="' + mid + '"]');
     await row.getByRole('button', { name: 'Corriger' }).click();
     for (let i = 0; i < sets.length; i++) {
@@ -283,6 +288,8 @@ test.describe('espace admin', () => {
       await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
     }
     await row.getByRole('button', { name: 'Enregistrer' }).click();
+    // Le formulaire se ferme une fois l'enregistrement acquitté par le serveur.
+    if (closes) await expect(row.locator('form')).toHaveCount(0);
   }
 
   test('admin correction changing a winner resets downstream match with the new player', async ({ page }) => {
@@ -320,7 +327,7 @@ test.describe('espace admin', () => {
     await fillTournament(page, { format: 'elim', n: 4 });
     await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
     await expect(page.locator('[data-match]')).toHaveCount(3);
-    await setScore(page, 'r1s0', [[11, 10], [11, 7]]);
+    await setScore(page, 'r1s0', [[11, 10], [11, 7]], { closes: false });
     await expect(page.getByText(/2 points d.écart/)).toBeVisible();
     await page.locator('[data-match="r1s0"]').getByRole('button', { name: 'Annuler' }).click();
     await setScore(page, 'r1s0', [[11, 9], [11, 7]]);
@@ -336,8 +343,15 @@ test.describe('espace admin', () => {
     await seedPlayers(page, 2);
     await fillTournament(page, { name: 'Finale', n: 2 });
     await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    const messages = [];
+    page.once('dialog', (d) => { messages.push(d.message()); d.dismiss(); });
+    await page.getByRole('button', { name: 'Clôturer le tournoi' }).click();
+    await expect.poll(() => messages.length).toBe(1);
+    await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(1);
+    page.once('dialog', (d) => { messages.push(d.message()); d.accept(); });
     await page.getByRole('button', { name: 'Clôturer le tournoi' }).click();
     await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(0);
+    expect(messages).toEqual(Array(2).fill('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?'));
     await page.getByRole('link', { name: 'Tournois' }).click();
     await expect(page.getByRole('link', { name: /Finale/ })).toContainText('Terminé');
   });
@@ -454,7 +468,7 @@ test.describe('espace admin', () => {
     await expect.poll(async () => (await byIdOf(page, tid)).r2s0.confirmedAt).toBeTruthy();
     const before = await byIdOf(page, tid);
     page.on('dialog', (d) => d.dismiss());
-    await setScore(page, 'r1s0', LOSE);
+    await setScore(page, 'r1s0', LOSE, { closes: false });
     await expect(page.locator('[data-match="r1s0"]').getByText('Correction annulée')).toBeVisible();
     expect(await byIdOf(page, tid)).toEqual(before);
   });
@@ -692,9 +706,7 @@ test.describe('espace joueur', () => {
       await page.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
     }
   };
-  const matchesOfTid = (page, tid) => page.evaluate((id) => new Promise((res) => {
-    const un = window.PP.data.watchMatches(id, (ms) => { un(); res(ms); });
-  }), tid);
+  const matchesOfTid = serverMatches;
 
   test('enter, pending/to-confirm, confirm updates standings live, contest resets', async ({ browser }) => {
     const { tid, names, matches } = await setup(browser, { n: 2 });
@@ -1015,8 +1027,10 @@ test.describe('règles du jeu', () => {
     const t = page.locator('#rule-perdu');
     await expect(t).toContainText('ne retombe pas sur la table adverse');
     await expect(t).not.toContainText('sort de la table');
+    await expect(t).toContainText('Tu perds le point');
+    await expect(t).not.toContainText(/\bon (perd|frappe|bouge|touche)/);
     await expect(t).toContainText('deux fois de suite');
-    await expect(t).toContainText('touche le filet');
+    await expect(t).toContainText('touches le filet');
     await expect(t).toContainText('avant qu’elle ait rebondi');
   });
 
