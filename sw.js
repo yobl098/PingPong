@@ -20,6 +20,10 @@ self.addEventListener('activate', (event) => {
 });
 
 const NAV_TIMEOUT_MS = 3000;
+const SCOPE_PATH = new URL(self.registration.scope).pathname;
+
+// Seule la page de l'app (racine du scope ou index.html) alimente le cache de navigation.
+const isAppPage = (url) => url.pathname === SCOPE_PATH || url.pathname.endsWith('/index.html');
 
 // Navigation : réseau d'abord (3 s max) pour que l'app installée reste à jour ; cache en secours hors ligne.
 async function navigate(req) {
@@ -27,14 +31,14 @@ async function navigate(req) {
   const timer = setTimeout(() => ctrl.abort(), NAV_TIMEOUT_MS);
   try {
     const res = await fetch(req, { signal: ctrl.signal });
-    if (res.ok && res.type === 'basic') {
+    if (res.ok && res.type === 'basic' && isAppPage(new URL(req.url))) {
       const cache = await caches.open(CACHE_NAME);
-      await cache.put('./index.html', res.clone());
+      await Promise.all(SHELL_URLS.map((u) => cache.put(u, res.clone())));
     }
     return res;
   } catch (e) {
     const cache = await caches.open(CACHE_NAME);
-    return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || Response.error();
+    return (await cache.match('./index.html')) || (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./')) || Response.error();
   } finally {
     clearTimeout(timer);
   }

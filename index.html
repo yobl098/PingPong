@@ -1591,6 +1591,7 @@ try {
       syncNote();
       window.addEventListener('online', syncNote);
       window.addEventListener('offline', syncNote);
+      track(() => { window.removeEventListener('online', syncNote); window.removeEventListener('offline', syncNote); });
       const form = h('form', { class: 'card', id: 'score-form' },
         h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), rowsBox, add, err, send, offNote);
       form.addEventListener('submit', guarded(send, err, async () => {

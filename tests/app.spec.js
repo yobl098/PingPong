@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers');
+const { openApp, routeFirebaseCdn } = require('./helpers');
 
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
@@ -580,7 +580,7 @@ test.describe('hors ligne et écran d’accueil', () => {
     await expect(page.locator('#marker-v2')).toHaveCount(1);
     await expect(page.locator('h1')).toContainText('PingPong');
     await ctx.setOffline(false);
-    // nouveau sw.js (autre CACHE_NAME) : bandeau non bloquant, pas de rechargement automatique
+    // nouveau sw.js : bandeau non bloquant, pas de rechargement automatique
     await page.evaluate(() => { window.__noReload = true; });
     // nouveau sw.js (octets différents) : le serveur statique lit le fichier à chaque requête
     const swPath = require('path').join(__dirname, '..', 'sw.js');
@@ -593,6 +593,27 @@ test.describe('hors ligne et écran d’accueil', () => {
     } finally {
       require('fs').writeFileSync(swPath, swOriginal);
     }
+    await ctx.close();
+  });
+
+  test('opened at the scope root: offline fallback serves the latest online content', async ({ browser }) => {
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' });
+    const page = await ctx.newPage();
+    await routeFirebaseCdn(ctx);
+    await page.goto('/?emulator=1');
+    await expect(page.locator('h1')).toContainText('PingPong');
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    const rootRe = /\/(index\.html)?(\?|$)/;
+    await ctx.route(rootRe, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace('</body>', '<p id="marker-root">root</p></body>') });
+    });
+    await page.reload();
+    await expect(page.locator('#marker-root')).toHaveCount(1);
+    await ctx.unroute(rootRe);
+    await ctx.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#marker-root')).toHaveCount(1);
     await ctx.close();
   });
 
