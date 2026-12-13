@@ -1,0 +1,276 @@
+// Tests des règles Firestore. Lancés par `npm run test:rules` (émulateur Firestore, projet demo-pingpong).
+const { test, before, after, beforeEach } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+const firebase = require('firebase/compat/app');
+require('firebase/compat/firestore');
+
+const RULES = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8').replace('ADMIN_UID', 'test-admin');
+firebase.firestore.setLogLevel('silent');
+const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+const T = 'pub/main/tournaments/t1';
+const M = (id) => `${T}/matches/${id}`;
+
+let env;
+before(async () => {
+  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || 'localhost:8080').split(':');
+  env = await initializeTestEnvironment({ projectId: 'demo-pingpong', firestore: { rules: RULES, host, port: Number(port) } });
+});
+after(async () => { await env.cleanup(); });
+
+const todo = (extra) => ({ p1: 'pa', p2: 'pb', status: 'todo', sets: [], enteredBy: null, winner: null, bye: false, ...extra });
+const sets2 = [{ a: 11, b: 5 }, { a: 11, b: 7 }];
+
+async function seed(tournamentStatus = 'live') {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('logins/younes').set({ pid: 'pa', email: 'younes@joueurs.pingpong' });
+    await db.doc('uids/ua').set({ pid: 'pa', active: true });
+    await db.doc('uids/ub').set({ pid: 'pb', active: true });
+    await db.doc('uids/uc').set({ pid: 'pc', active: true });
+    await db.doc('uids/uold').set({ pid: 'pa', active: false });
+    await db.doc('pub/main/players/pa').set({ name: 'A', active: true });
+    await db.doc(T).set({ name: 'T', status: tournamentStatus, format: 'elim', setsToWin: 2 });
+    await db.doc(M('g1')).set(todo({ pool: 'A' }));
+    await db.doc(M('g2')).set(todo({ pool: 'A', status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
+    await db.doc(M('g3')).set(todo({ pool: 'A', status: 'done', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
+    // tableau : r1s1 (pa-pb), r1s2 (pc-pd), r2s1 (null-null)
+    await db.doc(M('r1s1')).set(todo({ round: 1, slot: 1 }));
+    await db.doc(M('r1s2')).set(todo({ round: 1, slot: 2, p1: 'pc', p2: 'pd', status: 'pending', sets: sets2, enteredBy: 'pc', winner: 'pc' }));
+    await db.doc(M('r2s1')).set(todo({ round: 2, slot: 1, p1: null, p2: null }));
+  });
+}
+beforeEach(() => seed());
+
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+const entry = (over) => ({ status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa', ...over });
+
+test('public reads pub and logins, not uids; cannot write', async () => {
+  const db = anon();
+  await assertSucceeds(db.doc('pub/main/players/pa').get());
+  await assertSucceeds(db.doc(M('g1')).get());
+  await assertSucceeds(db.doc('logins/younes').get());
+  await assertFails(db.doc('uids/ua').get());
+  await assertFails(db.doc('pub/main/players/pz').set({ name: 'Z' }));
+  await assertFails(db.doc('logins/x').set({ pid: 'pa' }));
+  await assertFails(db.doc('autre/doc').get());
+});
+
+test('player reads own uid doc only, writes nothing outside matches', async () => {
+  const db = as('ua');
+  await assertSucceeds(db.doc('uids/ua').get());
+  await assertFails(db.doc('uids/ub').get());
+  await assertFails(db.doc('uids/ua').set({ pid: 'pa', active: true }));
+  await assertFails(db.doc('logins/younes').set({ pid: 'pa', email: 'x' }));
+  await assertFails(db.doc('pub/main/tournaments/t2').set({ name: 'X' }));
+  await assertFails(db.doc(T).update({ status: 'done' }));
+  await assertFails(db.doc('pub/main/players/pa').update({ name: 'Z' }));
+});
+
+test('admin reads and writes everything', async () => {
+  const db = as('test-admin');
+  await assertSucceeds(db.doc('uids/ub').get());
+  await assertSucceeds(db.doc('uids/new').set({ pid: 'pz', active: true }));
+  await assertSucceeds(db.doc('logins/z').set({ pid: 'pz', email: 'z@joueurs.pingpong' }));
+  await assertSucceeds(db.doc('pub/main/players/pz').set({ name: 'Z', active: true }));
+  await assertSucceeds(db.doc('pub/main/tournaments/t2').set({ name: 'T2', status: 'live' }));
+  await assertSucceeds(db.doc(M('g3')).update({ winner: 'pb', sets: [{ a: 3, b: 11 }, { a: 4, b: 11 }] }));
+  await assertSucceeds(db.doc(M('g1')).delete());
+  await assertSucceeds(db.doc(M('new')).set(todo({ pool: 'B' })));
+});
+
+test('entry: participant todo -> pending', async () => {
+  await assertSucceeds(as('ua').doc(M('g1')).update(entry()));
+});
+
+test('entry: winner may be p2 and 3 sets accepted', async () => {
+  await assertSucceeds(as('ub').doc(M('g1')).update(entry({ enteredBy: 'pb', winner: 'pb', sets: [{ a: 5, b: 11 }, { a: 11, b: 8 }, { a: 4, b: 11 }] })));
+});
+
+test('entry: non-participant denied', async () => {
+  await assertFails(as('uc').doc(M('g1')).update(entry({ enteredBy: 'pc' })));
+});
+
+test('entry: unauthenticated denied', async () => {
+  await assertFails(anon().doc(M('g1')).update(entry()));
+});
+
+test('entry: replaced account (active == false) denied', async () => {
+  await assertFails(as('uold').doc(M('g1')).update(entry()));
+});
+
+test('entry: tournament not live denied', async () => {
+  await seed('done');
+  await assertFails(as('ua').doc(M('g1')).update(entry()));
+});
+
+test('entry: enteredBy must be myPid, winner must be p1 or p2', async () => {
+  await assertFails(as('ua').doc(M('g1')).update(entry({ enteredBy: 'pb' })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ winner: 'pc' })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ winner: null })));
+});
+
+test('entry: cannot change p1, p2, bye, pool or add fields', async () => {
+  await assertFails(as('ua').doc(M('g1')).update(entry({ p1: 'pc' })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ p2: 'pc' })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ bye: true })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ pool: 'Z' })));
+  await assertFails(as('ua').doc(M('r1s1')).update(entry({ round: 9 })));
+  await assertFails(as('ua').doc(M('g1')).update(entry({ confirmedAt: TS() })));
+});
+
+test('entry: cannot go straight to done', async () => {
+  await assertFails(as('ua').doc(M('g1')).update(entry({ status: 'done', confirmedAt: TS() })));
+});
+
+test('second entry on pending match is denied', async () => {
+  await assertFails(as('ub').doc(M('g2')).update(entry({ enteredBy: 'pb', winner: 'pb', sets: [{ a: 3, b: 11 }, { a: 3, b: 11 }] })));
+  await assertFails(as('ua').doc(M('g2')).update(entry({ sets: [{ a: 11, b: 0 }] })));
+});
+
+test('rejects malformed sets', async () => {
+  const db = as('ua');
+  const bad = [
+    'texte', 5, null, {}, [],
+    [{ a: 11, b: 1 }, { a: 11, b: 1 }, { a: 11, b: 1 }, { a: 11, b: 1 }, { a: 11, b: 1 }, { a: 11, b: 1 }],
+    [{ a: 11.5, b: 3 }], [{ a: '11', b: 3 }], [{ a: 100, b: 3 }], [{ a: 11, b: -1 }],
+    [{ a: 11 }], [{ a: 11, b: 3, c: 1 }], [11, 3], [null],
+    [{ a: 11, b: 3 }, { a: 11, b: 3 }, { a: 11, b: 3 }, { a: 11, b: 3 }, { a: 11, b: 100 }],
+  ];
+  for (const sets of bad) await assertFails(db.doc(M('g1')).update(entry({ sets })));
+  // bornes valides
+  await assertSucceeds(db.doc(M('g1')).update(entry({ sets: [{ a: 99, b: 0 }] })));
+});
+
+test('entry: five valid sets accepted (rule stays under the expression limit)', async () => {
+  const five = [{ a: 11, b: 1 }, { a: 1, b: 11 }, { a: 11, b: 1 }, { a: 1, b: 11 }, { a: 11, b: 1 }];
+  await assertSucceeds(as('ua').doc(M('g1')).update(entry({ sets: five })));
+});
+
+test('confirm: other participant pending -> done with server time', async () => {
+  await assertSucceeds(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+});
+
+test('confirm: entering player, non-participant, arbitrary confirmedAt denied', async () => {
+  await assertFails(as('ua').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+  await assertFails(as('uc').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: firebase.firestore.Timestamp.fromMillis(1000) }));
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done' }));
+});
+
+test('confirm: cannot touch sets or winner, nor confirm a todo match', async () => {
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: TS(), winner: 'pb' }));
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: TS(), sets: [{ a: 0, b: 11 }, { a: 0, b: 11 }] }));
+  await assertFails(as('ub').doc(M('g1')).update({ status: 'done', confirmedAt: TS() }));
+});
+
+test('confirm: replaced account or finished tournament denied', async () => {
+  await assertFails(as('uold').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+  await seed('done');
+  await assertFails(as('ub').doc(M('g2')).update({ status: 'done', confirmedAt: TS() }));
+});
+
+test('contest: other participant pending -> todo reset', async () => {
+  await assertSucceeds(as('ub').doc(M('g2')).update({ status: 'todo', sets: [], enteredBy: null, winner: null }));
+});
+
+test('contest: entering player, non-participant or partial reset denied', async () => {
+  const reset = { status: 'todo', sets: [], enteredBy: null, winner: null };
+  await assertFails(as('ua').doc(M('g2')).update(reset));
+  await assertFails(as('uc').doc(M('g2')).update(reset));
+  await assertFails(as('ub').doc(M('g2')).update({ ...reset, sets: sets2 }));
+  await assertFails(as('ub').doc(M('g2')).update({ ...reset, winner: 'pb' }));
+  await assertFails(as('ub').doc(M('g2')).update({ ...reset, enteredBy: 'pb' }));
+  await assertFails(as('ub').doc(M('g2')).update({ ...reset, p1: 'pc' }));
+});
+
+test('done matches: players cannot write at all', async () => {
+  for (const uid of ['ua', 'ub', 'uc']) {
+    await assertFails(as(uid).doc(M('g3')).update({ status: 'todo', sets: [], enteredBy: null, winner: null }));
+    await assertFails(as(uid).doc(M('g3')).update({ winner: 'pb' }));
+    await assertFails(as(uid).doc(M('g3')).update(entry()));
+    await assertFails(as(uid).doc(M('g3')).update({ status: 'done', confirmedAt: TS() }));
+  }
+});
+
+test('players can never create or delete matches', async () => {
+  await assertFails(as('ua').doc(M('new')).set(todo({ pool: 'A' })));
+  await assertFails(as('ua').doc(M('g1')).delete());
+  await assertFails(as('ua').doc(M('g3')).delete());
+});
+
+test('elim advance: confirm r1s2 + set r2s1.p1 in one batch', async () => {
+  const db = as('ud'); // le joueur pd confirme (pc a saisi)
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc('uids/ud').set({ pid: 'pd', active: true }));
+  const b = db.batch();
+  b.update(db.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  b.update(db.doc(M('r2s1')), { p1: 'pc' });
+  await assertSucceeds(b.commit());
+});
+
+test('elim advance: p2 side from feeder r1s3 (2S+1) works, p1 side from r1s3 does not', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc('uids/ud').set({ pid: 'pd', active: true });
+    await db.doc(M('r1s3')).set(todo({ round: 1, slot: 3, p1: 'pc', p2: 'pd', status: 'pending', sets: sets2, enteredBy: 'pc', winner: 'pc' }));
+  });
+  const db = as('ud');
+  let b = db.batch();
+  b.update(db.doc(M('r1s3')), { status: 'done', confirmedAt: TS() });
+  b.update(db.doc(M('r2s1')), { p1: 'pc' });
+  await assertFails(b.commit());
+  b = db.batch();
+  b.update(db.doc(M('r1s3')), { status: 'done', confirmedAt: TS() });
+  b.update(db.doc(M('r2s1')), { p2: 'pc' });
+  await assertSucceeds(b.commit());
+});
+
+test('elim advance: wrong value, wrong side, both sides denied', async () => {
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc('uids/ud').set({ pid: 'pd', active: true }));
+  const db = as('ud');
+  const confirm = (b) => b.update(db.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  let b = db.batch(); confirm(b); b.update(db.doc(M('r2s1')), { p1: 'pd' });
+  await assertFails(b.commit());
+  b = db.batch(); confirm(b); b.update(db.doc(M('r2s1')), { p2: 'pc' });
+  await assertFails(b.commit());
+  b = db.batch(); confirm(b); b.update(db.doc(M('r2s1')), { p1: 'pc', p2: 'pc' });
+  await assertFails(b.commit());
+  b = db.batch(); confirm(b); b.update(db.doc(M('r2s1')), { p1: 'pc', status: 'done' });
+  await assertFails(b.commit());
+});
+
+test('elim advance: outside a batch with a non-done feeder denied', async () => {
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' })); // r1s2 pending
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pa' })); // mauvais feeder (r1s1 todo)
+});
+
+test('elim advance: after confirmation, a later separate write with the right winner passes; wrong still fails', async () => {
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc(M('r1s2')).update({ status: 'done', confirmedAt: new Date() }));
+  await assertSucceeds(as('ua').doc(M('r2s1')).update({ p1: 'pc' }));
+  await assertFails(as('ua').doc(M('r2s1')).update({ p2: 'pc' }));
+});
+
+test('elim advance: overwriting a non-null slot denied', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    await db.doc(M('r1s2')).update({ status: 'done', confirmedAt: new Date() });
+    await db.doc(M('r2s1')).update({ p1: 'pz' });
+  });
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' }));
+});
+
+test('elim advance: round 1 and non r{R}s{S} ids have no feeder, denied', async () => {
+  await assertFails(as('ua').doc(M('r1s1')).update({ p1: 'pa' }));
+  await assertFails(as('ua').doc(M('g1')).update({ p1: 'pa' }));
+});
+
+test('elim advance: tournament not live, or inactive account, denied', async () => {
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc(M('r1s2')).update({ status: 'done', confirmedAt: new Date() }));
+  await assertFails(as('uold').doc(M('r2s1')).update({ p1: 'pc' }));
+  await assertFails(anon().doc(M('r2s1')).update({ p1: 'pc' }));
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc(T).update({ status: 'done' }));
+  await assertFails(as('ua').doc(M('r2s1')).update({ p1: 'pc' }));
+});

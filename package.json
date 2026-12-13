@@ -3,7 +3,8 @@
   "private": true,
   "description": "Outils de test uniquement. L'app (index.html) n'utilise pas npm.",
   "scripts": {
-    "test": "firebase emulators:exec --only auth,firestore --project demo-pingpong \"playwright test\""
+    "test": "firebase emulators:exec --only auth,firestore --project demo-pingpong \"node --test tests/rules.test.js && playwright test\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-pingpong \"node --test tests/rules.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
