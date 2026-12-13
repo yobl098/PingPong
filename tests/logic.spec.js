@@ -292,6 +292,21 @@ test('generalStandings: exact points, order matters, Timestamp-like confirmedAt'
   expect(r3.map((r) => [r.pid, r.points])).toEqual([['x', 517.5], ['y', 487.5]]);
 });
 
+test('generalStandings: equal or missing confirmedAt is deterministic (tid then match id)', async ({ page }) => {
+  const mk = (id, w, l) => ({ ...win(w, l, [[11, 5], [11, 5]], {}), id });
+  const ms = [mk('m1', 'y', 'x'), mk('m2', 'y', 'x'), mk('m3', 'x', 'y')];
+  const a = await general(page, [{ id: 'tA' }], { tA: ms });
+  const b = await general(page, [{ id: 'tA' }], { tA: [ms[2], ms[1], ms[0]] });
+  expect(b).toEqual(a);
+  // ordre imposé par l'identifiant : m1, m2 (y gagne), m3 (x surprend)
+  expect(a.map((r) => [r.pid, r.points])).toEqual([['y', 507], ['x', 496]]);
+  // même confirmedAt entre tournois : tid puis identifiant de match
+  const t1 = [mk('m1', 'x', 'y'), mk('m2', 'x', 'y')], t2 = [mk('m1', 'y', 'x')];
+  const c = await general(page, [{ id: 'tA' }, { id: 'tB' }], { tA: t1, tB: t2 });
+  const d = await general(page, [{ id: 'tB' }, { id: 'tA' }], { tB: t2, tA: t1 });
+  expect(d).toEqual(c);
+});
+
 test('generalStandings: bye and pending ignored, tournaments counted, ties by wins then pid', async ({ page }) => {
   const T = [{ id: 't1' }, { id: 't2' }];
   const ms = {

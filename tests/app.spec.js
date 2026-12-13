@@ -491,3 +491,162 @@ test.describe('espace admin', () => {
     await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
   });
 });
+
+// ---- Task 8 : espace joueur et affichage public ----
+test.describe('espace joueur', () => {
+  test.beforeEach(async () => {
+    await resetEmulators();
+    await createAdminUser();
+  });
+
+  // Admin : crée Joueur1..N (mot de passe « secretN ») et lance un tournoi. Retourne { tid, names, matches }.
+  async function setup(browser, { n, format = 'pools', setsToWin = 3, poolCount = 1 }) {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await openApp(page, 'admin-login');
+    await page.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
+    await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
+    await page.getByRole('button', { name: 'Connexion admin' }).click();
+    await expect(page.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
+    const out = await page.evaluate(async ({ n, format, setsToWin, poolCount }) => {
+      const D = window.PP.data;
+      for (let i = 1; i <= n; i++) await D.createPlayer('Joueur' + i, 'secret' + i);
+      const players = await new Promise((res) => { const un = D.watchPlayers((p) => { un(); res(p); }); });
+      const tid = await D.launchTournament({ name: 'Open', date: '2026-12-13', format, setsToWin,
+        playerIds: players.map((p) => p.id), poolCount: format === 'pools' ? poolCount : undefined });
+      const matches = await new Promise((res) => { const un = D.watchMatches(tid, (m) => { un(); res(m); }); });
+      return { tid, names: Object.fromEntries(players.map((p) => [p.id, p.name])), matches };
+    }, { n, format, setsToWin, poolCount });
+    await ctx.close();
+    return out;
+  }
+
+  async function playerPage(browser, name) {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await openApp(page);
+    await page.getByLabel('Nom', { exact: true }).fill(name);
+    await page.getByLabel('Mot de passe', { exact: true }).fill('secret' + name.replace('Joueur', ''));
+    await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+    await expect(page.locator('#hello')).toHaveText('Salut ' + name);
+    return page;
+  }
+
+  const goto = (page, hash) => page.evaluate((h) => { location.hash = h; }, hash);
+  const fillSets = async (page, sets) => {
+    for (let i = 0; i < sets.length; i++) {
+      if (i >= 3 && !(await page.locator('[data-set="' + (i + 1) + '"][data-side="a"]').count())) {
+        await page.getByRole('button', { name: '+ set' }).click();
+      }
+      await page.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
+      await page.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
+    }
+  };
+  const matchesOfTid = (page, tid) => page.evaluate((id) => new Promise((res) => {
+    const un = window.PP.data.watchMatches(id, (ms) => { un(); res(ms); });
+  }), tid);
+
+  test('enter, pending/to-confirm, confirm updates standings live, contest resets', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2 });
+    const m = matches[0];
+    const A = names[m.p1], B = names[m.p2];
+    const pa = await playerPage(browser, A);
+    const pb = await playerPage(browser, B);
+    // A regarde le classement du tournoi pendant que B confirme
+    await goto(pa, 't/' + tid);
+    await expect(pa.locator('[data-standing]')).toHaveCount(2);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await fillSets(pa, [[11, 8], [9, 11], [11, 6], [11, 5]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toHaveText('En attente de ' + B);
+    await goto(pb, 't/' + tid + '/m/' + m.id);
+    await expect(pb.getByText('À confirmer', { exact: true })).toBeVisible();
+    await expect(pb.getByRole('button', { name: /Confirmer/ })).toBeVisible();
+    // contester : retour « à jouer »
+    await pb.getByRole('button', { name: /Contester/ }).click();
+    await expect(pb.locator('[data-set="1"][data-side="a"]')).toBeVisible();
+    const afterContest = (await matchesOfTid(pb, tid))[0];
+    expect(afterContest).toMatchObject({ status: 'todo', sets: [], winner: null, enteredBy: null });
+    // A ressaisit, B confirme
+    await expect(pa.locator('[data-set="1"][data-side="a"]')).toBeVisible();
+    await fillSets(pa, [[11, 8], [9, 11], [11, 6], [11, 5]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toBeVisible();
+    await expect(pb.getByRole('button', { name: /Confirmer/ })).toBeVisible();
+    await goto(pa, 't/' + tid);
+    await pb.getByRole('button', { name: /Confirmer/ }).click();
+    await expect(pb.getByText('Confirmé', { exact: true })).toBeVisible();
+    await expect(pa.locator('[data-standing="' + A + '"]')).toContainText('1–0');
+    await expect(pa.locator('[data-standing]').first()).toHaveAttribute('data-standing', A);
+    // classement général : 500 + 6 / 500 - 5
+    await goto(pa, 'general');
+    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('506');
+    await expect(pa.locator('[data-general="' + B + '"]')).toContainText('495');
+    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('1–0');
+    await expect(pa.getByRole('link', { name: /Comment ça marche/ })).toHaveAttribute('href', '#regles');
+  });
+
+  test('no Saisir button on matches of other players; nav links', async ({ browser }) => {
+    const { tid, names } = await setup(browser, { n: 3 });
+    const p = await playerPage(browser, 'Joueur1');
+    await goto(p, 't/' + tid);
+    await p.getByRole('button', { name: 'Matchs' }).click();
+    await expect(p.locator('[data-match]')).toHaveCount(3);
+    await expect(p.getByRole('link', { name: 'Saisir' })).toHaveCount(2);
+    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#t/' + tid], ['Classement', '#general'], ['Règles', '#regles']]) {
+      await expect(p.locator('nav.bottom').getByRole('link', { name: label })).toHaveAttribute('href', href);
+    }
+    // saisie directe sur le match d'autres joueurs : pas de formulaire
+    const other = (await matchesOfTid(p, tid)).find((m) => ![m.p1, m.p2].includes(Object.keys(names).find((k) => names[k] === 'Joueur1')));
+    await goto(p, 't/' + tid + '/m/' + other.id);
+    await expect(p.locator('[data-set="1"][data-side="a"]')).toHaveCount(0);
+    expect(names).toBeTruthy();
+  });
+
+  test('impossible score shows inline error and sends nothing', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2, setsToWin: 2 });
+    const m = matches[0];
+    const pa = await playerPage(browser, names[m.p1]);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await fillSets(pa, [[11, 10], [11, 5]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#score-error')).toContainText('Set 1');
+    expect((await matchesOfTid(pa, tid))[0].status).toBe('todo');
+    // les champs sont des saisies numériques
+    await expect(pa.locator('[data-set="1"][data-side="a"]')).toHaveAttribute('inputmode', 'numeric');
+  });
+
+  test('elimination: confirming round 1 advances the winner to round 2 in the same batch', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 4, format: 'elim', setsToWin: 2 });
+    const m = matches.find((x) => x.id === 'r1s0');
+    const pa = await playerPage(browser, names[m.p1]);
+    const pb = await playerPage(browser, names[m.p2]);
+    await goto(pa, 't/' + tid + '/m/r1s0');
+    await fillSets(pa, [[11, 5], [11, 7]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toBeVisible();
+    await goto(pb, 't/' + tid + '/m/r1s0');
+    await pb.getByRole('button', { name: /Confirmer/ }).click();
+    await expect(pb.getByText('Confirmé', { exact: true })).toBeVisible();
+    const r2 = (await matchesOfTid(pb, tid)).find((x) => x.id === 'r2s0');
+    expect(r2.p1).toBe(m.p1);
+    // le tableau affiche le vainqueur au tour suivant
+    await goto(pb, 't/' + tid);
+    await expect(pb.locator('[data-slot="r2s0"]')).toContainText(names[m.p1]);
+  });
+
+  test('#public without login shows standings and matches, read-only', async ({ browser }) => {
+    const { names, matches } = await setup(browser, { n: 2 });
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await openApp(page, 'public');
+    await expect(page.locator('[data-standing]')).toHaveCount(2);
+    await expect(page.locator('[data-standing="' + names[matches[0].p1] + '"]')).toBeVisible();
+    await expect(page.locator('[data-match]')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Saisir' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Classement général/ })).toHaveAttribute('href', '#general');
+    await expect(page.getByRole('link', { name: /Règles/ })).toHaveAttribute('href', '#regles');
+    await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
+    expect(page.url()).toContain('#public');
+  });
+});

@@ -87,6 +87,35 @@ select:focus { outline: 2px solid var(--accent); }
 .sub { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 0; font-weight: 800; }
 a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; text-transform: uppercase; }
 .btn + .btn { margin-top: 8px; }
+.tabs button { flex: 1; min-height: 44px; background: transparent; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-weight: 800; font-size: 13px; text-transform: uppercase; cursor: pointer; }
+.tabs button.on { border-color: var(--accent); color: var(--accent); }
+a.btn { text-align: center; text-decoration: none; line-height: 44px; }
+a.btn.small { display: inline-block; }
+a.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 800; }
+a.tcard.hl { border-left: 3px solid var(--accent); padding-left: 10px; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; text-align: left; padding: 6px 4px; }
+.tbl td { padding: 12px 4px; border-top: 1px solid var(--line); font-weight: 800; font-style: italic; }
+.tbl td.nm { text-transform: uppercase; }
+.tbl td.pts { font-size: 18px; }
+.tbl tr.me td { color: var(--accent); }
+.up { color: var(--up); font-weight: 800; }
+.down { color: var(--down); font-weight: 800; }
+a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-weight: 800; }
+.big { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.big .pn { flex: 1; font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 15px; }
+.big .pn:last-child { text-align: right; }
+.big .sc { font-size: 44px; font-weight: 900; font-style: italic; color: var(--accent); }
+.big .sc.dim { color: var(--muted); font-size: 22px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 800; }
+.slot { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin: 8px 0; }
+.bl { display: flex; justify-content: space-between; min-height: 32px; align-items: center; font-weight: 800; text-transform: uppercase; }
+.bl.w { color: var(--accent); }
+nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+nav.bottom a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 12px; text-transform: uppercase; }
+nav.bottom a.on { color: var(--accent); }
+body.has-nav { padding-bottom: 76px; }
 </style>
 </head>
 <body>
@@ -313,10 +342,12 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament) {
     for (const m of (matchesByTournament || {})[t.id] || []) {
       if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
       if (m.winner !== m.p1 && m.winner !== m.p2) continue;
-      all.push({ m, tid: t.id, t: PP.logic._millis(m.confirmedAt), i: idx++ });
+      all.push({ m, tid: String(t.id), t: PP.logic._millis(m.confirmedAt), mid: String(m.id == null ? '' : m.id), i: idx++ });
     }
   }
-  all.sort((x, y) => x.t - y.t || x.i - y.i);
+  // Départage déterministe quand confirmedAt est égal ou absent : tournoi puis identifiant de match.
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  all.sort((x, y) => x.t - y.t || cmp(x.tid, y.tid) || cmp(x.mid, y.mid) || x.i - y.i);
   const rows = {};
   const row = (p) => rows[p] || (rows[p] = { pid: p, points: 500, lastDelta: 0, wins: 0, losses: 0, tournaments: 0, _t: new Set() });
   for (const { m, tid } of all) {
@@ -670,6 +701,52 @@ try {
 
   D.closeTournament = (tid) => F.updateDoc(doc('pub', 'main', 'tournaments', tid), { status: 'done' });
 
+  // ---- Espace joueur : saisie, confirmation, contestation ----
+  const refused = (e) => (e && e.code === 'permission-denied'
+    ? new Error('Action refusée : le match a déjà changé, vérifie son état') : e);
+
+  D.enterScore = async (tid, mid, sets) => {
+    if (!session || session.role !== 'player') throw new Error('Connecte-toi pour saisir un score');
+    const t = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
+    const ms = await F.getDoc(matchDoc(tid, mid));
+    if (!t.exists() || !ms.exists()) throw new Error('Match introuvable');
+    const m = ms.data();
+    if (t.data().status !== 'live') throw new Error('Ce tournoi est terminé');
+    if (m.status !== 'todo') throw new Error('Un score a déjà été saisi pour ce match');
+    if (!m.p1 || !m.p2 || m.bye) throw new Error("Ce match n'a pas encore ses deux joueurs");
+    if (session.pid !== m.p1 && session.pid !== m.p2) throw new Error('Ce match ne te concerne pas');
+    const out = L.matchOutcome(sets, t.data().setsToWin);
+    if (!out.ok) throw new Error(out.error);
+    const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
+    try {
+      await F.updateDoc(matchDoc(tid, mid), { status: 'pending', sets: sets.map((s) => ({ a: s.a, b: s.b })), enteredBy: session.pid, winner });
+    } catch (e) { throw refused(e); }
+  };
+
+  // En élimination, la confirmation et l'avancement du vainqueur partent dans le même lot.
+  D.confirmScore = async (tid, mid) => {
+    const ms = await F.getDoc(matchDoc(tid, mid));
+    if (!ms.exists()) throw new Error('Match introuvable');
+    const m = ms.data();
+    if (m.status !== 'pending') throw new Error("Ce score n'est plus à confirmer");
+    const b = F.writeBatch(db);
+    b.update(matchDoc(tid, mid), { status: 'done', confirmedAt: F.serverTimestamp() });
+    if (typeof m.round === 'number') {
+      const nx = L.nextSlot(m.round, m.slot);
+      const ns = await F.getDoc(matchDoc(tid, nx.id));
+      if (ns.exists() && ns.data().status === 'todo' && ns.data()[nx.side] == null) {
+        b.update(matchDoc(tid, nx.id), { [nx.side]: m.winner });
+      }
+    }
+    try { await b.commit(); } catch (e) { throw refused(e); }
+  };
+
+  D.contestScore = async (tid, mid) => {
+    try {
+      await F.updateDoc(matchDoc(tid, mid), { status: 'todo', sets: [], enteredBy: null, winner: null });
+    } catch (e) { throw refused(e); }
+  };
+
   // ---- UI ----
   const UI = window.PP.ui;
   let session; // undefined = inconnu, sinon { role, pid?, name? }
@@ -724,10 +801,6 @@ try {
   UI.rulesScreen = () =>
     h('div', { class: 'card' }, h('h2', null, 'Règles du jeu'), h('p', null, 'Bientôt disponible.'),
       h('a', { href: '#' }, '‹ Retour'));
-
-  UI.homeScreen = () =>
-    h('div', null, h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name),
-      h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
 
   UI.adminPlayersSection = () => {
     const okBtn = () => h('button', { class: 'btn ghost small', type: 'button', id: 'once-ok', onclick: () => once.replaceChildren() }, 'OK, transmis');
@@ -991,31 +1064,348 @@ try {
       h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se connecter en joueur'));
   };
 
-  const routes = {
-    '': 'login', home: 'home', regles: 'regles', 'admin-login': 'admin-login', admin: 'admin'
+  // ---- Espace joueur et affichage public ----
+  const frNum = (n) => String(n).replace('.', ',');
+  const millis = (t) => L._millis(t && t.createdAt);
+  const byRecent = (a, b) => String(b.date).localeCompare(String(a.date)) || millis(b) - millis(a);
+  // Tournoi mis en avant : le plus récent en cours.
+  const currentTournament = (ts) => ts.filter((t) => t.status === 'live').sort(byRecent)[0] || null;
+  const isFinished = (t, ms) => t.status === 'done' || (ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done'));
+  const mState = (m) => m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending']
+    : m.p1 && m.p2 ? ['À jouer', ''] : ['À venir', ''];
+  const setsText = (m) => (m.sets || []).map((s) => s.a + '-' + s.b).join(' · ');
+
+  // Écoute tournoi + matchs + joueurs ; render({ t, ms, names }) quand tout est arrivé (t null = introuvable).
+  const watchTournamentData = (tid, render, fail) => {
+    const st = { t: undefined, ms: undefined, names: undefined };
+    const go = () => { if (st.t !== undefined && st.ms && st.names) render(st); };
+    const subs = [
+      D.watchTournaments((ts) => { st.t = ts.find((x) => x.id === tid) || null; go(); }, fail),
+      D.watchMatches(tid, (ms) => { st.ms = ms; go(); }, fail),
+      D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); go(); }, fail)
+    ];
+    return () => subs.forEach((u) => u());
   };
+
+  UI.playerNav = (active) => {
+    const link = (id, href, text) => h('a', { href, class: active === id ? 'on' : null, 'aria-current': active === id ? 'page' : null }, text);
+    const nav = h('nav', { class: 'bottom', 'aria-label': 'Navigation' },
+      link('home', '#home', 'Accueil'), link('matches', '#home', 'Matchs'), link('general', '#general', 'Classement'), link('regles', '#regles', 'Règles'));
+    const mlink = nav.children[1];
+    track(D.watchTournaments((ts) => {
+      const cur = currentTournament(ts) || ts.sort(byRecent)[0];
+      mlink.setAttribute('href', cur ? '#t/' + cur.id : '#home');
+    }));
+    return nav;
+  };
+
+  const standingsTable = (t, ms, names) => {
+    const letters = Object.keys(t.pools || {}).sort();
+    return letters.map((l) => {
+      const rows = L.poolStandings(t.pools[l], ms.filter((m) => m.pool === l));
+      return h('div', { class: 'card' },
+        letters.length > 1 ? h('h2', null, 'Poule ' + l) : h('h2', null, 'Classement'),
+        h('table', { class: 'tbl' },
+          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', null, 'J'), h('th', null, 'V–D'), h('th', null, 'Sets'))),
+          h('tbody', null, rows.map((r, i) => h('tr', { 'data-standing': names[r.pid] || '?' },
+            h('td', null, i + 1), h('td', { class: 'nm' }, names[r.pid] || '?'), h('td', null, r.played),
+            h('td', null, r.wins + '–' + r.losses), h('td', null, (r.setDiff > 0 ? '+' : '') + r.setDiff))))));
+    });
+  };
+
+  const bracketView = (ms, names) => {
+    const max = Math.max(1, ...ms.map((m) => m.round || 1));
+    const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+    return Array.from({ length: max }, (_, i) => i + 1).map((r) => h('div', { class: 'card' },
+      h('h2', null, roundLabel(r, max)),
+      ms.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot).map((m) => {
+        const c = L._counts(m), shown = m.status !== 'todo' && !m.bye;
+        const line = (pid, n) => h('div', { class: 'bl' + (m.status === 'done' && m.winner === pid ? ' w' : '') },
+          h('span', { class: 'nm' }, nm(pid)), shown ? h('span', { class: 'score' }, n) : null);
+        return h('div', { class: 'slot', 'data-slot': m.id }, line(m.p1, c.sa), m.bye ? h('div', { class: 'bl muted' }, 'exempt') : line(m.p2, c.sb));
+      })));
+  };
+
+  const matchesList = (t, ms, names, me) => {
+    const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+    const num = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
+    const sorted = ms.slice().sort((a, b) => (a.round || 0) - (b.round || 0) || String(a.pool || '').localeCompare(String(b.pool || '')) || (a.slot || 0) - (b.slot || 0) || num(a.id) - num(b.id));
+    return h('div', { class: 'card' }, h('h2', null, 'Matchs'), sorted.map((m) => {
+      const [label, cls] = mState(m);
+      const mine = me && (m.p1 === me || m.p2 === me) && m.p1 && m.p2 && !m.bye;
+      let action = null;
+      if (mine && t.status === 'live') {
+        if (m.status === 'todo') action = h('a', { class: 'btn small', href: '#t/' + t.id + '/m/' + m.id }, 'Saisir');
+        else if (m.status === 'pending' && m.enteredBy !== me) action = h('a', { class: 'btn small', href: '#t/' + t.id + '/m/' + m.id }, 'Confirmer ›');
+        else if (m.status === 'pending') action = h('span', { class: 'muted' }, 'En attente de ' + nm(m.p1 === me ? m.p2 : m.p1));
+      }
+      return h('div', { class: 'match', 'data-match': m.id },
+        h('div', { class: 'vs' }, h('span', { class: 'names' }, nm(m.p1) + ' vs ' + (m.bye ? 'exempt' : nm(m.p2))),
+          setsText(m) ? h('span', { class: 'score' }, setsText(m)) : null, h('span', { class: 'pill ' + cls }, label), action));
+    }));
+  };
+
+  // Vue d'un tournoi : onglets (joueur) ou sections empilées (affichage public, stacked).
+  UI.tournamentView = (tid, me, stacked) => {
+    const box = h('div', { id: 'tournament-view' }, LOADING);
+    let tab = null;
+    const stop = watchTournamentData(tid, ({ t, ms, names }) => {
+      if (!t) { box.textContent = 'Tournoi introuvable'; return; }
+      const elim = t.format === 'elim';
+      const first = elim ? 'bracket' : 'standings';
+      const done = isFinished(t, ms);
+      const rank = () => (elim ? bracketView(ms, names) : standingsTable(t, ms, names));
+      const head = h('div', { class: 'card' }, h('h2', null, t.name),
+        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '),
+        h('span', { class: 'pill ' + (done ? 'done' : 'live') }, done ? 'Terminé' : 'En cours'));
+      if (stacked) { box.replaceChildren(head, ...[].concat(rank()), matchesList(t, ms, names, me)); return; }
+      const draw = () => {
+        const c = tab || first;
+        const tb = (id, label) => h('button', { type: 'button', class: c === id ? 'on' : null, 'aria-pressed': String(c === id), onclick: () => { tab = id; draw(); } }, label);
+        box.replaceChildren(head, h('nav', { class: 'tabs' }, tb(first, elim ? 'Tableau' : 'Classement'), tb('matches', 'Matchs')),
+          ...(c === 'matches' ? [matchesList(t, ms, names, me)] : [].concat(rank())));
+      };
+      draw();
+    }, () => loadFail(box));
+    box.stop = stop;
+    return box;
+  };
+
+  UI.tournamentScreen = (tid) => {
+    const v = UI.tournamentView(tid, session.pid, false);
+    track(v.stop);
+    return h('div', null, v);
+  };
+
+  UI.publicScreen = () => {
+    const wrap = h('div', null);
+    const slot = h('div', null, LOADING);
+    let shown = null, view = null;
+    track(() => view && view.stop());
+    track(D.watchTournaments((ts) => {
+      const cur = currentTournament(ts);
+      const id = cur ? cur.id : '';
+      if (id === shown) return;
+      shown = id;
+      if (view) { view.stop(); view = null; }
+      if (!cur) { slot.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.')); return; }
+      view = UI.tournamentView(cur.id, null, true);
+      slot.replaceChildren(view);
+    }, () => loadFail(slot)));
+    wrap.append(h('div', { class: 'sub' }, 'Affichage public'), slot,
+      h('div', { class: 'links' }, h('a', { href: '#general' }, '🏆 Classement général'), h('a', { href: '#regles' }, '📖 Règles')));
+    return wrap;
+  };
+
+  UI.generalScreen = () => {
+    const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
+    const st = { ts: null, by: null, names: null };
+    const draw = () => {
+      if (!st.ts || !st.by || !st.names) return;
+      const rows = L.generalStandings(st.ts, st.by);
+      const same = (a, b) => a.points === b.points && a.wins === b.wins;
+      const rank = rows.map((r, i) => {
+        let first = i;
+        while (first > 0 && same(rows[first - 1], r)) first--;
+        const tie = rows.some((o, j) => j !== i && same(o, r));
+        return (first + 1) + (tie ? '=' : '');
+      });
+      const delta = (d) => d > 0 ? h('span', { class: 'up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
+      box.replaceChildren(h('h2', null, 'Classement général'),
+        rows.length ? h('table', { class: 'tbl' },
+          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', null, 'Points'), h('th', null, '+/−'), h('th', null, 'V–D'))),
+          h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': st.names[r.pid] || '?', class: session && r.pid === session.pid ? 'me' : null },
+            h('td', null, rank[i]), h('td', { class: 'nm' }, st.names[r.pid] || '?'), h('td', { class: 'pts' }, frNum(r.points)),
+            h('td', null, delta(r.lastDelta)), h('td', null, r.wins + '–' + r.losses)))))
+          : h('p', { class: 'muted' }, 'Aucun match confirmé pour le moment.'),
+        h('a', { class: 'how', href: '#regles' }, 'Comment ça marche ›'));
+    };
+    track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
+    track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
+    track(D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(box)));
+    return h('div', null, box, session && session.role === 'player' ? null : h('div', { class: 'links' }, h('a', { href: '#public' }, '‹ Affichage public')));
+  };
+
+  UI.homeScreen = () => {
+    const me = session.pid;
+    const wrap = h('div', null, h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name));
+    const body = h('div', null, LOADING);
+    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null;
+    const draw = () => {
+      if (!ts || !names) return;
+      if (!cur) {
+        body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'), past());
+        return;
+      }
+      if (!ms) return;
+      const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+      const mine = ms.filter((m) => !m.bye && m.p1 && m.p2 && (m.p1 === me || m.p2 === me));
+      const toConfirm = mine.filter((m) => m.status === 'pending' && m.enteredBy !== me);
+      const toPlay = mine.filter((m) => m.status === 'todo');
+      const waiting = mine.filter((m) => m.status === 'pending' && m.enteredBy === me);
+      const done = mine.filter((m) => m.status === 'done');
+      const line = (m, hl) => h('a', { class: 'tcard' + (hl ? ' hl' : ''), href: '#t/' + cur.id + '/m/' + m.id, 'data-mine': m.id },
+        h('span', null, nm(m.p1) + ' vs ' + nm(m.p2), setsText(m) ? h('div', { class: 'muted' }, setsText(m)) : null),
+        h('span', { class: 'pill ' + mState(m)[1] }, mState(m)[0]));
+      const fin = isFinished(cur, ms);
+      body.replaceChildren(
+        h('div', { class: 'card' }, h('h2', null, cur.name),
+          h('div', { class: 'muted' }, cur.date + ' · ' + FORMAT_LABEL[cur.format]),
+          h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'),
+          h('a', { class: 'btn ghost', href: '#t/' + cur.id }, 'Voir le tournoi')),
+        h('div', { class: 'card', id: 'my-matches' }, h('h2', null, 'Mes matchs'),
+          mine.length ? null : h('p', { class: 'muted' }, 'Tu ne joues pas dans ce tournoi.'),
+          toConfirm.length ? h('div', { class: 'sub' }, 'À confirmer') : null, toConfirm.map((m) => line(m, true)),
+          toPlay.length ? h('div', { class: 'sub' }, 'À jouer') : null, toPlay.map((m) => line(m, false)),
+          waiting.length ? h('div', { class: 'sub' }, 'En attente de l’adversaire') : null, waiting.map((m) => line(m, false)),
+          done.length ? h('div', { class: 'sub' }, 'Confirmés') : null, done.map((m) => line(m, false))),
+        past());
+    };
+    const past = () => {
+      const olds = ts.filter((t) => t !== cur).sort(byRecent);
+      return olds.length ? h('div', { class: 'card', id: 'past' }, h('h2', null, 'Tournois passés'),
+        olds.map((t) => h('a', { class: 'tcard', href: '#t/' + t.id }, h('span', null, t.name, h('div', { class: 'muted' }, t.date)), tStatusPill(t)))) : h('div');
+    };
+    track(() => stopM && stopM());
+    track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
+    track(D.watchTournaments((all) => {
+      ts = all; cur = currentTournament(all);
+      const id = cur ? cur.id : null;
+      if (id !== curId) {
+        curId = id; ms = null;
+        if (stopM) { stopM(); stopM = null; }
+        if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body));
+      }
+      draw();
+    }, () => loadFail(body)));
+    wrap.append(body, h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+    return wrap;
+  };
+
+  // ---- Écran de match : saisie, en attente, à confirmer ----
+  UI.matchScreen = (tid, mid) => {
+    const me = session.pid;
+    const box = h('div', { id: 'match-screen' }, LOADING);
+    let sig = null, draft = null;
+    const stop = watchTournamentData(tid, ({ t, ms, names }) => {
+      const m = t && ms.find((x) => x.id === mid);
+      if (!m) { box.replaceChildren(h('div', { class: 'card' }, 'Match introuvable'), h('a', { href: '#t/' + tid }, '‹ Retour')); return; }
+      const s = JSON.stringify([t.status, t.setsToWin, m.status, m.enteredBy, m.sets, m.p1, m.p2, m.bye, m.winner, names]);
+      if (s === sig) return;
+      sig = s; draft = null;
+      const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+      const mine = (m.p1 === me || m.p2 === me) && m.p1 && m.p2 && !m.bye;
+      const opp = m.p1 === me ? m.p2 : m.p1;
+      const c = L._counts(m);
+      const [label, cls] = mState(m);
+      const head = h('div', { class: 'card' },
+        h('div', { class: 'big' }, h('span', { class: 'pn' }, nm(m.p1)),
+          (m.sets || []).length ? h('span', { class: 'sc' }, c.sa + ' - ' + c.sb) : h('span', { class: 'sc dim' }, 'vs'),
+          h('span', { class: 'pn' }, nm(m.p2))),
+        setsText(m) ? h('div', { class: 'chips' }, m.sets.map((x) => h('span', { class: 'chip' }, x.a + '-' + x.b))) : null,
+        h('span', { class: 'pill ' + cls }, label));
+      const parts = [h('a', { class: 'back', href: '#t/' + tid }, '‹ ' + t.name), head];
+      const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
+      if (mine && m.status === 'pending' && m.enteredBy === me) {
+        parts.push(h('div', { class: 'card', id: 'pending-note' }, 'En attente de ' + nm(opp)));
+      } else if (mine && m.status === 'pending') {
+        const ok = h('button', { class: 'btn', type: 'button' }, '✅ Confirmer');
+        const no = h('button', { class: 'btn ghost', type: 'button' }, '✋ Contester');
+        ok.addEventListener('click', guarded(ok, err, () => D.confirmScore(tid, mid)));
+        no.addEventListener('click', guarded(no, err, () => D.contestScore(tid, mid)));
+        parts.push(h('div', { class: 'card' }, h('p', null, nm(opp) + ' propose ce score. Il est exact ?'), err, ok, no));
+      } else if (mine && m.status === 'todo' && t.status === 'live') {
+        parts.push(scoreForm(t, m, nm));
+      }
+      box.replaceChildren(...parts);
+    }, () => loadFail(box));
+    box.stop = stop;
+    return box;
+
+    function scoreForm(t, m, nm) {
+      const max = t.setsToWin * 2 - 1;
+      draft = Array.from({ length: t.setsToWin }, () => ['', '']);
+      const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
+      const rowsBox = h('div', null);
+      const add = h('button', { class: 'btn ghost small', type: 'button', id: 'add-set' }, '+ set');
+      const parse = () => {
+        const sets = [];
+        let gap = false;
+        draft.forEach((d, i) => {
+          if (d[0].trim() === '' && d[1].trim() === '') { gap = true; return; }
+          if (d[0].trim() === '' || d[1].trim() === '') throw new Error('Set ' + (i + 1) + ' incomplet');
+          if (gap) throw new Error('Remplis les sets dans l’ordre');
+          if (!/^\d{1,2}$/.test(d[0].trim()) || !/^\d{1,2}$/.test(d[1].trim())) throw new Error('Set ' + (i + 1) + ' : des nombres entiers sont attendus');
+          sets.push({ a: Number(d[0]), b: Number(d[1]) });
+        });
+        return sets;
+      };
+      const refreshAdd = () => {
+        let won = false;
+        try { won = L.matchOutcome(parse(), t.setsToWin).ok; } catch (e) { won = false; }
+        add.hidden = won || draft.length >= max;
+      };
+      const drawRows = () => {
+        rowsBox.replaceChildren(...draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
+          ...[0, 1].map((k) => h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2, value: d[k],
+            'data-set': i + 1, 'data-side': k ? 'b' : 'a', 'aria-label': 'Set ' + (i + 1) + ', score de ' + nm(k ? m.p2 : m.p1),
+            oninput: (ev) => { d[k] = ev.target.value; refreshAdd(); } })))));
+        refreshAdd();
+      };
+      add.addEventListener('click', () => { draft.push(['', '']); drawRows(); });
+      const send = h('button', { class: 'btn', type: 'submit' }, 'Envoyer');
+      const form = h('form', { class: 'card', id: 'score-form' },
+        h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), rowsBox, add, err, send);
+      form.addEventListener('submit', guarded(send, err, async () => {
+        const sets = parse();
+        const out = L.matchOutcome(sets, t.setsToWin);
+        if (!out.ok) throw new Error(out.error);
+        await D.enterScore(tid, m.id, sets);
+      }));
+      drawRows();
+      return form;
+    }
+  };
+
+  UI.tournamentOrMatch = (parts) => {
+    const v = parts[2] === 'm' && parts[3] ? UI.matchScreen(parts[1], parts[3]) : UI.tournamentView(parts[1], session.pid, false);
+    track(v.stop);
+    return h('div', null, v);
+  };
+
+  const routes = {
+    '': 'login', home: 'home', regles: 'regles', 'admin-login': 'admin-login', admin: 'admin',
+    t: 't', general: 'general', public: 'public'
+  };
+  const PUBLIC_ROUTES = ['regles', 'public', 'general'];
+  const NAV_ACTIVE = { home: 'home', t: 'matches', general: 'general', regles: 'regles' };
   UI.render = () => {
     if (session === undefined) return;
     const hash = location.hash.replace(/^#/, '');
     const base = hash.split('/')[0];
     let r = routes[base] || 'login';
     const role = session.role;
-    if (r === 'regles') { /* public */ }
+    if (PUBLIC_ROUTES.includes(r)) { /* lisible sans connexion */ }
     else if (role === 'admin') r = 'admin';
-    else if (role === 'player') r = 'home';
-    else if (r === 'admin' || r === 'home') r = 'login';
+    else if (role === 'player') r = r === 't' ? 't' : 'home';
+    else if (r === 'admin' || r === 'home' || r === 't') r = 'login';
     const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
-      home: UI.homeScreen, admin: UI.adminScreen };
-    const want = r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', regles: 'regles', home: 'home' }[r];
-    if (r !== 'regles' && hash !== want) {
+      home: UI.homeScreen, admin: UI.adminScreen, general: UI.generalScreen, public: UI.publicScreen,
+      t: () => UI.tournamentOrMatch(hash.split('/')) };
+    const keepHash = PUBLIC_ROUTES.includes(r) || r === 't';
+    const want = keepHash ? hash : r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', home: 'home' }[r];
+    if (hash !== want) {
       history.replaceState(null, '', location.pathname + location.search + (want ? '#' + want : ''));
     }
     // Même écran, même session : on ne reconstruit pas (garde le message d'erreur et la saisie en cours).
-    const key = r + '|' + role + '|' + (session.pid || '') + '|' + (r === 'admin' ? want : '');
+    const key = r + '|' + role + '|' + (session.pid || '') + '|' + (r === 'admin' || keepHash ? want : '');
     if (key === lastKey) return;
     lastKey = key;
     stops.splice(0).forEach((stop) => stop());
-    root().replaceChildren(screens[r]());
+    const screen = screens[r]();
+    const withNav = role === 'player' && NAV_ACTIVE[r];
+    document.body.classList.toggle('has-nav', !!withNav);
+    root().replaceChildren(screen, ...(withNav ? [UI.playerNav(NAV_ACTIVE[r])] : []));
   };
   window.addEventListener('hashchange', UI.render);
   D.onSession((s) => { session = s; UI.render(); });
