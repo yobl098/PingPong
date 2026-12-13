@@ -313,7 +313,7 @@ test.describe('espace admin', () => {
     expect(ms.r2s0.confirmedAt).toBeUndefined();
   });
 
-  test('admin confirms a pending-less elim match: winner advances; invalid score is refused', async ({ page }) => {
+  test('admin confirms a todo elim match directly: winner advances; invalid score is refused', async ({ page }) => {
     await adminIn(page);
     await seedPlayers(page, 4);
     await fillTournament(page, { format: 'elim', n: 4 });
@@ -352,7 +352,136 @@ test.describe('espace admin', () => {
     await row('Joueur1').getByLabel('Nouveau nom de Joueur1').fill('Zoé');
     await row('Joueur1').getByRole('button', { name: 'Enregistrer le nom' }).click();
     await expect(page.locator('[data-player="Zoé"]')).toBeVisible();
-    await expect(page.getByText('Le nom de connexion reste Joueur1')).toBeVisible();
+    await expect(page.locator('#rename-note')).toHaveText('Le nom de connexion reste joueur1');
+    await row('Joueur2').getByRole('button', { name: 'Renommer' }).click();
+    await expect(page.locator('#rename-note')).toHaveText('');
+  });
+
+  const byIdOf = async (page, tid) => Object.fromEntries((await matchesOf(page, tid)).map((m) => [m.id, m]));
+  const WIN = [[11, 5], [11, 7]]; // p1 gagne
+  const LOSE = [[5, 11], [7, 11]]; // p2 gagne
+
+  test('same-winner correction keeps confirmedAt and leaves the next round intact', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 4);
+    await fillTournament(page, { format: 'elim', n: 4 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+    const tid = tidOf(page);
+    for (const id of ['r1s0', 'r1s1', 'r2s0']) {
+      await setScore(page, id, WIN);
+      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+    }
+    await expect.poll(async () => (await byIdOf(page, tid)).r2s0.confirmedAt).toBeTruthy();
+    const before = await byIdOf(page, tid);
+    expect(before.r1s0.confirmedAt).toBeTruthy();
+    await setScore(page, 'r1s0', [[11, 3], [11, 2]]);
+    await expect(page.locator('[data-match="r1s0"] .score')).toHaveText('11-3 · 11-2');
+    const after = await byIdOf(page, tid);
+    expect(after.r1s0.sets).toEqual([{ a: 11, b: 3 }, { a: 11, b: 2 }]);
+    expect(JSON.stringify(after.r1s0.confirmedAt)).toBe(JSON.stringify(before.r1s0.confirmedAt));
+    expect(after.r2s0).toEqual(before.r2s0);
+  });
+
+  test('8 players: changing a winner who already advanced two rounds resets r2 and r3', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 8);
+    await fillTournament(page, { format: 'elim', n: 8 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(7);
+    const tid = tidOf(page);
+    for (const id of ['r1s0', 'r1s1', 'r1s2', 'r1s3', 'r2s0', 'r2s1', 'r3s0']) {
+      await setScore(page, id, WIN);
+      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+    }
+    let ms = await byIdOf(page, tid);
+    const oldW = ms.r1s0.winner;
+    expect(ms.r3s0.p1).toBe(oldW);
+    const messages = [];
+    page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
+    await setScore(page, 'r1s0', LOSE);
+    await expect(page.locator('[data-match="r3s0"] .pill')).toHaveText('À jouer');
+    expect(messages).toHaveLength(1);
+    ms = await byIdOf(page, tid);
+    const newW = ms.r1s0.p2;
+    expect(ms.r1s0.winner).toBe(newW);
+    expect(ms.r2s0).toMatchObject({ p1: newW, p2: ms.r1s1.winner, status: 'todo', winner: null, sets: [] });
+    expect(ms.r3s0).toMatchObject({ p1: null, p2: ms.r2s1.winner, status: 'todo', winner: null, sets: [], enteredBy: null });
+    expect(ms.r2s0.confirmedAt).toBeUndefined();
+    expect(ms.r3s0.confirmedAt).toBeUndefined();
+    expect(ms.r2s1.status).toBe('done');
+    expect(ms.r2s1.confirmedAt).toBeTruthy();
+  });
+
+  test('bye-fed slot is untouched and a swap into a todo next match is silent', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 5);
+    await fillTournament(page, { format: 'elim', n: 5 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(7);
+    const tid = tidOf(page);
+    let ms = await byIdOf(page, tid);
+    const real = Object.values(ms).find((m) => m.round === 1 && !m.bye);
+    const nx = 'r2s' + Math.floor(real.slot / 2);
+    const mySide = real.slot % 2 === 0 ? 'p1' : 'p2', otherSide = mySide === 'p1' ? 'p2' : 'p1';
+    const byeFed = ms[nx][otherSide];
+    expect(byeFed).toBeTruthy();
+    const messages = [];
+    page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
+    await setScore(page, real.id, WIN);
+    await expect(page.locator('[data-match="' + real.id + '"] .pill')).toHaveText('Confirmé');
+    await setScore(page, real.id, LOSE);
+    await expect(page.locator('[data-match="' + real.id + '"] .pill')).toHaveText('Confirmé');
+    await expect.poll(async () => (await byIdOf(page, tid))[nx][mySide]).toBe(real.p2);
+    ms = await byIdOf(page, tid);
+    expect(ms[nx][otherSide]).toBe(byeFed);
+    expect(ms[nx].status).toBe('todo');
+    expect(messages).toEqual([]);
+  });
+
+  test('dismissing the confirm leaves everything unchanged and shows an error', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 4);
+    await fillTournament(page, { format: 'elim', n: 4 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+    const tid = tidOf(page);
+    for (const id of ['r1s0', 'r1s1', 'r2s0']) {
+      await setScore(page, id, WIN);
+      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+    }
+    await expect.poll(async () => (await byIdOf(page, tid)).r2s0.confirmedAt).toBeTruthy();
+    const before = await byIdOf(page, tid);
+    page.on('dialog', (d) => d.dismiss());
+    await setScore(page, 'r1s0', LOSE);
+    await expect(page.locator('[data-match="r1s0"]').getByText('Correction annulée')).toBeVisible();
+    expect(await byIdOf(page, tid)).toEqual(before);
+  });
+
+  test('Tout cocher toggles to Tout décocher', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 3);
+    await page.goto(page.url().split('#')[0] + '#admin/new');
+    const toggle = page.getByRole('button', { name: /^Tout (cocher|décocher)$/ });
+    await expect(toggle).toHaveText('Tout cocher');
+    await toggle.click();
+    await expect(toggle).toHaveText('Tout décocher');
+    await expect(page.locator('#new-players input:checked')).toHaveCount(3);
+    await toggle.click();
+    await expect(toggle).toHaveText('Tout cocher');
+    await expect(page.locator('#new-players input:checked')).toHaveCount(0);
+    await page.getByLabel('Joueur1', { exact: true }).check();
+    await expect(toggle).toHaveText('Tout cocher');
+  });
+
+  test('a tournament over 499 matches is refused', async ({ page }) => {
+    await adminIn(page);
+    const msg = await page.evaluate(async () => {
+      const ids = Array.from({ length: 33 }, (_, i) => 'p' + i); // 1 poule de 33 : 528 matchs
+      try { await window.PP.data.launchTournament({ name: 'Géant', date: '2026-01-01', format: 'pools', setsToWin: 2, playerIds: ids, poolCount: 1 }); return null; }
+      catch (e) { return e.message; }
+    });
+    expect(msg).toBe('Trop de matchs pour un seul tournoi (max 499)');
   });
 
   test('logout button and nav', async ({ page }) => {

@@ -399,6 +399,7 @@ try {
     if (BAD_CREDENTIALS.includes(c)) return new Error(NAME_OR_PASSWORD_ERROR);
     if (c === 'auth/network-request-failed') return new Error('Pas de connexion, réessaie');
     if (c === 'auth/too-many-requests') return new Error("Trop d'essais, attends un peu");
+    console.error('Erreur d\'authentification', c);
     return new Error('Une erreur est survenue, réessaie');
   };
   async function resolveRole(user) {
@@ -541,6 +542,9 @@ try {
     const others = await F.getDocs(F.collection(db, 'pub', 'main', 'players'));
     if (others.docs.some((d) => d.id !== pid && D.loginIdFor(d.data().name) === loginId)) throw new Error('Ce nom existe déjà');
     await F.updateDoc(doc('pub', 'main', 'players', pid), { name: clean });
+    // Nom de connexion réel : l'identifiant du document logins de ce joueur (il ne change pas au renommage).
+    const ls = await F.getDocs(F.query(F.collection(db, 'logins'), F.where('pid', '==', pid)));
+    return ls.docs.length ? ls.docs[0].id : null;
   };
 
   // ---- Écoutes ----
@@ -585,6 +589,7 @@ try {
     if (pids.length < 2) throw new Error('Il faut au moins 2 joueurs');
     const tref = F.doc(F.collection(db, 'pub', 'main', 'tournaments'));
     const b = F.writeBatch(db);
+    let nbMatches = 0;
     const base = { name: clean, date, format, setsToWin, playerIds: pids, status: 'live', createdAt: F.serverTimestamp() };
     if (format === 'pools') {
       if (!Number.isInteger(poolCount) || poolCount < 1 || poolCount > Math.floor(pids.length / 2)) {
@@ -594,14 +599,16 @@ try {
       b.set(tref, { ...base, pools });
       for (const [letter, members] of Object.entries(pools)) {
         L.roundRobin(members).forEach(([p1, p2], i) => {
+          nbMatches++;
           b.set(F.doc(matchesCol(tref.id), letter + (i + 1)),
             { pool: letter, p1, p2, sets: [], status: 'todo', enteredBy: null, winner: null, bye: false });
         });
       }
     } else {
       b.set(tref, base);
-      for (const { id, ...m } of L.buildBracket(pids)) b.set(F.doc(matchesCol(tref.id), id), m);
+      for (const { id, ...m } of L.buildBracket(pids)) { nbMatches++; b.set(F.doc(matchesCol(tref.id), id), m); }
     }
+    if (nbMatches + 1 > 500) throw new Error('Trop de matchs pour un seul tournoi (max 499)');
     await b.commit();
     return tref.id;
   };
@@ -622,7 +629,10 @@ try {
     const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
     const oldWinner = m.status === 'done' ? m.winner : null;
     const writes = []; // [mid, data]
-    writes.push([mid, { sets: sets.map((s) => ({ a: s.a, b: s.b })), status: 'done', winner, enteredBy: null, confirmedAt: F.serverTimestamp() }]);
+    const first = { sets: sets.map((s) => ({ a: s.a, b: s.b })), status: 'done', winner, enteredBy: null };
+    // confirmedAt : posé à la première confirmation seulement ; une correction d'un match déjà 'done' le conserve.
+    if (m.status !== 'done') first.confirmedAt = F.serverTimestamp();
+    writes.push([mid, first]);
     if (t.format === 'elim') {
       const nx = L.nextSlot(m.round, m.slot);
       if (byId[nx.id]) {
@@ -674,6 +684,8 @@ try {
     h('label', { class: 'field', for: id }, h('span', null, label), h('input', { id, ...attrs }));
   const errorBox = () => h('div', { class: 'error', role: 'alert', id: 'form-error' });
   const say = (box, text, cls) => { box.className = cls || 'error'; box.textContent = text; };
+  // État d'erreur de chargement : un nœud message dédié, le conteneur n'est jamais marqué .error.
+  const loadFail = (box) => box.replaceChildren(h('div', { class: 'error', role: 'alert' }, LOAD_ERROR));
   const guarded = (btn, box, fn) => async (ev) => {
     ev.preventDefault();
     box.textContent = '';
@@ -755,14 +767,14 @@ try {
         const nok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer le nom');
         const rename = h('form', { hidden: true, class: 'row' }, nn, nok);
         rename.addEventListener('submit', guarded(nok, msg, async () => {
-          await D.renamePlayer(p.id, nn.value);
-          say(note, 'Le nom de connexion reste ' + p.name, 'ok');
+          const login = await D.renamePlayer(p.id, nn.value);
+          say(note, 'Le nom de connexion reste ' + (login || p.name), 'ok');
           rename.hidden = true;
         }));
         return h('div', null,
           h('div', { class: 'row' + (p.active === false ? ' off' : ''), 'data-player': p.name },
             h('span', { class: 'name' }, p.name),
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rename.hidden = !rename.hidden; } }, 'Renommer'),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rename.hidden = !rename.hidden; note.textContent = ''; note.className = ''; } }, 'Renommer'),
             h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau mdp'),
             h('button', { class: 'btn ghost small', type: 'button',
               onclick: () => D.setPlayerActive(p.id, p.active === false).catch((e) => say(msg, e.message)) },
@@ -771,7 +783,7 @@ try {
       }));
     };
     list.textContent = LOADING;
-    track(D.watchPlayers(renderList, () => say(list, LOAD_ERROR)));
+    track(D.watchPlayers(renderList, () => loadFail(list)));
     sec.append(form, once, note, list);
     return sec;
   };
@@ -808,6 +820,7 @@ try {
 
     const refresh = () => {
       const n = selected.size;
+      all.textContent = boxes.length && boxes.every((c) => c.checked) ? 'Tout décocher' : 'Tout cocher';
       const max = Math.floor(n / 2);
       if (format() === 'pools') {
         const keep = Number(poolSel.value) || 1;
@@ -830,16 +843,21 @@ try {
     const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, stw, poolField, preview,
       h('div', { class: 'sub' }, 'Joueurs'), all, list, err, btn);
     let boxes = [];
-    all.addEventListener('click', () => { boxes.forEach((c) => { c.checked = true; selected.add(c.value); }); refresh(); });
+    all.addEventListener('click', () => {
+      const on = boxes.some((c) => !c.checked);
+      boxes.forEach((c) => { c.checked = on; if (on) selected.add(c.value); else selected.delete(c.value); });
+      refresh();
+    });
     track(D.watchPlayers((players) => {
       players = players.filter((p) => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       for (const id of [...selected]) if (!players.some((p) => p.id === id)) selected.delete(id);
       boxes = players.map((p) => h('input', { type: 'checkbox', value: p.id, checked: selected.has(p.id),
         onchange: (ev) => { if (ev.target.checked) selected.add(p.id); else selected.delete(p.id); refresh(); } }));
+      all.textContent = boxes.length && boxes.every((c) => c.checked) ? 'Tout décocher' : 'Tout cocher';
       list.replaceChildren(...players.map((p, i) => h('label', { class: 'check' }, boxes[i], p.name)));
       if (!players.length) list.textContent = 'Aucun joueur : crée d’abord des comptes dans Joueurs.';
       refresh();
-    }, () => say(list, LOAD_ERROR)));
+    }, () => loadFail(list)));
     fmt.addEventListener('change', refresh);
     poolSel.addEventListener('change', refresh);
     form.addEventListener('submit', async (ev) => {
@@ -869,7 +887,7 @@ try {
       ts.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name), 'fr'));
       list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
         h('span', null, t.name, h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format])), tStatusPill(t))) : ['Aucun tournoi pour le moment.']));
-    }, () => say(list, LOAD_ERROR)));
+    }, () => loadFail(list)));
     sec.append(list);
     return sec;
   };
@@ -886,7 +904,7 @@ try {
     let t = null, matches = null, names = null;
     const open = new Set();
     const drafts = {};
-    const fail = () => { head.replaceChildren(); say(body, LOAD_ERROR); };
+    const fail = () => { head.replaceChildren(); loadFail(body); };
     const nm = (pid) => (pid ? (names[pid] || '?') : 'À déterminer');
 
     const scoreForm = (m) => {
