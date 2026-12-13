@@ -62,6 +62,36 @@ footer { padding: 16px 0; text-align: center; }
 
 <script>
 window.PP = { logic: {}, data: {}, ui: {} };
+
+// ---- Règles de score (sets en 11 points, 2 d'écart) ----
+PP.logic.validateSet = function (a, b) {
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
+    return { ok: false, error: 'Score invalide : des nombres entiers positifs sont attendus' };
+  }
+  const max = Math.max(a, b), min = Math.min(a, b);
+  if (max < 11) return { ok: false, error: 'Un set se joue en 11 points' };
+  if (max === 11 && min > 9) return { ok: false, error: 'Il faut 2 points d’écart' };
+  if (max > 11 && max - min !== 2) {
+    return { ok: false, error: 'Après 10-10, le set se termine sur 2 points d’écart exactement' };
+  }
+  return { ok: true };
+};
+
+PP.logic.matchOutcome = function (sets, setsToWin) {
+  let setsA = 0, setsB = 0;
+  for (let i = 0; i < sets.length; i++) {
+    if (setsA === setsToWin || setsB === setsToWin) {
+      return { ok: false, error: 'Set joué après la victoire', setsA, setsB };
+    }
+    const v = PP.logic.validateSet(sets[i].a, sets[i].b);
+    if (!v.ok) return { ok: false, error: 'Set ' + (i + 1) + ' : ' + v.error, setsA, setsB };
+    if (sets[i].a > sets[i].b) setsA++; else setsB++;
+  }
+  if (setsA < setsToWin && setsB < setsToWin) {
+    return { ok: false, error: 'Il manque des sets : personne n’a gagné ' + setsToWin + ' sets', setsA, setsB };
+  }
+  return { ok: true, setsA, setsB, winnerSide: setsA > setsB ? 'a' : 'b' };
+};
 </script>
 <script type="module">
 const APP_VERSION = '1.0';
