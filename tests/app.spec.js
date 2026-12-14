@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.2 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.3 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -309,7 +309,7 @@ test.describe('espace admin', () => {
 
   async function setScore(page, mid, sets, { closes = true } = {}) {
     const row = page.locator('[data-match="' + mid + '"]');
-    await row.getByRole('button', { name: 'Corriger' }).click();
+    await row.getByRole('button', { name: /^(Corriger|Saisir le score)$/ }).click();
     for (let i = 0; i < sets.length; i++) {
       await row.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
       await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
@@ -318,6 +318,33 @@ test.describe('espace admin', () => {
     // Le formulaire se ferme une fois l'enregistrement acquitté par le serveur.
     if (closes) await expect(row.locator('form')).toHaveCount(0);
   }
+  test('v1.3 : carte de match — vainqueur 🏆, cases par set, filtres et progression', async ({ page }) => {
+    await adminIn(page);
+    await seedPlayers(page, 3);
+    await fillTournament(page, { n: 3 });
+    await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+    await expect(page.locator('#progress-text')).toHaveText('0 match joué sur 3');
+    const mid = await page.locator('[data-match]').first().getAttribute('data-match');
+    const row = page.locator('[data-match="' + mid + '"]');
+    await expect(row.getByRole('button', { name: 'Saisir le score' })).toBeVisible();
+    await setScore(page, mid, [[11, 8], [7, 11], [6, 11]]);
+    await expect(row.locator('.sb-row.w')).toHaveAttribute('data-side', 'b');
+    await expect(row.locator('.sb-row.w .cup')).toBeVisible();
+    await expect(row.locator('.sb-row.l')).toHaveAttribute('data-side', 'a');
+    await expect(row.locator('.sb-row.w .sb-s.win')).toHaveCount(2);
+    await expect(row.locator('.sb-row.w .sb-t')).toHaveText('2');
+    await expect(row.locator('.sb-row.l .sb-t')).toHaveText('1');
+    await expect(row.getByRole('button', { name: 'Corriger' })).toBeVisible();
+    await expect(page.locator('#progress-text')).toHaveText('1 match joué sur 3');
+    await page.locator('#match-filter').getByRole('button', { name: /^Joués/ }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(1);
+    await page.locator('#match-filter').getByRole('button', { name: /^À jouer/ }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(2);
+    await page.locator('#match-filter').getByRole('button', { name: /^Tous/ }).click();
+    await expect(page.locator('[data-match]')).toHaveCount(3);
+  });
+
 
   test('admin correction changing a winner resets downstream match with the new player', async ({ page }) => {
     await adminIn(page);
