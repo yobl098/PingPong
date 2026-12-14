@@ -59,7 +59,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     const page = await ctx.newPage();
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
+    await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.locator('#hello')).toHaveText('Salut ' + name);
     return page;

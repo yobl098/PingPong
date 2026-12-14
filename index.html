@@ -271,6 +271,38 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .rule .replay { min-height: 44px; padding: 0 12px; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .rule .tbl td, .rule .tbl th { font-size: 12px; font-style: normal; padding: 6px 3px; }
 .rule .ex { margin-top: 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 12px; font-weight: 700; }
+/* v1.2 : pavé de code + pastilles */
+.pin-wrap { position: relative; }
+.pin-boxes { display: flex; gap: 8px; justify-content: center; }
+.pin-boxes i { width: 52px; height: 60px; border-radius: 14px; border: 2px solid var(--line); background: #0a101d; display: grid; place-items: center; transition: border-color .15s, box-shadow .15s; }
+.pin-boxes i.opt { border-style: dashed; opacity: .7; }
+.pin-boxes i.on { border-color: var(--accent); opacity: 1; border-style: solid; }
+.pin-boxes i.on::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--text); }
+.pin-boxes i.cur { border-color: #c6ff3d88; box-shadow: 0 0 0 4px #c6ff3d1a; }
+.pin-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
+.pin-hint { text-align: center; font-size: 12px; margin: 2px 0 10px; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.keypad .key { min-height: 52px; border: 0; border-radius: 14px; background: #1b2740; color: var(--text); font-size: 24px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.keypad .key:active { background: #2a3a5c; transform: scale(.97); }
+.keypad .key.del { font-size: 20px; color: var(--muted); }
+.pills .pill-opt { flex: 1; position: relative; }
+.pills .pill-opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.pills .pill-opt span { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--line); border-radius: 14px; font-weight: 800; font-size: 14px; }
+.pills .pill-opt input:checked + span { border: 2px solid var(--accent); color: var(--accent); background: #c6ff3d14; }
+.pills .pill-opt input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stepper { display: inline-flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.stepper .step { width: 44px; height: 44px; border: 0; border-radius: 10px; background: #1b2740; color: var(--text); font-size: 22px; font-weight: 800; cursor: pointer; }
+.stepper .step:disabled { opacity: .35; }
+.stepper output { min-width: 28px; text-align: center; font-family: var(--mono); font-size: 24px; font-weight: 800; color: var(--accent); }
+.row-between { display: flex; justify-content: space-between; align-items: center; }
+.linkbtn { border: 0; background: none; color: var(--accent); font-weight: 800; font-size: 13px; min-height: 44px; cursor: pointer; }
+.pchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.pchip { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: #1b2740; color: var(--muted); font-weight: 800; font-size: 14px; cursor: pointer; }
+.pchip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.pchip .tick { display: none; }
+.pchip:has(input:checked) { background: #c6ff3d1f; color: var(--accent); box-shadow: inset 0 0 0 1px #c6ff3d55; }
+.pchip:has(input:checked) .tick { display: inline-block; width: 6px; height: 11px; margin-right: 3px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translateY(-2px); }
+#new-tournament .title { margin-bottom: 12px; }
 </style>
 </head>
 <body>
@@ -666,7 +698,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const APP_DATE = '14/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -851,14 +883,14 @@ try {
     try { if (!committed) await A.deleteUser(user); } catch (e) { console.error('Compte orphelin non supprimé', e); }
     try { await A.signOut(await creator()); } catch (e) { console.error(e); }
   }
-  // Code joueur : 4 chiffres. Firebase exige 6 caractères minimum : le code est complété par un préfixe fixe
-  // (le joueur ne voit et ne tape que les 4 chiffres). Un ancien mot de passe (v1.0) reste accepté à la connexion.
+  // Code joueur : 4 ou 5 chiffres. Firebase exige 6 caractères minimum : le code est complété par un préfixe fixe
+  // (le joueur ne voit et ne tape que ses chiffres). Un ancien mot de passe (v1.0) reste accepté à la connexion.
   const PIN_PREFIX = 'ppin-';
-  const isPin = (pw) => typeof pw === 'string' && /^\d{4}$/.test(pw);
+  const isPin = (pw) => typeof pw === 'string' && /^\d{4,5}$/.test(pw);
   const authSecret = (pw) => (isPin(pw) ? PIN_PREFIX + pw : String(pw || ''));
   D.isPin = isPin;
   const checkPassword = (pw) => {
-    if (!isPin(pw)) throw new Error('Le code doit faire exactement 4 chiffres');
+    if (!isPin(pw)) throw new Error('Le code doit faire 4 ou 5 chiffres');
   };
 
   D.createPlayer = async (name, password) => {
@@ -1190,16 +1222,41 @@ try {
   const progressBar = (done, total) => h('div', { class: 'prog', 'aria-label': done + ' matchs joués sur ' + total },
     Array.from({ length: Math.min(total, 40) }, (_, i) => h('i', { class: i < Math.round(done * Math.min(total, 40) / Math.max(total, 1)) ? 'd' : null })));
 
+  // Code à 4 ou 5 chiffres : cases + pavé numérique maison (comme la maquette). Le vrai champ reste
+  // posé, transparent, sur les cases : collage et gestionnaire de mots de passe fonctionnent toujours.
+  UI.pinPad = (input) => {
+    const cells = Array.from({ length: 5 }, (_, i) => h('i', { class: i === 4 ? 'opt' : null }));
+    const boxes = h('div', { class: 'pin-boxes', 'aria-hidden': 'true' }, cells);
+    const paint = () => {
+      const v = input.value.replace(/\D/g, '').slice(0, 5);
+      if (v !== input.value) input.value = v;
+      cells.forEach((c, i) => { c.classList.toggle('on', i < v.length); c.classList.toggle('cur', i === v.length); });
+    };
+    const press = (k) => {
+      input.value = k === 'del' ? input.value.slice(0, -1) : (input.value + k).slice(0, 5);
+      paint();
+      if (navigator.vibrate) navigator.vibrate(8);
+    };
+    const key = (k, label, aria) => h('button', { type: 'button', class: 'key' + (k === 'del' ? ' del' : ''), 'aria-label': aria || label,
+      onclick: () => press(k) }, label);
+    const keys = h('div', { class: 'keypad' },
+      ...'123456789'.split('').map((d) => key(d, d)), h('span'), key('0', '0'), key('del', '⌫', 'Effacer'));
+    input.addEventListener('input', paint);
+    paint();
+    return [h('div', { class: 'pin-wrap' }, boxes, input), h('div', { class: 'pin-hint muted' }, '4 chiffres · 5ᵉ case si ton code en a 5'), keys];
+  };
+
   UI.loginScreen = () => {
     const err = errorBox();
     const btn = h('button', { class: 'btn', type: 'submit' }, 'ENTRER SUR LE COURT ›');
-    const pin = h('input', { id: 'login-pass', class: 'pin', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4,
+    const pin = h('input', { id: 'login-pass', class: 'pin-input', type: 'password', inputmode: 'none', pattern: '[0-9]*', maxlength: 5,
       autocomplete: 'current-password', required: true });
+    const [wrap, hint, keys] = UI.pinPad(pin);
     const form = h('form', { class: 'card', id: 'login-form' },
       h('div', { class: 'kicker' }, 'Espace joueur'), h('div', { class: 'title' }, 'Connexion ', h('b', null, 'joueur')),
       field('login-name', 'Nom', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true }),
-      h('label', { class: 'field', for: 'login-pass' }, h('span', null, 'Code (4 chiffres)'), pin),
-      err, btn,
+      h('label', { class: 'field', for: 'login-pass' }, h('span', null, 'Code (4 ou 5 chiffres)'), wrap),
+      hint, keys, err, btn,
       h('div', { class: 'links' }, h('a', { href: '#regles' }, '📖 Règles du jeu'), h('a', { href: '#admin-login' }, '👑 Admin')));
     form.addEventListener('submit', guarded(btn, err, () =>
       D.playerLogin(form.querySelector('#login-name').value, form.querySelector('#login-pass').value)));
@@ -1269,7 +1326,7 @@ try {
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Créer le compte');
     const form = h('form', { id: 'create-player-form' },
       field('new-name', 'Nom', { type: 'text', autocomplete: 'off', required: true }),
-      field('new-pass', 'Code (4 chiffres)', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, autocomplete: 'off' }),
+      field('new-pass', 'Code (4 ou 5 chiffres)', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 5, autocomplete: 'off' }),
       err, btn);
     form.addEventListener('submit', guarded(btn, err, async () => {
       const name = form.querySelector('#new-name').value.trim();
@@ -1285,7 +1342,7 @@ try {
       players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       list.replaceChildren(...players.map((p) => {
         const msg = errorBox();
-        const pw = h('input', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, 'aria-label': 'Nouveau code de ' + p.name, autocomplete: 'off' });
+        const pw = h('input', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 5, 'aria-label': 'Nouveau code de ' + p.name, autocomplete: 'off' });
         const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
         const reset = h('form', { hidden: true, class: 'row' }, pw, ok);
         reset.addEventListener('submit', guarded(ok, msg, async () => {
@@ -1328,44 +1385,55 @@ try {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
-  const selectField = (id, label, options) =>
-    h('label', { class: 'field', for: id }, h('span', null, label),
-      h('select', { id }, options.map(([v, t]) => h('option', { value: v }, t))));
-
   UI.poolPreview = (n, count) => {
     const base = Math.floor(n / count), extra = n % count;
     return extra === 0 ? count + ' × ' + base + ' joueurs'
       : Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0)).join(' + ') + ' joueurs';
   };
 
+  // Groupe de boutons-pastilles (radios natifs masqués : accessibles, cochables au doigt).
+  const pills = (name, label, options, value) => {
+    const box = h('div', { class: 'opts pills', role: 'radiogroup', 'aria-label': label },
+      options.map(([v, t]) => h('label', { class: 'pill-opt' },
+        h('input', { type: 'radio', name, value: v, checked: v === value }), h('span', null, t))));
+    return h('div', { class: 'field' }, h('span', null, label), box);
+  };
+
   UI.adminNewSection = () => {
-    const sec = h('section', { class: 'card', id: 'new-tournament' }, h('h2', null, 'Nouveau tournoi'));
+    const sec = h('section', { class: 'card', id: 'new-tournament' },
+      h('div', { class: 'kicker' }, 'Tournois'), h('div', { class: 'title' }, 'Nouveau ', h('b', null, 'tournoi')));
     const err = errorBox();
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
     const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
-    const fmt = selectField('t-format', 'Format', [['pools', 'Poules'], ['elim', 'Élimination directe']]);
-    const stw = selectField('t-sets', 'Sets gagnants', [['2', '2 sets gagnants (au meilleur de 3)'], ['3', '3 sets gagnants (au meilleur de 5)'], ['1', '1 set (test, rapide)']]);
-    const poolSel = h('select', { id: 't-pools' });
-    const poolField = h('label', { class: 'field', for: 't-pools' }, h('span', null, 'Nombre de poules'), poolSel);
+    const fmt = pills('t-format', 'Format', [['pools', 'Poules'], ['elim', 'Élimination']], 'pools');
+    const stw = pills('t-sets', 'Sets gagnants', [['1', '1 set'], ['2', '2 sets'], ['3', '3 sets']], '2');
+    let pools = 1;
+    const poolOut = h('output', { id: 't-pools', 'aria-live': 'polite' }, '1');
+    const minus = h('button', { type: 'button', class: 'step', 'aria-label': 'Moins de poules' }, '−');
+    const plus = h('button', { type: 'button', class: 'step', 'aria-label': 'Plus de poules' }, '+');
+    const poolField = h('div', { class: 'field', id: 'pool-field' }, h('span', null, 'Nombre de poules'),
+      h('div', { class: 'stepper' }, minus, poolOut, plus));
     const preview = h('div', { class: 'muted', id: 'preview' });
-    const list = h('div', { id: 'new-players' }, LOADING);
-    const btn = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Lancer le tournoi');
-    const format = () => fmt.querySelector('select').value;
+    const count = h('span', { class: 'count' });
+    const list = h('div', { id: 'new-players', class: 'pchips' }, LOADING);
+    const btn = h('button', { class: 'btn', type: 'submit', disabled: true }, '🏓 Lancer le tournoi');
+    const format = () => fmt.querySelector('input:checked').value;
+    const sets = () => Number(stw.querySelector('input:checked').value);
 
     const refresh = () => {
       const n = selected.size;
       all.textContent = boxes.length && boxes.every((c) => c.checked) ? 'Tout décocher' : 'Tout cocher';
-      const max = Math.floor(n / 2);
+      count.textContent = n ? ' · ' + n + ' sélectionné' + (n > 1 ? 's' : '') : '';
+      const max = Math.max(1, Math.floor(n / 2));
+      pools = Math.min(Math.max(1, pools), max);
+      poolOut.textContent = String(pools);
+      minus.disabled = pools <= 1; plus.disabled = pools >= max;
       if (format() === 'pools') {
-        const keep = Number(poolSel.value) || 1;
-        poolSel.replaceChildren(...Array.from({ length: max }, (_, i) => h('option', { value: i + 1 }, String(i + 1))));
-        if (max) poolSel.value = String(Math.min(keep, max));
         poolField.hidden = false;
-        if (!poolField.isConnected) form.insertBefore(poolField, preview);
-        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs' : UI.poolPreview(n, Number(poolSel.value));
+        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs' : UI.poolPreview(n, pools);
       } else {
-        poolField.remove();
+        poolField.hidden = true;
         let size = 2;
         while (size < n) size *= 2;
         preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs'
@@ -1373,10 +1441,12 @@ try {
       }
       btn.disabled = n < 2;
     };
+    minus.addEventListener('click', () => { pools--; refresh(); });
+    plus.addEventListener('click', () => { pools++; refresh(); });
 
-    const all = h('button', { class: 'btn ghost small', type: 'button' }, 'Tout cocher');
+    const all = h('button', { class: 'linkbtn', type: 'button' }, 'Tout cocher');
     const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, stw, poolField, preview,
-      h('div', { class: 'sub' }, 'Joueurs'), all, list, err, btn);
+      h('div', { class: 'sub row-between' }, h('span', null, 'Joueurs', count), all), list, err, btn);
     let boxes = [];
     all.addEventListener('click', () => {
       const on = boxes.some((c) => !c.checked);
@@ -1388,13 +1458,12 @@ try {
       for (const id of [...selected]) if (!players.some((p) => p.id === id)) selected.delete(id);
       boxes = players.map((p) => h('input', { type: 'checkbox', value: p.id, checked: selected.has(p.id),
         onchange: (ev) => { if (ev.target.checked) selected.add(p.id); else selected.delete(p.id); refresh(); } }));
-      all.textContent = boxes.length && boxes.every((c) => c.checked) ? 'Tout décocher' : 'Tout cocher';
-      list.replaceChildren(...players.map((p, i) => h('label', { class: 'check' }, boxes[i], p.name)));
+      list.replaceChildren(...players.map((p, i) => h('label', { class: 'pchip' }, boxes[i],
+        h('span', { class: 'tick' }), p.name)));
       if (!players.length) list.textContent = 'Aucun joueur : crée d’abord des comptes dans Joueurs.';
       refresh();
     }, () => loadFail(list)));
     fmt.addEventListener('change', refresh);
-    poolSel.addEventListener('change', refresh);
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       err.textContent = '';
@@ -1402,8 +1471,8 @@ try {
       try {
         const tid = await D.launchTournament({
           name: nameIn.querySelector('input').value, date: dateIn.querySelector('input').value,
-          format: format(), setsToWin: Number(stw.querySelector('select').value),
-          playerIds: [...selected], poolCount: format() === 'pools' ? Number(poolSel.value) : undefined });
+          format: format(), setsToWin: sets(),
+          playerIds: [...selected], poolCount: format() === 'pools' ? pools : undefined });
         location.hash = 'admin/t/' + tid;
       } catch (e) { say(err, e.message || 'Erreur'); } finally { refresh(); }
     });
