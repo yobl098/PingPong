@@ -26,6 +26,15 @@ service cloud.firestore {
         && s.a >= 0 && s.a <= 99
         && s.b >= 0 && s.b <= 99;
     }
+    // Score en direct : journal des points ('a'/'b'), serveur initial, auteur, horodatage serveur.
+    function validLive(l) {
+      return l is map
+        && l.keys().hasOnly(['log', 'first', 'by', 'at'])
+        && l.log is string && l.log.size() <= 400 && l.log.matches('[ab]*')
+        && l.first in ['a', 'b']
+        && l.by == myPid()
+        && l.at == request.time;
+    }
     function validSets(sets) {
       return sets is list && sets.size() >= 1 && sets.size() <= 5
         && validSet(sets[0])
@@ -62,10 +71,11 @@ service cloud.firestore {
         return myPid() == resource.data.p1 || myPid() == resource.data.p2;
       }
 
-      // todo -> pending
+      // todo -> pending (impossible pendant un direct : c'est l'arbitre qui tient le score)
       function isEntry() {
         let d = request.resource.data;
         return resource.data.status == 'todo'
+          && resource.data.get('live', null) == null
           && resource.data.p1 != null && resource.data.p2 != null
           && resource.data.get('bye', false) != true
           && d.status == 'pending'
@@ -114,13 +124,27 @@ service cloud.firestore {
           && !isParticipant()
           && d.status == 'done'
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy'])
+               .hasOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy', 'live'])
+          && !('live' in d)
           && d.enteredBy == myPid()
           && d.refereeBy == myPid()
           && d.confirmedAt == request.time
           && d.winner is string
           && (d.winner == resource.data.p1 || d.winner == resource.data.p2)
           && validSets(d.sets);
+      }
+
+      // Score en direct (v1.4) : l'arbitre d'un match où il ne joue pas écrit seulement le champ live
+      // (journal des points 'a'/'b'), ou le retire (arrêt du direct). Le résultat final passe par isRefereeScore.
+      function isLiveUpdate() {
+        let d = request.resource.data;
+        return resource.data.status == 'todo'
+          && resource.data.p1 != null && resource.data.p2 != null
+          && resource.data.get('bye', false) != true
+          && isReferee()
+          && !isParticipant()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live'])
+          && (!('live' in d) || validLive(d.live));
       }
 
       // Avancement en élimination (créneaux numérotés depuis 0) :
@@ -142,37 +166,62 @@ service cloud.firestore {
 
       // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**).
       allow update: if isActivePlayer() && tournamentLive()
-        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isAdvance());
+        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isAdvance());
     }
 
     // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----
     match /pub/main/friendlies/{fid} {
       function other(d) { return d.p1 == myPid() ? d.p2 : d.p1; }
+      function isFriendlyPlayer(d) { return myPid() == d.p1 || myPid() == d.p2; }
+      function validNew(d) {
+        return d.p1 is string && d.p2 is string
+          && d.p1 != d.p2
+          && isFriendlyPlayer(d)
+          && exists(/databases/$(database)/documents/pub/main/players/$(other(d)))
+          && playerDoc(other(d)).data.active != false
+          && d.setsToWin in [1, 2, 3]
+          && d.enteredBy == myPid()
+          && d.createdAt == request.time;
+      }
       // Création : un participant propose un score (status 'pending'), l'adversaire est un joueur actif.
-      allow create: if isActivePlayer()
-        && request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt'])
-        && request.resource.data.p1 is string && request.resource.data.p2 is string
-        && request.resource.data.p1 != request.resource.data.p2
-        && (request.resource.data.p1 == myPid() || request.resource.data.p2 == myPid())
-        && exists(/databases/$(database)/documents/pub/main/players/$(other(request.resource.data)))
-        && playerDoc(other(request.resource.data)).data.active != false
-        && request.resource.data.setsToWin in [1, 2, 3]
-        && request.resource.data.status == 'pending'
-        && request.resource.data.enteredBy == myPid()
-        && (request.resource.data.winner == request.resource.data.p1 || request.resource.data.winner == request.resource.data.p2)
-        && request.resource.data.createdAt == request.time
-        && validSets(request.resource.data.sets);
+      // Ou (v1.4) il lance un direct : status 'live', aucun score, journal de points vide.
+      allow create: if isActivePlayer() && validNew(request.resource.data)
+        && ((request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt'])
+            && request.resource.data.status == 'pending'
+            && (request.resource.data.winner == request.resource.data.p1 || request.resource.data.winner == request.resource.data.p2)
+            && validSets(request.resource.data.sets))
+          || (request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt', 'live'])
+            && request.resource.data.status == 'live'
+            && request.resource.data.sets == []
+            && request.resource.data.winner == null
+            && validLive(request.resource.data.live)));
       // Confirmation par l'adversaire.
       allow update: if isActivePlayer()
         && resource.data.status == 'pending'
-        && (myPid() == resource.data.p1 || myPid() == resource.data.p2) && myPid() != resource.data.enteredBy
+        && isFriendlyPlayer(resource.data) && myPid() != resource.data.enteredBy
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt'])
         && request.resource.data.status == 'done'
         && request.resource.data.confirmedAt == request.time;
-      // Contestation (adversaire) ou annulation (auteur) d'un amical pas encore confirmé.
+      // Direct en cours : un des deux joueurs met à jour le journal des points.
+      allow update: if isActivePlayer()
+        && resource.data.status == 'live'
+        && isFriendlyPlayer(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live'])
+        && validLive(request.resource.data.live);
+      // Fin du direct : le score final part en confirmation chez l'adversaire (status 'pending').
+      allow update: if isActivePlayer()
+        && resource.data.status == 'live'
+        && isFriendlyPlayer(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sets', 'winner', 'enteredBy', 'live'])
+        && !('live' in request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.enteredBy == myPid()
+        && (request.resource.data.winner == resource.data.p1 || request.resource.data.winner == resource.data.p2)
+        && validSets(request.resource.data.sets);
+      // Contestation (adversaire), annulation (auteur) ou arrêt du direct, tant que ce n'est pas confirmé.
       allow delete: if isActivePlayer()
-        && resource.data.status == 'pending'
-        && (myPid() == resource.data.p1 || myPid() == resource.data.p2);
+        && (resource.data.status == 'pending' || resource.data.status == 'live')
+        && isFriendlyPlayer(resource.data);
     }
 
     // Tout le reste est refusé.
