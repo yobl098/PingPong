@@ -70,6 +70,23 @@ service cloud.firestore {
       function isParticipant() {
         return myPid() == resource.data.p1 || myPid() == resource.data.p2;
       }
+      // Arbitre de ce match : rôle donné par l'admin, ou désigné sur le match par un des 2 joueurs (champ ref).
+      function isMatchReferee() {
+        return isReferee() || resource.data.get('ref', null) == myPid();
+      }
+      // Un des 2 joueurs désigne (ou retire) l'arbitre du match : un joueur actif qui ne joue pas ce match.
+      function isSetRef() {
+        let d = request.resource.data;
+        return resource.data.status == 'todo'
+          && resource.data.get('live', null) == null
+          && resource.data.p1 != null && resource.data.p2 != null
+          && isParticipant()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
+          && (d.ref == null
+            || (d.ref is string && d.ref != resource.data.p1 && d.ref != resource.data.p2
+              && exists(/databases/$(database)/documents/pub/main/players/$(d.ref))
+              && playerDoc(d.ref).data.active != false));
+      }
 
       // todo -> pending (impossible pendant un direct : c'est l'arbitre qui tient le score)
       function isEntry() {
@@ -120,7 +137,7 @@ service cloud.firestore {
         return (resource.data.status == 'todo' || resource.data.status == 'pending')
           && resource.data.p1 != null && resource.data.p2 != null
           && resource.data.get('bye', false) != true
-          && isReferee()
+          && isMatchReferee()
           && !isParticipant()
           && d.status == 'done'
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -141,7 +158,7 @@ service cloud.firestore {
         return resource.data.status == 'todo'
           && resource.data.p1 != null && resource.data.p2 != null
           && resource.data.get('bye', false) != true
-          && isReferee()
+          && isMatchReferee()
           && !isParticipant()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live'])
           && (!('live' in d) || validLive(d.live));
@@ -166,7 +183,7 @@ service cloud.firestore {
 
       // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**).
       allow update: if isActivePlayer() && tournamentLive()
-        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isAdvance());
+        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isSetRef() || isAdvance());
     }
 
     // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----

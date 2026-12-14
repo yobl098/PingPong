@@ -862,7 +862,7 @@ test.describe('espace joueur', () => {
     await p.getByRole('button', { name: 'Matchs' }).click();
     await expect(p.locator('[data-match]')).toHaveCount(3);
     await expect(p.getByRole('link', { name: 'Saisir' })).toHaveCount(2);
-    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Joueurs', '#general'], ['Règles', '#regles']]) {
+    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Classement', '#general'], ['Règles', '#regles']]) {
       await expect(p.locator('nav.bottom').getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
     // saisie directe sur le match d'autres joueurs : pas de formulaire
@@ -1114,6 +1114,25 @@ test.describe('espace joueur', () => {
     expect(done).toMatchObject({ refereeBy: byName.Joueur3, winner: target.p1, sets: [{ a: 11, b: 0 }] });
     expect(done.live).toBeUndefined();
     await ctx.close();
+  });
+
+  test('v1.4 : un joueur du match désigne l’arbitre, qui peut alors arbitrer ce match (et seulement lui)', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 3, setsToWin: 1 });
+    const byName = Object.fromEntries(Object.entries(names).map(([k, v]) => [v, k]));
+    const target = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur3));
+    const other = matches.find((m) => m.id !== target.id && ![m.p1, m.p2].includes(byName.Joueur3));
+    const pa = await playerPage(browser, names[target.p1]);
+    await goto(pa, 't/' + tid + '/m/' + target.id);
+    await pa.locator('#choose-ref').getByRole('button', { name: 'Joueur3' }).click();
+    await expect(pa.locator('#choose-ref').getByRole('button', { name: '✓ Joueur3' })).toHaveAttribute('aria-pressed', 'true');
+    const ref = await playerPage(browser, 'Joueur3');
+    await expect(ref.locator('#to-referee [data-ref="' + target.id + '"]')).toBeVisible();
+    await goto(ref, 't/' + tid + '/m/' + target.id);
+    await expect(ref.locator('#start-live')).toBeVisible();
+    await fillSets(ref, [[11, 6]]);
+    await ref.getByRole('button', { name: 'Valider comme arbitre' }).click();
+    await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
+    if (other) { await goto(ref, 't/' + tid + '/m/' + other.id); await expect(ref.locator('#referee-form')).toHaveCount(0); }
   });
 
   test('v1.4 : amical en direct, tenu par un joueur, vu par les autres, confirmé par l’adversaire', async ({ browser }) => {

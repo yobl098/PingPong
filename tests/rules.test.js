@@ -462,3 +462,23 @@ test('friendly live refusals: outsider, forged log/by, scores at start, done dir
   await assertFails(as('uc').doc(F('l5')).delete());
   await assertSucceeds(as('ub').doc(F('l5')).delete());
 });
+
+// ---- v1.4 : arbitre désigné par un des 2 joueurs ----
+test('match ref: a participant names a referee, who can then run live and validate', async () => {
+  await assertSucceeds(as('ua').doc(M('g1')).update({ ref: 'pc' }));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc')));
+  await assertSucceeds(as('uc').doc(M('g1')).update({ ...refScore('pc'), live: DEL() }));
+});
+
+test('match ref refusals: outsider, participant as ref, unknown/inactive player, other keys, ref not named elsewhere', async () => {
+  await assertFails(as('uc').doc(M('g1')).update({ ref: 'pc' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pb' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pz' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pc', status: 'done' }));
+  await assertSucceeds(as('ub').doc(M('g1')).update({ ref: 'pc' }));
+  await assertFails(as('uc').doc(M('g2')).update(refScore('pc')));
+  await assertSucceeds(as('ua').doc(M('g1')).update({ ref: null }));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc')));
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('pub/main/players/pc').update({ active: false }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pc' }));
+});
