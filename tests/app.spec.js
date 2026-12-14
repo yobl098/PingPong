@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.1 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.2 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -51,7 +51,7 @@ test.describe('comptes et connexion', () => {
   async function playerLogin(page, name, pw) {
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(pw);
+    await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(pw);
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
   }
 
@@ -68,7 +68,7 @@ test.describe('comptes et connexion', () => {
   test('login screen has fields, links and credit', async ({ page }) => {
     await openApp(page);
     await expect(page.getByLabel('Nom', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Code (4 chiffres)', { exact: true })).toHaveAttribute('type', 'password');
+    await expect(page.getByLabel('Code (4 ou 5 chiffres)', { exact: true })).toHaveAttribute('type', 'password');
     await expect(page.getByRole('link', { name: '📖 Règles du jeu' })).toBeVisible();
     await expect(page.getByRole('link', { name: '👑 Admin' })).toBeVisible();
     await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
@@ -103,7 +103,7 @@ test.describe('comptes et connexion', () => {
   test('code that is not 4 digits is refused, no account created', async ({ page, browser }) => {
     await adminLogin(page);
     await createPlayer(page, 'Court', '123');
-    await expect(page.getByRole('alert').first()).toContainText('4 chiffres');
+    await expect(page.getByRole('alert').first()).toContainText('4 ou 5 chiffres');
     await expect(page.locator('[data-player]')).toHaveCount(0);
     const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-pingpong/accounts:query', {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
@@ -200,6 +200,29 @@ test.describe('comptes et connexion', () => {
     await expect(pl.getByRole('alert')).toHaveText('Nom ou code incorrect');
     await ctx.close();
   });
+
+  // ---- v1.2 ----
+  test('v1.2 : code à 5 chiffres accepté, connexion au pavé numérique', async ({ page, browser }) => {
+    await seed(browser, 'Cinq', '24680');
+    await openApp(page);
+    await page.getByLabel('Nom', { exact: true }).fill('Cinq');
+    for (const d of '246801') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
+    await expect(page.locator('#login-pass')).toHaveValue('24680');
+    await expect(page.locator('.pin-boxes i.on')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Effacer' }).click();
+    await expect(page.locator('.pin-boxes i.on')).toHaveCount(4);
+    await page.locator('.keypad').getByRole('button', { name: '0', exact: true }).click();
+    await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+    await expect(page.getByText('Salut Cinq')).toBeVisible();
+  });
+
+  test('v1.2 : code à 6 chiffres refusé', async ({ page }) => {
+    await adminLogin(page);
+    await page.getByLabel('Nom', { exact: true }).fill('Six');
+    await page.getByLabel(/^Code/).evaluate((e) => { e.removeAttribute('maxlength'); });
+    await createPlayer(page, 'Six', '123456');
+    await expect(page.getByRole('alert').first()).toContainText('4 ou 5 chiffres');
+  });
 });
 
 // ---- Task 7 : espace admin ----
@@ -229,10 +252,10 @@ test.describe('espace admin', () => {
   async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools }) {
     await page.goto(page.url().split('#')[0] + '#admin/new');
     await page.getByLabel('Nom du tournoi').fill(name);
-    await page.getByLabel('Format').selectOption(format);
-    await page.getByLabel('Sets gagnants').selectOption(setsToWin);
+    await page.getByRole('radio', { name: format === 'elim' ? 'Élimination' : 'Poules', exact: true }).check();
+    await page.getByRole('radio', { name: setsToWin === '1' ? '1 set' : setsToWin + ' sets', exact: true }).check();
     for (let i = 1; i <= n; i++) await page.getByLabel('Joueur' + i, { exact: true }).check();
-    if (pools) await page.getByLabel('Nombre de poules').selectOption(String(pools));
+    if (pools) for (let k = 1; k < pools; k++) await page.getByRole('button', { name: 'Plus de poules' }).click();
   }
 
   const tidOf = (page) => page.url().split('#admin/t/')[1];
@@ -274,9 +297,13 @@ test.describe('espace admin', () => {
     await page.getByLabel('Joueur2', { exact: true }).check();
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
     for (const n of [3, 4, 5]) await page.getByLabel('Joueur' + n, { exact: true }).check();
-    await expect(page.getByLabel('Nombre de poules').locator('option')).toHaveText(['1', '2']);
-    await page.getByLabel('Format').selectOption('elim');
-    await expect(page.getByLabel('Nombre de poules')).toHaveCount(0);
+    await expect(page.locator('#t-pools')).toHaveText('1');
+    await expect(page.getByRole('button', { name: 'Moins de poules' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Plus de poules' }).click();
+    await expect(page.locator('#t-pools')).toHaveText('2');
+    await expect(page.getByRole('button', { name: 'Plus de poules' })).toBeDisabled();
+    await page.getByRole('radio', { name: 'Élimination' }).check();
+    await expect(page.locator('#pool-field')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
   });
 
@@ -682,7 +709,7 @@ test.describe('espace joueur', () => {
     const page = await ctx.newPage();
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
+    await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.locator('#hello')).toHaveText('Salut ' + name);
     return page;
@@ -758,7 +785,7 @@ test.describe('espace joueur', () => {
     const pa = await ctx.newPage();
     await openApp(pa);
     await pa.getByLabel('Nom', { exact: true }).fill(A);
-    await pa.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(A.replace('Joueur', ''))));
+    await pa.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(A.replace('Joueur', ''))));
     await pa.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(pa.locator('#hello')).toHaveText('Salut ' + A);
     await goto(pa, 't/' + tid + '/m/' + m.id);
