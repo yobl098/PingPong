@@ -282,7 +282,7 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .pin-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
 .pin-hint { text-align: center; font-size: 12px; margin: 2px 0 10px; }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-.keypad .key { min-height: 52px; border: 0; border-radius: 14px; background: #1b2740; color: var(--text); font-size: 24px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.keypad .key { touch-action: manipulation; user-select: none; -webkit-user-select: none; min-height: 52px; border: 0; border-radius: 14px; background: #1b2740; color: var(--text); font-size: 24px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .keypad .key:active { background: #2a3a5c; transform: scale(.97); }
 .keypad .key.del { font-size: 20px; color: var(--muted); }
 .pills .pill-opt { flex: 1; position: relative; }
@@ -366,7 +366,10 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 #live-screen .half .nm small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; }
 #live-screen .pts { font-family: var(--mono); font-size: 80px; font-weight: 900; line-height: 1; margin: 6px 0 10px; }
 #live-screen .half.serving .pts { color: var(--accent); }
-#live-screen .plus { width: 100%; min-height: 64px; border: 0; border-radius: 16px; background: #1b2740; color: var(--text); font-size: 18px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+#live-screen .pm { display: flex; gap: 8px; }
+#live-screen .minus { flex: none; width: 72px; min-height: 64px; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--down); font-size: 20px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+#live-screen .minus:disabled { opacity: .3; }
+#live-screen .plus { flex: 1; min-width: 0; min-height: 64px; border: 0; border-radius: 16px; background: #1b2740; color: var(--text); font-size: 18px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
 #live-screen .half.serving .plus { background: var(--accent); color: #070b14; }
 #live-screen .plus:active { transform: scale(.98); }
 #live-screen .plus:disabled { opacity: .35; }
@@ -486,22 +489,24 @@ PP.logic.roundRobin = function (pids) {
 PP.logic.liveState = function (log, setsToWin, first) {
   const other = (x) => (x === 'a' ? 'b' : 'a');
   const sets = [];
-  let cur = { a: 0, b: 0 }, wa = 0, wb = 0, over = false;
+  let cur = { a: 0, b: 0 }, wa = 0, wb = 0, over = false, setStart = 0, i = 0;
   for (const ch of String(log || '')) {
     if (over || (ch !== 'a' && ch !== 'b')) break;
+    i++;
     cur[ch]++;
     const hi = Math.max(cur.a, cur.b), gap = Math.abs(cur.a - cur.b);
     if (hi >= 11 && gap >= 2) {
       sets.push(cur);
       if (cur.a > cur.b) wa++; else wb++;
       cur = { a: 0, b: 0 };
+      setStart = i;
       if (wa === setsToWin || wb === setsToWin) over = true;
     }
   }
   const start = sets.length % 2 === 0 ? (first || 'a') : other(first || 'a');
   const n = cur.a + cur.b;
   const swaps = n < 20 ? Math.floor(n / 2) : 10 + (n - 20);
-  return { sets, cur, setsA: wa, setsB: wb, over, winnerSide: over ? (wa > wb ? 'a' : 'b') : null,
+  return { sets, cur, setsA: wa, setsB: wb, over, setStart, winnerSide: over ? (wa > wb ? 'a' : 'b') : null,
     server: over ? null : (swaps % 2 === 0 ? start : other(start)), setNo: sets.length + (over ? 0 : 1) };
 };
 PP.logic.isLive = (m) => !!(m && m.live && m.status === 'todo' && !m.bye);
@@ -1396,14 +1401,15 @@ try {
       cells.forEach((c, i) => { c.classList.toggle('on', i < v.length); c.classList.toggle('cur', i === v.length); });
     };
     const press = (k) => {
-      input.value = k === 'del' ? input.value.slice(0, -1) : (input.value + k).slice(0, 5);
+      input.value = k === 'del' ? input.value.slice(0, -1) : k === 'clr' ? '' : (input.value + k).slice(0, 5);
       paint();
       if (navigator.vibrate) navigator.vibrate(8);
     };
-    const key = (k, label, aria) => h('button', { type: 'button', class: 'key' + (k === 'del' ? ' del' : ''), 'aria-label': aria || label,
+    const key = (k, label, aria) => h('button', { type: 'button', class: 'key' + (k === 'del' || k === 'clr' ? ' del' : ''), 'aria-label': aria || label,
       onclick: () => press(k) }, label);
     const keys = h('div', { class: 'keypad' },
-      ...'123456789'.split('').map((d) => key(d, d)), h('span'), key('0', '0'), key('del', '⌫', 'Effacer'));
+      ...'123456789'.split('').map((d) => key(d, d)), key('clr', 'C', 'Tout effacer'), key('0', '0'), key('del', '⌫', 'Effacer'));
+    input.pinClear = () => { input.value = ''; paint(); };
     input.addEventListener('input', paint);
     paint();
     return [h('div', { class: 'pin-wrap' }, boxes, input), h('div', { class: 'pin-hint muted' }, '4 chiffres · 5ᵉ case si ton code en a 5'), keys];
@@ -1421,8 +1427,10 @@ try {
       h('label', { class: 'field', for: 'login-pass' }, h('span', null, 'Code (4 ou 5 chiffres)'), wrap),
       hint, keys, err, btn,
       h('div', { class: 'links' }, h('a', { href: '#regles' }, '📖 Règles du jeu'), h('a', { href: '#admin-login' }, '👑 Admin')));
-    form.addEventListener('submit', guarded(btn, err, () =>
-      D.playerLogin(form.querySelector('#login-name').value, form.querySelector('#login-pass').value)));
+    // Code refusé : on vide les cases pour pouvoir retaper directement.
+    form.addEventListener('submit', guarded(btn, err, async () => {
+      try { await D.playerLogin(form.querySelector('#login-name').value, pin.value); } catch (e) { pin.pinClear(); throw e; }
+    }));
     return form;
   };
 
@@ -2383,8 +2391,12 @@ try {
           s.server === side ? h('span', { class: 'sv' }, '🏓 SERT') : null,
           h('div', { class: 'nm' }, f1, rest ? h('small', null, rest) : null),
           h('div', { class: 'pts', 'data-pts': side }, String(s.cur[side])),
-          h('button', { type: 'button', class: 'plus', disabled: s.over, 'aria-label': 'Point pour ' + nm(pid),
-            onclick: () => { log += side; if (navigator.vibrate) navigator.vibrate(12); save(); draw(); } }, '+1 point'));
+          h('div', { class: 'pm' },
+            h('button', { type: 'button', class: 'minus', disabled: s.over || !s.cur[side], 'aria-label': 'Retirer un point à ' + nm(pid),
+              // −1 : retire le dernier point de ce joueur dans le set en cours (erreur de saisie)
+              onclick: () => { const k = log.lastIndexOf(side); if (k >= s.setStart) { log = log.slice(0, k) + log.slice(k + 1); save(); draw(); } } }, '−1'),
+            h('button', { type: 'button', class: 'plus', disabled: s.over, 'aria-label': 'Point pour ' + nm(pid),
+              onclick: () => { log += side; if (navigator.vibrate) navigator.vibrate(12); save(); draw(); } }, '+1 point')));
       };
       const undo = h('button', { type: 'button', class: 'btn ghost small', disabled: !log.length, onclick: () => { log = log.slice(0, -1); save(); draw(); } }, '↶ Annuler');
       const stop = h('button', { type: 'button', class: 'btn ghost small danger-t' }, '⏹ Arrêter');

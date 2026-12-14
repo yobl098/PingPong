@@ -209,8 +209,15 @@ test.describe('comptes et connexion', () => {
     for (const d of '246801') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
     await expect(page.locator('#login-pass')).toHaveValue('24680');
     await expect(page.locator('.pin-boxes i.on')).toHaveCount(5);
-    await page.getByRole('button', { name: 'Effacer' }).click();
+    await page.getByRole('button', { name: 'Effacer', exact: true }).click();
     await expect(page.locator('.pin-boxes i.on')).toHaveCount(4);
+    await page.getByRole('button', { name: 'Tout effacer' }).click();
+    await expect(page.locator('#login-pass')).toHaveValue('');
+    for (const d of '9999') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
+    await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+    await expect(page.getByRole('alert')).toHaveText('Nom ou code incorrect');
+    await expect(page.locator('#login-pass')).toHaveValue('');
+    for (const d of '2468') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
     await page.locator('.keypad').getByRole('button', { name: '0', exact: true }).click();
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.getByText('Salut Cinq')).toBeVisible();
@@ -1076,6 +1083,16 @@ test.describe('espace joueur', () => {
     await expect(ref.locator('[data-pts="b"]')).toHaveText('1');
     await ref.getByRole('button', { name: '↶ Annuler' }).click();
     await expect(ref.locator('[data-pts="b"]')).toHaveText('0');
+    await expect.poll(async () => ((await matchesOfTid(ref, tid)).find((m) => m.id === target.id).live || {}).log).toBe('aa');
+    // −1 : retire le dernier point du joueur dans le set en cours (même s'il n'est pas le dernier point joué)
+    await pt(n2).click(); await pt(n1).click();
+    await expect(ref.getByRole('button', { name: 'Retirer un point à ' + n2 })).toBeEnabled();
+    await ref.getByRole('button', { name: 'Retirer un point à ' + n2 }).click();
+    await expect(ref.locator('[data-pts="b"]')).toHaveText('0');
+    await expect(ref.locator('[data-pts="a"]')).toHaveText('3');
+    await expect(ref.getByRole('button', { name: 'Retirer un point à ' + n2 })).toBeDisabled();
+    await ref.getByRole('button', { name: 'Retirer un point à ' + n1 }).click();
+    await expect(ref.locator('[data-pts="a"]')).toHaveText('2');
     await expect.poll(async () => ((await matchesOfTid(ref, tid)).find((m) => m.id === target.id).live || {}).log).toBe('aa');
     // un joueur du match voit le direct et ne peut plus saisir le score lui-même
     const pa = await playerPage(browser, n1);

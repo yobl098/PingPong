@@ -377,3 +377,8 @@ test('v1.4 liveState : sets, service, 10-10, fin de match', async ({ page }) => 
   expect(r.twelve).toMatchObject({ over: true, sets: [{ a: 12, b: 10 }] });
 });
 
+
+test('v1.4 liveState : setStart marque le début du set en cours', async ({ page }) => {
+  const r = await page.evaluate(() => [window.PP.logic.liveState('ab', 2, 'a').setStart, window.PP.logic.liveState('a'.repeat(11) + 'b', 2, 'a').setStart]);
+  expect(r).toEqual([0, 11]);
+});
