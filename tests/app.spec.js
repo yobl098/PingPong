@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.0 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.1 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -44,19 +44,19 @@ test.describe('comptes et connexion', () => {
 
   async function createPlayer(page, name, pw) {
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel(/^Mot de passe/).fill(pw);
+    await page.getByLabel(/^Code/).fill(pw);
     await page.getByRole('button', { name: 'Créer le compte' }).click();
   }
 
   async function playerLogin(page, name, pw) {
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Mot de passe', { exact: true }).fill(pw);
+    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(pw);
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
   }
 
-  // Crée « Younès » / secret1 via l'admin, puis ouvre un contexte joueur vierge.
-  async function seed(browser, name = 'Younès', pw = 'secret1') {
+  // Crée « Younès » / 1001 via l'admin, puis ouvre un contexte joueur vierge.
+  async function seed(browser, name = 'Younès', pw = '1001') {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();
     await adminLogin(p);
@@ -68,7 +68,7 @@ test.describe('comptes et connexion', () => {
   test('login screen has fields, links and credit', async ({ page }) => {
     await openApp(page);
     await expect(page.getByLabel('Nom', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Mot de passe', { exact: true })).toHaveAttribute('type', 'password');
+    await expect(page.getByLabel('Code (4 chiffres)', { exact: true })).toHaveAttribute('type', 'password');
     await expect(page.getByRole('link', { name: '📖 Règles du jeu' })).toBeVisible();
     await expect(page.getByRole('link', { name: '👑 Admin' })).toBeVisible();
     await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
@@ -85,7 +85,7 @@ test.describe('comptes et connexion', () => {
   test('name match is case/accent insensitive', async ({ page, browser }) => {
     await seed(browser);
     for (const n of ['Younes', 'YOUNES', 'younès', '  Younès  ']) {
-      await playerLogin(page, n, 'secret1');
+      await playerLogin(page, n, '1001');
       await expect(page.getByText('Salut Younès')).toBeVisible();
       await page.getByRole('button', { name: 'Se déconnecter' }).click();
       await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
@@ -94,16 +94,16 @@ test.describe('comptes et connexion', () => {
 
   test('wrong password and unknown name give the same message', async ({ page, browser }) => {
     await seed(browser);
-    await playerLogin(page, 'Younes', 'mauvais1');
-    await expect(page.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
-    await playerLogin(page, 'Inconnu', 'secret1');
-    await expect(page.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
+    await playerLogin(page, 'Younes', '9999');
+    await expect(page.getByRole('alert')).toHaveText('Nom ou code incorrect');
+    await playerLogin(page, 'Inconnu', '1001');
+    await expect(page.getByRole('alert')).toHaveText('Nom ou code incorrect');
   });
 
-  test('password under 6 characters is refused, no account created', async ({ page, browser }) => {
+  test('code that is not 4 digits is refused, no account created', async ({ page, browser }) => {
     await adminLogin(page);
-    await createPlayer(page, 'Court', '12345');
-    await expect(page.getByRole('alert').first()).toContainText('6 caractères');
+    await createPlayer(page, 'Court', '123');
+    await expect(page.getByRole('alert').first()).toContainText('4 chiffres');
     await expect(page.locator('[data-player]')).toHaveCount(0);
     const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-pingpong/accounts:query', {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
@@ -116,11 +116,11 @@ test.describe('comptes et connexion', () => {
 
   test('duplicate normalized name is refused and admin stays admin after creation', async ({ page }) => {
     await adminLogin(page);
-    await createPlayer(page, 'Younes', 'secret1');
+    await createPlayer(page, 'Younes', '1001');
     await expect(page.getByText('Compte de Younes créé')).toBeVisible();
-    await expect(page.getByText('Younes · secret1')).toBeVisible();
+    await expect(page.getByText('Younes · code 1001')).toBeVisible();
     await expect(page.getByText('Espace admin')).toBeVisible();
-    await createPlayer(page, 'Younés', 'secret2');
+    await createPlayer(page, 'Younés', '1002');
     await expect(page.getByRole('alert').first()).toHaveText('Ce nom existe déjà');
     await expect(page.locator('[data-player]')).toHaveCount(1);
     await page.reload();
@@ -131,9 +131,9 @@ test.describe('comptes et connexion', () => {
     await seed(browser);
     await openApp(page, 'admin-login');
     await page.getByLabel('E-mail', { exact: true }).fill('younes@joueurs.pingpong');
-    await page.getByLabel('Mot de passe', { exact: true }).fill('secret1');
+    await page.getByLabel('Mot de passe', { exact: true }).fill('1001');
     await page.getByRole('button', { name: 'Connexion admin' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
+    await expect(page.getByRole('alert')).toHaveText('E-mail ou mot de passe incorrect');
     await expect.poll(() => page.evaluate(() => window.PP.data.auth.currentUser)).toBeNull();
     await expect(page.locator('#hello')).toHaveCount(0);
     await expect(page.locator('#admin-login-form')).toBeVisible();
@@ -141,7 +141,7 @@ test.describe('comptes et connexion', () => {
 
   test('one-time password box can be dismissed', async ({ page }) => {
     await adminLogin(page);
-    await createPlayer(page, 'Zed', 'secret1');
+    await createPlayer(page, 'Zed', '1001');
     await expect(page.getByText('À transmettre au joueur')).toBeVisible();
     await expect(page.locator('.once .credit')).toHaveCount(0);
     await page.getByRole('button', { name: 'OK, transmis' }).click();
@@ -153,23 +153,23 @@ test.describe('comptes et connexion', () => {
     await page.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
     await page.getByLabel('Mot de passe', { exact: true }).fill('faux-faux');
     await page.getByRole('button', { name: 'Connexion admin' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
+    await expect(page.getByRole('alert')).toHaveText('E-mail ou mot de passe incorrect');
   });
 
   test('new password: old stops working, new works, player kept; deactivated cannot log in', async ({ page, browser }) => {
     await seed(browser);
     await adminLogin(page);
     const row = page.locator('[data-player="Younès"]');
-    await row.getByRole('button', { name: '🔑 nouveau mdp' }).click();
-    await page.getByLabel('Nouveau mot de passe de Younès').fill('newpass2');
+    await row.getByRole('button', { name: '🔑 nouveau code' }).click();
+    await page.getByLabel('Nouveau code de Younès').fill('2002');
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.getByText('Nouveau mot de passe de Younès')).toBeVisible();
+    await expect(page.getByText('Nouveau code de Younès')).toBeVisible();
 
     const ctx = await browser.newContext();
     const pl = await ctx.newPage();
-    await playerLogin(pl, 'Younes', 'secret1');
-    await expect(pl.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
-    await playerLogin(pl, 'Younes', 'newpass2');
+    await playerLogin(pl, 'Younes', '1001');
+    await expect(pl.getByRole('alert')).toHaveText('Nom ou code incorrect');
+    await playerLogin(pl, 'Younes', '2002');
     await expect(pl.getByText('Salut Younès')).toBeVisible();
     await pl.getByRole('button', { name: 'Se déconnecter' }).click();
     // e-mail de remplacement : séparateur « . » (impossible dans un loginId)
@@ -179,7 +179,7 @@ test.describe('comptes et connexion', () => {
     // L'ancien compte Auth existe encore mais son uids/* est inactif : il est rejeté.
     const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'younes@joueurs.pingpong', password: 'secret1', returnSecureToken: true }),
+      body: JSON.stringify({ email: 'younes@joueurs.pingpong', password: 'ppin-1001', returnSecureToken: true }),
     });
     expect(r.ok).toBe(true);
     const { localId } = await r.json();
@@ -196,8 +196,8 @@ test.describe('comptes et connexion', () => {
         { headers: { authorization: 'Bearer owner' } })).json();
       return d.documents.map((x) => x.fields.active.booleanValue);
     }).toEqual([false]);
-    await playerLogin(pl, 'Younes', 'newpass2');
-    await expect(pl.getByRole('alert')).toHaveText('Nom ou mot de passe incorrect');
+    await playerLogin(pl, 'Younes', '2002');
+    await expect(pl.getByRole('alert')).toHaveText('Nom ou code incorrect');
     await ctx.close();
   });
 });
@@ -221,7 +221,7 @@ test.describe('espace admin', () => {
   // Crée Joueur1..JoueurN via la couche données (l'admin est connecté dans la page).
   async function seedPlayers(page, n) {
     await page.evaluate(async (count) => {
-      for (let i = 1; i <= count; i++) await window.PP.data.createPlayer('Joueur' + i, 'secret' + i);
+      for (let i = 1; i <= count; i++) await window.PP.data.createPlayer('Joueur' + i, String(1000 + i));
     }, n);
   }
 
@@ -528,7 +528,7 @@ test.describe('hors ligne et écran d’accueil', () => {
     expect(await meta('apple-mobile-web-app-capable')).toBe('yes');
     expect(await meta('apple-mobile-web-app-status-bar-style')).toBe('black-translucent');
     expect(await meta('apple-mobile-web-app-title')).toBe('PingPong');
-    expect(await meta('theme-color')).toBe('#0b0f19');
+    expect(await meta('theme-color')).toBe('#070b14');
     expect(await meta('viewport')).toContain('viewport-fit=cover');
     const href = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
     expect(href).toMatch(/^data:image\/png;base64,/);
@@ -655,7 +655,7 @@ test.describe('espace joueur', () => {
     await createAdminUser();
   });
 
-  // Admin : crée Joueur1..N (mot de passe « secretN ») et lance un tournoi. Retourne { tid, names, matches }.
+  // Admin : crée Joueur1..N (mot de passe « 100N ») et lance un tournoi. Retourne { tid, names, matches }.
   async function setup(browser, { n, format = 'pools', setsToWin = 3, poolCount = 1 }) {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
@@ -666,7 +666,7 @@ test.describe('espace joueur', () => {
     await expect(page.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
     const out = await page.evaluate(async ({ n, format, setsToWin, poolCount }) => {
       const D = window.PP.data;
-      for (let i = 1; i <= n; i++) await D.createPlayer('Joueur' + i, 'secret' + i);
+      for (let i = 1; i <= n; i++) await D.createPlayer('Joueur' + i, String(1000 + i));
       const players = await new Promise((res) => { const un = D.watchPlayers((p) => { un(); res(p); }); });
       const tid = await D.launchTournament({ name: 'Open', date: '2026-12-13', format, setsToWin,
         playerIds: players.map((p) => p.id), poolCount: format === 'pools' ? poolCount : undefined });
@@ -682,7 +682,7 @@ test.describe('espace joueur', () => {
     const page = await ctx.newPage();
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Mot de passe', { exact: true }).fill('secret' + name.replace('Joueur', ''));
+    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.locator('#hello')).toHaveText('Salut ' + name);
     return page;
@@ -738,13 +738,15 @@ test.describe('espace joueur', () => {
     await goto(pa, 't/' + tid);
     await pb.getByRole('button', { name: /Confirmer/ }).click();
     await expect(pb.getByText('Confirmé', { exact: true })).toBeVisible();
-    await expect(pa.locator('[data-standing="' + A + '"]')).toContainText('1–0');
+    await expect(pa.locator('[data-standing="' + A + '"] td.v')).toHaveText('1');
+    await expect(pa.locator('[data-standing="' + A + '"] td.l')).toHaveText('0');
     await expect(pa.locator('[data-standing]').first()).toHaveAttribute('data-standing', A);
     // classement général : 500 + 6 / 500 - 5
     await goto(pa, 'general');
     await expect(pa.locator('[data-general="' + A + '"]')).toContainText('506');
     await expect(pa.locator('[data-general="' + B + '"]')).toContainText('495');
-    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('1–0');
+    await expect(pa.locator('[data-general="' + A + '"] td.v')).toHaveText('1');
+    await expect(pa.locator('[data-general="' + A + '"] td.l')).toHaveText('0');
     await expect(pa.getByRole('link', { name: /Comment ça marche/ })).toHaveAttribute('href', '#regles');
   });
 
@@ -756,7 +758,7 @@ test.describe('espace joueur', () => {
     const pa = await ctx.newPage();
     await openApp(pa);
     await pa.getByLabel('Nom', { exact: true }).fill(A);
-    await pa.getByLabel('Mot de passe', { exact: true }).fill('secret' + A.replace('Joueur', ''));
+    await pa.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(A.replace('Joueur', ''))));
     await pa.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(pa.locator('#hello')).toHaveText('Salut ' + A);
     await goto(pa, 't/' + tid + '/m/' + m.id);
@@ -798,7 +800,7 @@ test.describe('espace joueur', () => {
     await p.getByRole('button', { name: 'Matchs' }).click();
     await expect(p.locator('[data-match]')).toHaveCount(3);
     await expect(p.getByRole('link', { name: 'Saisir' })).toHaveCount(2);
-    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#t/' + tid], ['Classement', '#general'], ['Règles', '#regles']]) {
+    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Joueurs', '#general'], ['Règles', '#regles']]) {
       await expect(p.locator('nav.bottom').getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
     // saisie directe sur le match d'autres joueurs : pas de formulaire
@@ -953,6 +955,87 @@ test.describe('espace joueur', () => {
     await expect(page.getByRole('link', { name: /Règles/ })).toHaveAttribute('href', '#regles');
     await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
     expect(page.url()).toContain('#public');
+  });
+
+  // ---- v1.1 ----
+  test('v1.1 : tournoi en 1 set, saisie d’un seul set puis confirmation', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2, setsToWin: 1 });
+    const m = matches[0];
+    const pa = await playerPage(browser, names[m.p1]);
+    const pb = await playerPage(browser, names[m.p2]);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await expect(pa.locator('[data-set]')).toHaveCount(2);
+    await fillSets(pa, [[11, 7]]);
+    await expect(pa.getByRole('button', { name: '+ set' })).toBeHidden();
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(pa.locator('#pending-note')).toBeVisible();
+    await goto(pb, 't/' + tid + '/m/' + m.id);
+    await pb.getByRole('button', { name: /Confirmer/ }).click();
+    await expect.poll(async () => (await matchesOfTid(pb, tid))[0].status).toBe('done');
+    expect((await matchesOfTid(pb, tid))[0]).toMatchObject({ sets: [{ a: 11, b: 7 }], winner: m.p1 });
+  });
+
+  test('v1.1 : arbitre désigné par l’admin, valide directement un match où il ne joue pas', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 3, setsToWin: 1 });
+    const byName = Object.fromEntries(Object.entries(names).map(([k, v]) => [v, k]));
+    const target = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur3));
+    const ctx = await browser.newContext();
+    const admin = await ctx.newPage();
+    await adminLogin(admin);
+    await admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' }).click();
+    await expect(admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' })).toHaveAttribute('aria-pressed', 'true');
+    const ref = await playerPage(browser, 'Joueur3');
+    await expect(ref.locator('#to-referee [data-ref="' + target.id + '"]')).toBeVisible();
+    await goto(ref, 't/' + tid + '/m/' + target.id);
+    await expect(ref.locator('#referee-form')).toBeVisible();
+    await fillSets(ref, [[4, 11]]);
+    await ref.getByRole('button', { name: 'Valider comme arbitre' }).click();
+    await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
+    const done = (await matchesOfTid(ref, tid)).find((m) => m.id === target.id);
+    expect(done).toMatchObject({ refereeBy: byName.Joueur3, winner: target.p2, sets: [{ a: 4, b: 11 }] });
+    // un joueur sans le rôle n'a pas de formulaire sur le match des autres
+    const other = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur1));
+    const p1 = await playerPage(browser, 'Joueur1');
+    await goto(p1, 't/' + tid + '/m/' + other.id);
+    await expect(p1.locator('#referee-form')).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test('v1.1 : match amical entre joueurs, confirmé, hors classement officiel', async ({ browser }) => {
+    await setup(browser, { n: 2 });
+    const pa = await playerPage(browser, 'Joueur1');
+    const pb = await playerPage(browser, 'Joueur2');
+    await goto(pa, 'matchs/amicaux');
+    await pa.locator('#friendly-opponents').getByRole('button', { name: 'Joueur2' }).click();
+    await fillSets(pa, [[11, 6]]);
+    await pa.getByRole('button', { name: 'Envoyer pour confirmation' }).click();
+    await expect(pa.locator('[data-friendly]')).toHaveCount(1);
+    await expect(pa.locator('[data-friendly]')).toContainText('En attente de Joueur2');
+    await goto(pb, 'matchs/amicaux');
+    await pb.locator('[data-friendly]').getByRole('button', { name: 'Confirmer' }).click();
+    await expect(pb.locator('[data-friendly]')).toContainText('Défaite');
+    await goto(pa, 'general');
+    await expect(pa.locator('[data-general="Joueur1"]')).toContainText('500');
+    await expect(pa.locator('[data-general="Joueur1"] td.v')).toHaveText('0');
+    await pa.locator('[data-general="Joueur1"] a').click();
+    await expect(pa.locator('#player-card')).toContainText('Amical');
+    await expect(pa.locator('#player-card .stats').nth(1)).toContainText('1 V · 0 D');
+  });
+
+  test('v1.1 : résultats finaux d’un tournoi terminé (vainqueur et finaliste)', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 2, format: 'elim', setsToWin: 1 });
+    const m = matches.find((x) => x.p1 && x.p2);
+    const pa = await playerPage(browser, names[m.p1]);
+    const pb = await playerPage(browser, names[m.p2]);
+    await goto(pa, 't/' + tid + '/m/' + m.id);
+    await fillSets(pa, [[11, 3]]);
+    await pa.getByRole('button', { name: 'Envoyer' }).click();
+    await goto(pb, 't/' + tid + '/m/' + m.id);
+    await pb.getByRole('button', { name: /Confirmer/ }).click();
+    await goto(pb, 't/' + tid);
+    await pb.getByRole('button', { name: '🏆 Résultats' }).click();
+    await expect(pb.locator('#champion')).toContainText(names[m.p1]);
+    await expect(pb.locator('.place').first()).toContainText(names[m.p2]);
   });
 });
 

@@ -340,3 +340,69 @@ test('production rules: real admin UID, no test-admin, no placeholder', () => {
   assert.ok(!PROD_RULES.includes('ADMIN_UID'));
   assert.ok(RULES.includes("'test-admin'") && !RULES.includes(PROD_ADMIN_UID));
 });
+
+// ---- v1.1 : arbitre ----
+async function makeReferee(pid) {
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('pub/main/players/' + pid).update({ referee: true }));
+}
+const refScore = (pid, over) => ({ status: 'done', sets: sets2, enteredBy: pid, refereeBy: pid, winner: 'pa', confirmedAt: TS(), ...over });
+
+test('referee (pc) validates a match he does not play, from todo or pending', async () => {
+  await makeReferee('pc');
+  await assertSucceeds(as('uc').doc(M('g1')).update(refScore('pc')));
+  await assertSucceeds(as('uc').doc(M('g2')).update(refScore('pc', { winner: 'pb', sets: [{ a: 5, b: 11 }, { a: 7, b: 11 }] })));
+});
+
+test('referee refusals: not a referee, own match, already done, forged fields, player cannot set referee role', async () => {
+  await assertFails(as('uc').doc(M('g1')).update(refScore('pc')));
+  await makeReferee('pa');
+  await assertFails(as('ua').doc(M('g1')).update(refScore('pa')));
+  await makeReferee('pc');
+  await assertFails(as('uc').doc(M('g3')).update(refScore('pc')));
+  await assertFails(as('uc').doc(M('g1')).update(refScore('pc', { refereeBy: 'pd' })));
+  await assertFails(as('uc').doc(M('g1')).update(refScore('pc', { winner: 'pz' })));
+  await assertFails(as('uc').doc(M('g1')).update(refScore('pc', { confirmedAt: new Date(0) })));
+  await assertFails(as('ub').doc('pub/main/players/pb').update({ referee: true }));
+  await assertSucceeds(as('test-admin').doc('pub/main/players/pb').update({ referee: true }));
+});
+
+test('referee advancing an elimination winner in the same batch', async () => {
+  await makeReferee('pa');
+  const db = as('ua');
+  const b = db.batch();
+  b.update(db.doc(M('r1s2')), refScore('pa', { winner: 'pc' }));
+  b.update(db.doc(M('r2s1')), { p1: 'pc' });
+  await assertSucceeds(b.commit());
+});
+
+// ---- v1.1 : matchs amicaux ----
+const F = (id) => 'pub/main/friendlies/' + id;
+const friendly = (over) => ({ p1: 'pa', p2: 'pb', setsToWin: 1, sets: [{ a: 11, b: 6 }], status: 'pending', enteredBy: 'pa', winner: 'pa', createdAt: TS(), ...over });
+
+test('friendly: a player creates, the opponent confirms; public reads', async () => {
+  await assertSucceeds(as('ua').doc(F('f1')).set(friendly()));
+  await assertFails(as('ua').doc(F('f1')).update({ status: 'done', confirmedAt: TS() }));
+  await assertFails(as('uc').doc(F('f1')).update({ status: 'done', confirmedAt: TS() }));
+  await assertSucceeds(as('ub').doc(F('f1')).update({ status: 'done', confirmedAt: TS() }));
+  await assertSucceeds(anon().doc(F('f1')).get());
+  await assertFails(as('ub').doc(F('f1')).delete());
+});
+
+test('friendly refusals: not a participant, self match, unknown or inactive opponent, forged fields, anonymous', async () => {
+  await assertFails(as('uc').doc(F('x1')).set(friendly()));
+  await assertFails(as('ua').doc(F('x2')).set(friendly({ p2: 'pa' })));
+  await assertFails(as('ua').doc(F('x3')).set(friendly({ p2: 'pz' })));
+  await assertFails(as('ua').doc(F('x4')).set(friendly({ status: 'done' })));
+  await assertFails(as('ua').doc(F('x5')).set(friendly({ enteredBy: 'pb' })));
+  await assertFails(as('ua').doc(F('x6')).set(friendly({ setsToWin: 4 })));
+  await assertFails(as('ua').doc(F('x7')).set(friendly({ extra: 1 })));
+  await assertFails(anon().doc(F('x8')).set(friendly()));
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('pub/main/players/pb').update({ active: false }));
+  await assertFails(as('ua').doc(F('x9')).set(friendly()));
+});
+
+test('friendly: contest (delete) by a participant only while pending', async () => {
+  await assertSucceeds(as('ua').doc(F('f2')).set(friendly()));
+  await assertFails(as('uc').doc(F('f2')).delete());
+  await assertSucceeds(as('ub').doc(F('f2')).delete());
+});

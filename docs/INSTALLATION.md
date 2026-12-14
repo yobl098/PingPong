@@ -93,3 +93,10 @@ La base a été créée en **édition Standard**. La région d'une base Firestor
 
 ---
 Développé par Younes Bouchta
+
+## Mise à jour v1.1
+
+1. Fusionner la PR `v1.1` dans l'app GitHub.
+2. Firebase › Firestore › **Règles** : recoller tout `firestore.rules` (il contient les règles de l'arbitre et des matchs amicaux), puis **Publier**.
+3. Espace admin › Joueurs : pour chaque joueur créé en v1.0, appuyer sur **🔑 nouveau code** et lui donner un code à 4 chiffres (les anciens mots de passe restent acceptés, mais le clavier de connexion attend 4 chiffres).
+4. Pour désigner un arbitre : interrupteur **Arbitre** sur sa ligne.

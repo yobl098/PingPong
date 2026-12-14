@@ -13,6 +13,27 @@ service cloud.firestore {
       return request.auth != null && exists(uidDoc()) && get(uidDoc()).data.active == true
         && get(/databases/$(database)/documents/pub/main/players/$(myPid())).data.active != false;
     }
+    function playerDoc(pid) { return get(/databases/$(database)/documents/pub/main/players/$(pid)); }
+    // Rôle arbitre : donné par l'admin (pub/main/players/{pid}.referee == true).
+    function isReferee() { return playerDoc(myPid()).data.get('referee', false) == true; }
+
+    // sets : liste de 1 à 5 maps {a, b}, entiers 0..99 (la validité fine est côté client).
+    function validSet(s) {
+      return s is map
+        && s.keys().hasOnly(['a', 'b'])
+        && s.keys().hasAll(['a', 'b'])
+        && s.a is int && s.b is int
+        && s.a >= 0 && s.a <= 99
+        && s.b >= 0 && s.b <= 99;
+    }
+    function validSets(sets) {
+      return sets is list && sets.size() >= 1 && sets.size() <= 5
+        && validSet(sets[0])
+        && (sets.size() < 2 || validSet(sets[1]))
+        && (sets.size() < 3 || validSet(sets[2]))
+        && (sets.size() < 4 || validSet(sets[3]))
+        && (sets.size() < 5 || validSet(sets[4]));
+    }
 
     // ---- Comptes et identifiants ----
     match /uids/{uid} {
@@ -35,24 +56,6 @@ service cloud.firestore {
 
       function tournamentLive() {
         return get(/databases/$(database)/documents/pub/main/tournaments/$(tid)).data.status == 'live';
-      }
-
-      // sets : liste de 1 à 5 maps {a, b}, entiers 0..99 (la validité fine est côté client).
-      function validSet(s) {
-        return s is map
-          && s.keys().hasOnly(['a', 'b'])
-          && s.keys().hasAll(['a', 'b'])
-          && s.a is int && s.b is int
-          && s.a >= 0 && s.a <= 99
-          && s.b >= 0 && s.b <= 99;
-      }
-      function validSets(sets) {
-        return sets is list && sets.size() >= 1 && sets.size() <= 5
-          && validSet(sets[0])
-          && (sets.size() < 2 || validSet(sets[1]))
-          && (sets.size() < 3 || validSet(sets[2]))
-          && (sets.size() < 4 || validSet(sets[3]))
-          && (sets.size() < 5 || validSet(sets[4]));
       }
 
       function isParticipant() {
@@ -100,6 +103,26 @@ service cloud.firestore {
           && d.winner == null;
       }
 
+      // Arbitre (rôle donné par l'admin) : saisit le score d'un match où il ne joue pas, validé directement.
+      // Depuis 'todo' ou 'pending' (il tranche un score proposé).
+      function isRefereeScore() {
+        let d = request.resource.data;
+        return (resource.data.status == 'todo' || resource.data.status == 'pending')
+          && resource.data.p1 != null && resource.data.p2 != null
+          && resource.data.get('bye', false) != true
+          && isReferee()
+          && !isParticipant()
+          && d.status == 'done'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy'])
+          && d.enteredBy == myPid()
+          && d.refereeBy == myPid()
+          && d.confirmedAt == request.time
+          && d.winner is string
+          && (d.winner == resource.data.p1 || d.winner == resource.data.p2)
+          && validSets(d.sets);
+      }
+
       // Avancement en élimination (créneaux numérotés depuis 0) :
       // r{R}s{S}.p1 <- vainqueur de r{R-1}s{2S}, r{R}s{S}.p2 <- vainqueur de r{R-1}s{2S+1}.
       function isAdvanceOn(side, offset) {
@@ -119,7 +142,37 @@ service cloud.firestore {
 
       // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**).
       allow update: if isActivePlayer() && tournamentLive()
-        && (isEntry() || isConfirm() || isContest() || isAdvance());
+        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isAdvance());
+    }
+
+    // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----
+    match /pub/main/friendlies/{fid} {
+      function other(d) { return d.p1 == myPid() ? d.p2 : d.p1; }
+      // Création : un participant propose un score (status 'pending'), l'adversaire est un joueur actif.
+      allow create: if isActivePlayer()
+        && request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt'])
+        && request.resource.data.p1 is string && request.resource.data.p2 is string
+        && request.resource.data.p1 != request.resource.data.p2
+        && (request.resource.data.p1 == myPid() || request.resource.data.p2 == myPid())
+        && exists(/databases/$(database)/documents/pub/main/players/$(other(request.resource.data)))
+        && playerDoc(other(request.resource.data)).data.active != false
+        && request.resource.data.setsToWin in [1, 2, 3]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.enteredBy == myPid()
+        && (request.resource.data.winner == request.resource.data.p1 || request.resource.data.winner == request.resource.data.p2)
+        && request.resource.data.createdAt == request.time
+        && validSets(request.resource.data.sets);
+      // Confirmation par l'adversaire.
+      allow update: if isActivePlayer()
+        && resource.data.status == 'pending'
+        && (myPid() == resource.data.p1 || myPid() == resource.data.p2) && myPid() != resource.data.enteredBy
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt'])
+        && request.resource.data.status == 'done'
+        && request.resource.data.confirmedAt == request.time;
+      // Contestation (adversaire) ou annulation (auteur) d'un amical pas encore confirmé.
+      allow delete: if isActivePlayer()
+        && resource.data.status == 'pending'
+        && (myPid() == resource.data.p1 || myPid() == resource.data.p2);
     }
 
     // Tout le reste est refusé.
