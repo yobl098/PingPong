@@ -44,7 +44,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     await expect(page.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
     const players = await page.evaluate(async (count) => {
       const D = window.PP.data;
-      for (let i = 1; i <= count; i++) await D.createPlayer('Joueur' + i, 'secret' + i);
+      for (let i = 1; i <= count; i++) await D.createPlayer('Joueur' + i, String(1000 + i));
       return new Promise((res) => { const un = D.watchPlayers((p) => { un(); res(p.map((x) => ({ id: x.id, name: x.name }))); }); });
     }, n);
     return { ctx, page, players };
@@ -59,7 +59,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     const page = await ctx.newPage();
     await openApp(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
-    await page.getByLabel('Mot de passe', { exact: true }).fill('secret' + name.replace('Joueur', ''));
+    await page.getByLabel('Code (4 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.locator('#hello')).toHaveText('Salut ' + name);
     return page;
@@ -110,7 +110,8 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     const poolRec = replay(ms.map((m) => ({ winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 }))).rec;
     for (const p of players) {
       const r = poolRec[p.id];
-      await expect(any.locator('[data-standing="' + p.name + '"]')).toContainText(r.w + '–' + r.l);
+      await expect(any.locator('[data-standing="' + p.name + '"] td.v')).toHaveText(String(r.w));
+      await expect(any.locator('[data-standing="' + p.name + '"] td.l')).toHaveText(String(r.l));
     }
 
     // ---- Élimination : 5 joueurs (3 exemptions) jusqu’à la finale ----
@@ -151,7 +152,8 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     for (const p of players) {
       const row = any.locator('[data-general="' + p.name + '"]');
       await expect(row).toContainText(fr(pts[p.id]));
-      await expect(row).toContainText(rec[p.id].w + '–' + rec[p.id].l);
+      await expect(row.locator('td.v')).toHaveText(String(rec[p.id].w));
+      await expect(row.locator('td.l')).toHaveText(String(rec[p.id].l));
     }
     const best = players.map((p) => p.id).sort((a, b) => pts[b] - pts[a] || rec[b].w - rec[a].w)[0];
     await expect(any.locator('[data-general]').first()).toHaveAttribute('data-general', names[best]);

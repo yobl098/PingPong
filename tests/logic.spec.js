@@ -54,7 +54,7 @@ test('matchOutcome rejects no winner, extra set, invalid set, empty', async ({ p
 });
 
 test('matchOutcome fails closed on bad setsToWin', async ({ page }) => {
-  for (const n of [1, 4, 0, '2', null]) {
+  for (const n of [4, 0, '2', null]) {
     const r = await page.evaluate((n) => PP.logic.matchOutcome([{ a: 11, b: 5 }, { a: 11, b: 5 }], n), n);
     expect(r, String(n)).toMatchObject({ ok: false, setsA: 0, setsB: 0 });
     expect(r.error.length).toBeGreaterThan(0);

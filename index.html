@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f19">
+<meta name="theme-color" content="#070b14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PingPong">
@@ -11,121 +11,193 @@
 <title>PingPong</title>
 <style>
 :root {
-  --bg: #0b0f19;
-  --card: #121a2b;
+  --bg: #070b14;
+  --card: #0e1526;
   --line: #1f2a44;
-  --text: #e6edf7;
-  --muted: #8ea0c0;
-  --accent: #c6ff00;
+  --text: #eef2ff;
+  --muted: #7d89a8;
+  --accent: #c6ff3d;
   --live: #ff2d55;
-  --up: #34d399;
-  --down: #ff4d6d;
+  --up: #2fe38a;
+  --down: #ff5c7a;
+  --gold: #ffcc4d;
+  --silver: #c9d2e3;
+  --bronze: #d98a4a;
+  --friendly: #5cc8ff;
+  --mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", monospace;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif;
   min-height: 100vh;
   padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  background-image: radial-gradient(circle at 15% -5%, #1a2a0a 0, transparent 38%), radial-gradient(circle at 100% 110%, #0a1a33 0, transparent 45%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
 }
-header { display: flex; align-items: center; gap: 10px; padding: 16px 0 8px; }
-h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: .5px;
-  text-transform: uppercase;
-}
+header { display: flex; align-items: center; gap: 10px; padding: 16px 0 6px; }
+h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.5px; text-transform: uppercase; }
 h1 b { color: var(--accent); font-weight: 900; }
-.version-pill {
-  background: var(--card);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 12px;
-}
-.logo { border-radius: 8px; flex: none; }
+.version-pill { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; }
+.logo { border-radius: 9px; flex: none; box-shadow: 0 0 18px #c6ff3d33; }
 .offline-banner { background: var(--live); color: #fff; font-weight: 800; text-align: center; padding: 8px 14px; margin: 0 -16px; }
 .offline-banner[hidden] { display: none; }
 .update-banner { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; background: var(--accent); color: #000; font-weight: 800; padding: 8px 14px; margin: 0 -16px; }
 .update-banner .btn { min-height: 44px; width: auto; padding: 0 16px; background: #000; color: var(--accent); }
-main { padding: 8px 0 24px; }
+main { padding: 6px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
-.credit { color: var(--muted); font-size: 12px; }
+.credit { color: #3e4a66; font-size: 11px; }
 .muted a { color: var(--accent); }
 .muted { color: var(--muted); font-size: 12px; }
-.banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 12px; margin: 8px 0; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
-.card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; font-style: italic; text-transform: uppercase; }
+.banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 14px; margin: 8px 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin: 12px 0; }
+.card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; letter-spacing: -.2px; text-transform: uppercase; }
+.kicker { font-size: 10px; letter-spacing: 2.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
+.title { font-size: 28px; font-weight: 900; letter-spacing: -.6px; line-height: 1.05; text-transform: uppercase; margin: 4px 0 10px; }
+.title b { color: var(--accent); }
 .field { display: block; margin: 0 0 12px; }
-.field span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
-input { width: 100%; min-height: 48px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; }
-input:focus { outline: 2px solid var(--accent); }
-.btn { display: block; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--accent); color: #0b0f19; font-size: 15px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .5px; cursor: pointer; }
+.field span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; font-weight: 800; margin-bottom: 6px; }
+input { width: 100%; min-height: 50px; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-size: 16px; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-spacing: 18px; text-align: center; padding-left: 18px; height: 64px; border-color: #c6ff3d66; }
+.btn { display: block; width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: #070b14; font-size: 15px; font-weight: 900; letter-spacing: .3px; cursor: pointer; box-shadow: 0 8px 24px #c6ff3d2e; }
 .btn:disabled { opacity: .5; }
-.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-style: normal; text-transform: none; font-weight: 600; }
-.btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 700; box-shadow: none; }
+.btn.danger { background: transparent; color: var(--down); border: 1px solid #ff2d5566; box-shadow: none; }
+.btn.blue { background: var(--friendly); box-shadow: 0 8px 24px #5cc8ff2e; }
+.btn.gold { background: transparent; color: var(--gold); border: 1px solid var(--gold); box-shadow: none; }
+.btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
 .links { display: flex; justify-content: space-between; margin-top: 16px; }
-.links a { color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.links a { color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 .error { color: var(--down); font-weight: 600; margin: 8px 0; }
 .ok { color: var(--up); font-weight: 600; margin: 8px 0; }
-.admin-bar { background: var(--card); border: 1px solid var(--accent); color: var(--accent); border-radius: 12px; padding: 8px 12px; font-weight: 900; text-transform: uppercase; font-style: italic; }
-.hello { font-size: 28px; font-weight: 900; font-style: italic; text-transform: uppercase; margin: 16px 0; }
+.admin-bar { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; letter-spacing: 2.5px; font-weight: 800; text-transform: uppercase; margin: 6px 0; }
+.admin-bar::after { content: 'ADMIN'; background: var(--live); color: #fff; border-radius: 6px; padding: 2px 7px; letter-spacing: 1px; font-size: 9px; }
+.hello { font-size: 28px; font-weight: 900; letter-spacing: -.6px; text-transform: uppercase; margin: 10px 0 4px; }
+.hello b { color: var(--accent); }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
-.row .name { flex: 1; font-weight: 800; text-transform: uppercase; min-width: 120px; }
+.row .name { flex: 1; font-weight: 800; min-width: 120px; }
 .row.off .name { color: var(--muted); text-decoration: line-through; }
-.once { border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin: 8px 0; }
+.once { border: 1px dashed var(--accent); border-radius: 14px; padding: 12px; margin: 8px 0; }
 .tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
-.tabs a { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 13px; text-transform: uppercase; }
-.tabs a.on { border-color: var(--accent); color: var(--accent); }
-select { width: 100%; min-height: 48px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 16px; }
-select:focus { outline: 2px solid var(--accent); }
-.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; text-transform: uppercase; }
+.tabs a, .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: transparent; text-decoration: none; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tabs a.on, .tabs button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+select { width: 100%; min-height: 50px; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-size: 16px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; }
 .check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--accent); }
-.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; border: 1px solid var(--line); color: var(--muted); }
-.pill.live { color: var(--live); border-color: var(--live); }
-.pill.pending { color: var(--accent); border-color: var(--accent); }
-.pill.done { color: var(--up); border-color: var(--up); }
-.match { padding: 10px 0; border-top: 1px solid var(--line); }
+.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; background: #263049; color: #c9d2e8; white-space: nowrap; }
+.pill.live { background: #ff2d5522; color: var(--down); }
+.pill.pending { background: #ff9f4322; color: #ff9f43; }
+.pill.done { background: #2fe38a22; color: var(--up); }
+.pill.ref { background: #ffcc4d22; color: var(--gold); }
+.pill.friendly { background: #5cc8ff22; color: var(--friendly); }
+.live-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--live); color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; padding: 4px 10px; border-radius: 999px; box-shadow: 0 0 18px #ff2d5588; }
+.live-badge i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: .2; } }
+.match { padding: 12px 0; border-top: 1px solid var(--line); }
 .match .vs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.match .names { flex: 1; font-weight: 800; text-transform: uppercase; min-width: 150px; }
-.match .score { font-style: italic; font-weight: 900; color: var(--accent); }
-.setrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.setrow input { width: 72px; text-align: center; font-weight: 900; font-size: 18px; }
-.sub { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 0; font-weight: 800; }
-a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; text-transform: uppercase; }
+.match .names { flex: 1; font-weight: 800; min-width: 150px; }
+.match .score, .score { font-family: var(--mono); font-weight: 800; color: var(--accent); }
+.setrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+.setrow input { width: 76px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 22px; }
+.sub { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 4px; font-weight: 800; }
+a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 52px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; }
 .btn + .btn { margin-top: 8px; }
-.tabs button { flex: 1; min-height: 44px; background: transparent; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); font-weight: 800; font-size: 13px; text-transform: uppercase; cursor: pointer; }
-.tabs button.on { border-color: var(--accent); color: var(--accent); }
-a.btn { text-align: center; text-decoration: none; line-height: 44px; }
-a.btn.small { display: inline-block; }
-a.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 800; }
+a.btn { text-align: center; text-decoration: none; line-height: 50px; }
+a.btn.small { display: inline-block; line-height: 44px; }
+a.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
 a.tcard.hl { border-left: 3px solid var(--accent); padding-left: 10px; }
 .tbl { width: 100%; border-collapse: collapse; }
-.tbl th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; text-align: left; padding: 6px 4px; }
-.tbl td { padding: 12px 4px; border-top: 1px solid var(--line); font-weight: 800; font-style: italic; }
-.tbl td.nm { text-transform: uppercase; }
-.tbl td.pts { font-size: 18px; }
-.tbl tr.me td { color: var(--accent); }
+.tbl th { color: #56627f; font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; text-align: left; padding: 6px 4px; font-weight: 800; }
+.tbl td { padding: 11px 4px; border-top: 1px solid #141c2e; font-weight: 700; }
+.tbl td.num, .tbl th.num { text-align: center; font-family: var(--mono); }
+.tbl td.v { color: var(--up); } .tbl td.l { color: var(--down); }
+.tbl td.pts { font-family: var(--mono); font-weight: 800; font-size: 15px; }
+.tbl tr.me td { background: #c6ff3d14; }
+.tbl tr.q td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.tbl a { color: inherit; text-decoration: none; }
 .up { color: var(--up); font-weight: 800; }
 .down { color: var(--down); font-weight: 800; }
+.delta { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+.delta.up { background: #2fe38a22; } .delta.down { background: #ff2d5522; }
 a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-weight: 800; }
 .big { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.big .pn { flex: 1; font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 15px; }
-.big .pn:last-child { text-align: right; }
-.big .sc { font-size: 44px; font-weight: 900; font-style: italic; color: var(--accent); }
-.big .sc.dim { color: var(--muted); font-size: 22px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-.chip { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 800; }
-.slot { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin: 8px 0; }
-.bl { display: flex; justify-content: space-between; min-height: 32px; align-items: center; font-weight: 800; text-transform: uppercase; }
-.bl.w { color: var(--accent); }
-nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
-nav.bottom a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 12px; text-transform: uppercase; }
+.big .pn { flex: 1; font-weight: 900; text-transform: uppercase; font-size: 15px; text-align: center; }
+.big .sc { font-family: var(--mono); font-size: 46px; font-weight: 800; letter-spacing: -2px; color: var(--text); }
+.big .sc.dim { color: var(--muted); font-size: 20px; letter-spacing: 2px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 8px; }
+.chip { font-family: var(--mono); background: #0a101d; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 700; font-size: 13px; }
+.chip.w { border-color: var(--accent); color: var(--accent); }
+.slot { background: #0a1020; border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px; margin: 8px 0; }
+.slot.live { border-color: var(--live); box-shadow: 0 0 16px #ff2d5533; }
+.bl { display: flex; justify-content: space-between; min-height: 34px; align-items: center; font-weight: 700; color: #56627f; }
+.bl + .bl { border-top: 1px solid #1a2336; }
+.bl.w { color: var(--text); font-weight: 900; } .bl.w .score { color: var(--accent); }
+nav.bottom { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; background: rgba(14, 20, 36, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid #263049; border-radius: 24px; z-index: 10; box-shadow: 0 10px 30px #000a; }
+nav.bottom a { flex: 1; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #6b7896; text-decoration: none; font-weight: 700; font-size: 10px; }
+nav.bottom a i { font-style: normal; font-size: 19px; line-height: 1; }
 nav.bottom a.on { color: var(--accent); }
-body.has-nav { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+nav.bottom a.on i { text-shadow: 0 0 12px var(--accent); }
+body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* Composants v1.1 */
+.hero { position: relative; overflow: hidden; border-radius: 24px; padding: 16px; margin: 12px 0; background: linear-gradient(160deg, #16260a 0%, #0c1424 55%, #0a0f1c 100%); border: 1px solid #33481a; }
+.hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(#c6ff3d33, transparent 70%); pointer-events: none; }
+.hero > * { position: relative; z-index: 1; }
+.hero .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hero h2 { margin: 10px 0 2px; font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: -.3px; }
+.prog { display: flex; gap: 3px; margin-top: 10px; }
+.prog i { flex: 1; min-width: 0; height: 5px; border-radius: 3px; background: #1c2740; }
+.prog i.d { background: var(--accent); }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; margin-top: 12px; }
+.duel .pl { text-align: center; min-width: 0; }
+.duel .nm { font-weight: 800; font-size: 14px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duel .sc { font-family: var(--mono); font-size: 42px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+.duel .sc span { color: #3a4766; margin: 0 3px; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #070b14; flex: none; text-transform: uppercase; }
+.av.lg { width: 60px; height: 60px; font-size: 20px; box-shadow: 0 0 0 3px #070b14, 0 0 0 5px currentColor; }
+.av.xl { width: 78px; height: 78px; font-size: 26px; }
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcard { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; margin: 8px 0; display: block; color: var(--text); text-decoration: none; }
+.mcard .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mcard .line + .line { margin-top: 8px; }
+.mcard.alert { border-color: #ff9f4366; }
+.mcard.ref { border-color: #ffcc4d55; }
+.mcard.friendly { border-color: #5cc8ff55; }
+.vsx { color: #56627f; font-weight: 900; font-size: 11px; letter-spacing: 1px; }
+.stats { display: flex; justify-content: space-around; text-align: center; }
+.stats .n { font-size: 22px; font-weight: 900; font-family: var(--mono); }
+.stats .k { font-size: 10px; color: var(--muted); }
+.champ { position: relative; overflow: hidden; border-radius: 24px; padding: 18px 16px 16px; margin: 12px 0; background: linear-gradient(150deg, #2a2208 0%, #120f06 45%, #070b14 100%); border: 1px solid #6b5418; }
+.champ::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(#ffe27a, #b8860b); }
+.champ .ghost-n { position: absolute; right: -6px; top: -30px; font-size: 150px; font-weight: 900; color: #ffcc4d10; line-height: 1; }
+.champ .ring { width: 74px; height: 74px; border-radius: 50%; padding: 3px; flex: none; background: conic-gradient(#ffe27a, #b8860b, #ffe27a, #b8860b, #ffe27a); }
+.champ .ring span { width: 100%; height: 100%; border-radius: 50%; background: #0b0f1a; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 24px; color: var(--gold); text-transform: uppercase; }
+.gold { color: var(--gold); }
+.places { display: flex; gap: 10px; }
+.place { flex: 1; position: relative; overflow: hidden; border-radius: 18px; padding: 12px; background: var(--card); border: 1px solid var(--line); }
+.place .bar { height: 3px; border-radius: 2px; margin-bottom: 10px; }
+.place .n { position: absolute; right: 8px; top: -8px; font-size: 64px; font-weight: 900; line-height: 1; opacity: .1; }
+.place b { display: block; font-size: 16px; margin-top: 6px; }
+.seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 3px; margin: 10px 0; }
+.seg button { flex: 1; min-height: 40px; border: 0; background: transparent; color: var(--muted); font-weight: 800; font-size: 12px; border-radius: 11px; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #070b14; }
+.opts { display: flex; gap: 6px; }
+.opts button { flex: 1; min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer; }
+.opts button.on { border: 2px solid var(--accent); color: var(--accent); background: #c6ff3d14; }
+.opts.blue button.on { border-color: var(--friendly); color: var(--friendly); background: #5cc8ff14; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; background: transparent; border: 0; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 0 4px; }
+.toggle i { width: 42px; height: 26px; border-radius: 13px; background: #263049; position: relative; flex: none; }
+.toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #7d89a8; transition: left .15s; }
+.toggle[aria-pressed="true"] i { background: var(--accent); }
+.toggle[aria-pressed="true"] i::after { left: 19px; background: #070b14; }
+.toggle.ref[aria-pressed="true"] i { background: var(--gold); }
+.spark { display: block; width: 100%; height: 60px; margin-top: 8px; }
+.note-blue { background: #5cc8ff0d; border: 1px solid #5cc8ff44; border-radius: 14px; padding: 10px 12px; color: #b9e6ff; font-size: 13px; }
+.hidden, [hidden] { display: none !important; }
+.mcard .btn.small { display: inline-flex; align-items: center; line-height: 1; }
+.card h2.title { font-size: 26px; margin: 4px 0 10px; }
 
 .demo { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .demo .dt { fill: var(--text); font-weight: 900; font-style: italic; text-anchor: middle; font-size: 14px; }
@@ -240,7 +312,7 @@ PP.logic.validateSet = function (a, b) {
 
 PP.logic.matchOutcome = function (sets, setsToWin) {
   const bad = (error) => ({ ok: false, error, setsA: 0, setsB: 0 });
-  if (setsToWin !== 2 && setsToWin !== 3) return bad('Nombre de sets gagnants invalide : 2 ou 3 attendus');
+  if (setsToWin !== 1 && setsToWin !== 2 && setsToWin !== 3) return bad('Nombre de sets gagnants invalide : 1, 2 ou 3 attendus');
   if (!Array.isArray(sets)) return bad('Liste de sets invalide');
   for (const s of sets) {
     if (!s || typeof s !== 'object' || typeof s.a !== 'number' || typeof s.b !== 'number') {
@@ -471,6 +543,66 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
   }).sort((x, y) => y.points - x.points || y.wins - x.wins || (x.pid < y.pid ? -1 : x.pid > y.pid ? 1 : 0));
 };
 
+// Historique des points FFTT d'un joueur, match par match (même ordre de rejeu que generalStandings).
+// Retourne [{ tid, mid, opp, won, delta, points }] du plus ancien au plus récent.
+PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
+  const all = [];
+  let idx = 0;
+  for (const t of tournaments || []) {
+    for (const m of (matchesByTournament || {})[t.id] || []) {
+      if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
+      if (m.winner !== m.p1 && m.winner !== m.p2) continue;
+      all.push({ m, tid: String(t.id), t: PP.logic._millis(m.confirmedAt), mid: String(m.id == null ? '' : m.id), i: idx++ });
+    }
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  all.sort((x, y) => x.t - y.t || cmp(x.tid, y.tid) || cmp(x.mid, y.mid) || x.i - y.i);
+  const pts = {};
+  const get = (p) => (p in pts ? pts[p] : (pts[p] = 500));
+  const out = [];
+  for (const { m, tid, mid } of all) {
+    const w = m.winner, l = m.winner === m.p1 ? m.p2 : m.p1;
+    const d = PP.logic.fftDelta(get(w), get(l));
+    pts[w] = get(w) + d.win; pts[l] = get(l) + d.loss;
+    if (w === pid) out.push({ tid, mid, opp: l, won: true, delta: d.win, points: pts[w] });
+    else if (l === pid) out.push({ tid, mid, opp: w, won: false, delta: d.loss, points: pts[l] });
+  }
+  return out;
+};
+
+// Résultat final d'un tournoi : { first, second, thirds: [], rest: [{ pid, wins, losses }] } (null si rien de joué).
+PP.logic.tournamentPodium = function (t, matches) {
+  const ms = (matches || []).filter((m) => m && !m.bye && m.status === 'done' && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2));
+  const wl = {};
+  for (const p of t.playerIds || []) wl[p] = { pid: p, wins: 0, losses: 0 };
+  for (const m of ms) {
+    const l = m.winner === m.p1 ? m.p2 : m.p1;
+    (wl[m.winner] || (wl[m.winner] = { pid: m.winner, wins: 0, losses: 0 })).wins++;
+    (wl[l] || (wl[l] = { pid: l, wins: 0, losses: 0 })).losses++;
+  }
+  let order = [];
+  let thirds = [];
+  if (t.format === 'elim') {
+    const max = Math.max(0, ...(matches || []).map((m) => m.round || 0));
+    const fin = (matches || []).find((m) => m.round === max && m.slot === 0);
+    if (!fin || fin.status !== 'done' || !fin.winner) return null;
+    const second = fin.winner === fin.p1 ? fin.p2 : fin.p1;
+    order = [fin.winner, second];
+    thirds = (matches || []).filter((m) => m.round === max - 1 && m.status === 'done' && !m.bye && m.winner)
+      .map((m) => (m.winner === m.p1 ? m.p2 : m.p1)).filter(Boolean);
+    const placed = new Set([...order, ...thirds]);
+    const rest = Object.values(wl).filter((r) => !placed.has(r.pid))
+      .sort((x, y) => y.wins - x.wins || x.losses - y.losses || (x.pid < y.pid ? -1 : 1));
+    return { first: order[0], second: order[1], thirds, rest, final: fin };
+  }
+  const rows = [];
+  for (const l of Object.keys(t.pools || {}).sort()) rows.push(...PP.logic.poolStandings(t.pools[l], ms.filter((m) => m.pool === l)));
+  rows.sort((x, y) => y.wins - x.wins || y.setDiff - x.setDiff || y.pointDiff - x.pointDiff || (x.pid < y.pid ? -1 : 1));
+  if (!rows.length || !ms.length) return null;
+  return { first: rows[0] && rows[0].pid, second: rows[1] && rows[1].pid, thirds: rows[2] ? [rows[2].pid] : [],
+    rest: rows.slice(3).map((r) => ({ pid: r.pid, wins: r.wins, losses: r.losses })), final: null };
+};
+
 // ---- Règles du jeu (résumé en français des Lois du tennis de table ITTF 2026-27) ----
 PP.RULES_URL = 'https://www.tabletennisengland.co.uk/content/uploads/2026/07/Laws-of-Table-Tennis-2026-27.pdf';
 PP.rules = [
@@ -534,11 +666,12 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.0';
-const APP_DATE = '13/12/2026';
+const APP_VERSION = '1.1';
+const APP_DATE = '14/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
-const NAME_OR_PASSWORD_ERROR = 'Nom ou mot de passe incorrect';
+const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
+const ADMIN_LOGIN_ERROR = 'E-mail ou mot de passe incorrect';
 
 document.getElementById('version-pill').textContent = 'v' + APP_VERSION + ' · ' + APP_DATE;
 
@@ -641,9 +774,9 @@ try {
 
   // ---- Session ----
   const BAD_CREDENTIALS = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'];
-  const authError = (e) => {
+  const authError = (e, bad = NAME_OR_PASSWORD_ERROR) => {
     const c = e && e.code;
-    if (BAD_CREDENTIALS.includes(c)) return new Error(NAME_OR_PASSWORD_ERROR);
+    if (BAD_CREDENTIALS.includes(c)) return new Error(bad);
     if (c === 'auth/network-request-failed') return new Error('Pas de connexion, réessaie');
     if (c === 'auth/too-many-requests') return new Error("Trop d'essais, attends un peu");
     console.error('Erreur d\'authentification', c);
@@ -657,7 +790,7 @@ try {
       if (!u.exists() || u.data().active !== true) return { role: null };
       const p = await F.getDoc(doc('pub', 'main', 'players', u.data().pid));
       if (!p.exists() || p.data().active === false) return { role: null };
-      return { role: 'player', pid: u.data().pid, name: p.data().name };
+      return { role: 'player', pid: u.data().pid, name: p.data().name, referee: p.data().referee === true };
     } catch (e) {
       return { role: null };
     }
@@ -680,7 +813,7 @@ try {
     const pp = await F.getDoc(doc('pub', 'main', 'players', l.data().pid));
     if (!pp.exists() || pp.data().active === false) throw new Error(NAME_OR_PASSWORD_ERROR);
     let cred;
-    try { cred = await A.signInWithEmailAndPassword(auth, l.data().email, password); } catch (e) { throw authError(e); }
+    try { cred = await A.signInWithEmailAndPassword(auth, l.data().email, authSecret(String(password).trim())); } catch (e) { throw authError(e); }
     const r = await resolveRole(cred.user);
     if (r.role !== 'player') {
       await A.signOut(auth);
@@ -691,10 +824,10 @@ try {
 
   D.adminLogin = async (email, password) => {
     let cred;
-    try { cred = await A.signInWithEmailAndPassword(auth, String(email).trim(), password); } catch (e) { throw authError(e); }
+    try { cred = await A.signInWithEmailAndPassword(auth, String(email).trim(), password); } catch (e) { throw authError(e, ADMIN_LOGIN_ERROR); }
     if (cred.user.uid !== window.PP.ADMIN_UID) {
       await A.signOut(auth);
-      throw new Error(NAME_OR_PASSWORD_ERROR);
+      throw new Error(ADMIN_LOGIN_ERROR);
     }
   };
 
@@ -718,8 +851,14 @@ try {
     try { if (!committed) await A.deleteUser(user); } catch (e) { console.error('Compte orphelin non supprimé', e); }
     try { await A.signOut(await creator()); } catch (e) { console.error(e); }
   }
+  // Code joueur : 4 chiffres. Firebase exige 6 caractères minimum : le code est complété par un préfixe fixe
+  // (le joueur ne voit et ne tape que les 4 chiffres). Un ancien mot de passe (v1.0) reste accepté à la connexion.
+  const PIN_PREFIX = 'ppin-';
+  const isPin = (pw) => typeof pw === 'string' && /^\d{4}$/.test(pw);
+  const authSecret = (pw) => (isPin(pw) ? PIN_PREFIX + pw : String(pw || ''));
+  D.isPin = isPin;
   const checkPassword = (pw) => {
-    if (typeof pw !== 'string' || pw.length < 6) throw new Error('Le mot de passe doit faire au moins 6 caractères');
+    if (!isPin(pw)) throw new Error('Le code doit faire exactement 4 chiffres');
   };
 
   D.createPlayer = async (name, password) => {
@@ -730,7 +869,7 @@ try {
     const pid = window.PP.logic.newPid();
     const email = loginId + EMAIL_DOMAIN;
     let user;
-    try { user = await makeAccount(email, password); } catch (e) {
+    try { user = await makeAccount(email, authSecret(password)); } catch (e) {
       if (e && e.code === 'auth/email-already-in-use') throw new Error('Ce nom existe déjà');
       throw e;
     }
@@ -762,7 +901,7 @@ try {
     let user, email;
     for (let tries = 0; ; tries++, n++) {
       email = loginId + '.' + n + EMAIL_DOMAIN;
-      try { user = await makeAccount(email, newPassword); break; } catch (e) {
+      try { user = await makeAccount(email, authSecret(newPassword)); break; } catch (e) {
         if (e && e.code === 'auth/email-already-in-use' && tries < 4) continue;
         throw e;
       }
@@ -781,6 +920,7 @@ try {
   };
 
   D.setPlayerActive = (pid, active) => F.updateDoc(doc('pub', 'main', 'players', pid), { active: !!active });
+  D.setPlayerReferee = (pid, on) => F.updateDoc(doc('pub', 'main', 'players', pid), { referee: !!on });
   D.renamePlayer = async (pid, name) => {
     const clean = String(name || '').trim().replace(/\s+/g, ' ');
     const loginId = needLoginId(clean);
@@ -804,6 +944,7 @@ try {
   };
   D.watchPlayers = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'players'), 'players', cb, onError);
   D.watchTournaments = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'tournaments'), 'tournaments', cb, onError);
+  D.watchFriendlies = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'friendlies'), 'friendlies', cb, onError);
   D.watchMatches = (tid, cb, onError) =>
     watch(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), 'matches ' + tid, cb, onError);
   // Pas de collectionGroup (les règles ne l'autorisent pas) : une écoute par tournoi.
@@ -831,7 +972,7 @@ try {
     if (!clean) throw new Error('Donne un nom au tournoi');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Date invalide');
     if (format !== 'pools' && format !== 'elim') throw new Error('Format invalide');
-    if (setsToWin !== 2 && setsToWin !== 3) throw new Error('Sets gagnants : 2 ou 3');
+    if (setsToWin !== 1 && setsToWin !== 2 && setsToWin !== 3) throw new Error('Sets gagnants : 1, 2 ou 3');
     const pids = [...new Set(playerIds || [])];
     if (pids.length < 2) throw new Error('Il faut au moins 2 joueurs');
     const tref = F.doc(F.collection(db, 'pub', 'main', 'tournaments'));
@@ -967,6 +1108,53 @@ try {
     } catch (e) { throw await refused(e); }
   };
 
+  // Arbitre : saisit le score d'un match où il ne joue pas ; validé directement (et avancement en élimination).
+  D.refereeScore = async (tid, mid, sets) => {
+    if (!session || session.role !== 'player') throw new Error('Réservé aux arbitres');
+    const me = await F.getDoc(doc('pub', 'main', 'players', session.pid));
+    if (!me.exists() || me.data().referee !== true) throw new Error('Réservé aux arbitres');
+    const t = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
+    const ms = await F.getDoc(matchDoc(tid, mid));
+    if (!t.exists() || !ms.exists()) throw new Error('Match introuvable');
+    const m = ms.data();
+    if (t.data().status !== 'live') throw new Error('Ce tournoi est terminé');
+    if (m.status === 'done') throw new Error('Ce match est déjà validé');
+    if (!m.p1 || !m.p2 || m.bye) throw new Error("Ce match n'a pas encore ses deux joueurs");
+    if (session.pid === m.p1 || session.pid === m.p2) throw new Error('Un arbitre ne peut pas valider son propre match');
+    const out = L.matchOutcome(sets, t.data().setsToWin);
+    if (!out.ok) throw new Error(out.error);
+    const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
+    const b = F.writeBatch(db);
+    b.update(matchDoc(tid, mid), { status: 'done', sets: sets.map((s) => ({ a: s.a, b: s.b })), enteredBy: session.pid,
+      refereeBy: session.pid, winner, confirmedAt: F.serverTimestamp() });
+    if (typeof m.round === 'number') {
+      const nx = L.nextSlot(m.round, m.slot);
+      const ns = await F.getDoc(matchDoc(tid, nx.id));
+      if (ns.exists() && ns.data().status === 'todo' && ns.data()[nx.side] == null) b.update(matchDoc(tid, nx.id), { [nx.side]: winner });
+    }
+    try { await b.commit(); } catch (e) { throw await refused(e); }
+  };
+
+  // ---- Matchs amicaux (hors classement officiel) ----
+  const friendlyDoc = (fid) => doc('pub', 'main', 'friendlies', fid);
+  D.createFriendly = async (opponent, setsToWin, sets) => {
+    if (!session || session.role !== 'player') throw new Error('Connecte-toi pour jouer un amical');
+    if (!opponent || opponent === session.pid) throw new Error('Choisis un adversaire');
+    const out = L.matchOutcome(sets, setsToWin);
+    if (!out.ok) throw new Error(out.error);
+    const p1 = session.pid, p2 = opponent;
+    try {
+      await F.addDoc(F.collection(db, 'pub', 'main', 'friendlies'), { p1, p2, setsToWin, sets: sets.map((s) => ({ a: s.a, b: s.b })),
+        status: 'pending', enteredBy: session.pid, winner: out.winnerSide === 'a' ? p1 : p2, createdAt: F.serverTimestamp() });
+    } catch (e) { throw await refused(e); }
+  };
+  D.confirmFriendly = async (fid) => {
+    try { await F.updateDoc(friendlyDoc(fid), { status: 'done', confirmedAt: F.serverTimestamp() }); } catch (e) { throw await refused(e); }
+  };
+  D.dropFriendly = async (fid) => {
+    try { await F.deleteDoc(friendlyDoc(fid)); } catch (e) { throw await refused(e); }
+  };
+
   // ---- UI ----
   const UI = window.PP.ui;
   let session; // undefined = inconnu, sinon { role, pid?, name? }
@@ -990,13 +1178,27 @@ try {
     try { await fn(); } catch (e) { say(box, e.message || 'Erreur'); } finally { btn.disabled = false; }
   };
 
+  // ---- Petits composants visuels ----
+  const PALETTE = ['#c6ff3d', '#5cc8ff', '#ff9f43', '#a78bfa', '#f472b6', '#2fe38a', '#ffcc4d', '#ff6b6b', '#4dd4c6', '#c9d2e3'];
+  const colorOf = (pid) => { let x = 0; for (const ch of String(pid || '')) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[x % PALETTE.length]; };
+  const initials = (name) => {
+    const w = String(name || '?').trim().split(/\s+/);
+    return (w.length > 1 ? w[0][0] + w[1][0] : String(w[0]).slice(0, 2)).toUpperCase();
+  };
+  const avatar = (pid, name, cls) => h('span', { class: 'av' + (cls ? ' ' + cls : ''), style: 'background:' + colorOf(pid) + ';color:#070b14', 'aria-hidden': 'true' }, initials(name));
+  const titleH = (kicker, a, b) => [h('div', { class: 'kicker' }, kicker), h('div', { class: 'title' }, a + ' ', h('b', null, b))];
+  const progressBar = (done, total) => h('div', { class: 'prog', 'aria-label': done + ' matchs joués sur ' + total },
+    Array.from({ length: Math.min(total, 40) }, (_, i) => h('i', { class: i < Math.round(done * Math.min(total, 40) / Math.max(total, 1)) ? 'd' : null })));
+
   UI.loginScreen = () => {
     const err = errorBox();
     const btn = h('button', { class: 'btn', type: 'submit' }, 'ENTRER SUR LE COURT ›');
+    const pin = h('input', { id: 'login-pass', class: 'pin', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4,
+      autocomplete: 'current-password', required: true });
     const form = h('form', { class: 'card', id: 'login-form' },
-      h('h2', null, 'Connexion'),
+      h('div', { class: 'kicker' }, 'Espace joueur'), h('div', { class: 'title' }, 'Connexion ', h('b', null, 'joueur')),
       field('login-name', 'Nom', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true }),
-      field('login-pass', 'Mot de passe', { type: 'password', autocomplete: 'current-password', required: true }),
+      h('label', { class: 'field', for: 'login-pass' }, h('span', null, 'Code (4 chiffres)'), pin),
       err, btn,
       h('div', { class: 'links' }, h('a', { href: '#regles' }, '📖 Règles du jeu'), h('a', { href: '#admin-login' }, '👑 Admin')));
     form.addEventListener('submit', guarded(btn, err, () =>
@@ -1067,14 +1269,14 @@ try {
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Créer le compte');
     const form = h('form', { id: 'create-player-form' },
       field('new-name', 'Nom', { type: 'text', autocomplete: 'off', required: true }),
-      field('new-pass', 'Mot de passe (6 caractères min.)', { type: 'text', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
+      field('new-pass', 'Code (4 chiffres)', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, autocomplete: 'off' }),
       err, btn);
     form.addEventListener('submit', guarded(btn, err, async () => {
       const name = form.querySelector('#new-name').value.trim();
       const pw = form.querySelector('#new-pass').value;
       await D.createPlayer(name, pw);
       once.replaceChildren(h('div', { class: 'once ok' }, 'Compte de ' + name + ' créé',
-        h('div', null, name + ' · ' + pw), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
+        h('div', null, name + ' · code ' + pw), h('div', { class: 'muted' }, 'À transmettre au joueur : ce code ne sera plus affiché.'), okBtn()));
       form.reset();
     }));
     const note = h('div', { id: 'rename-note' });
@@ -1083,14 +1285,14 @@ try {
       players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
       list.replaceChildren(...players.map((p) => {
         const msg = errorBox();
-        const pw = h('input', { type: 'text', 'aria-label': 'Nouveau mot de passe de ' + p.name, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+        const pw = h('input', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, 'aria-label': 'Nouveau code de ' + p.name, autocomplete: 'off' });
         const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
         const reset = h('form', { hidden: true, class: 'row' }, pw, ok);
         reset.addEventListener('submit', guarded(ok, msg, async () => {
           const v = pw.value;
           await D.resetPlayerPassword(p.id, v);
-          once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau mot de passe de ' + p.name,
-            h('div', null, p.name + ' · ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce mot de passe ne sera plus affiché.'), okBtn()));
+          once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau code de ' + p.name,
+            h('div', null, p.name + ' · code ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce code ne sera plus affiché.'), okBtn()));
           reset.hidden = true; pw.value = '';
         }));
         const nn = h('input', { type: 'text', 'aria-label': 'Nouveau nom de ' + p.name, autocomplete: 'off' });
@@ -1101,14 +1303,17 @@ try {
           say(note, 'Le nom de connexion reste ' + (login || p.name), 'ok');
           rename.hidden = true;
         }));
+        const on = p.active !== false, ref = p.referee === true;
         return h('div', null,
-          h('div', { class: 'row' + (p.active === false ? ' off' : ''), 'data-player': p.name },
-            h('span', { class: 'name' }, p.name),
+          h('div', { class: 'row' + (on ? '' : ' off'), 'data-player': p.name },
+            avatar(p.id, p.name),
+            h('span', { class: 'name' }, p.name, ref ? h('span', { class: 'pill ref', style: 'margin-left:6px' }, '🧑‍⚖️ Arbitre') : null),
+            h('button', { class: 'toggle', type: 'button', 'aria-pressed': String(on), 'aria-label': (on ? 'Désactiver ' : 'Activer ') + p.name,
+              onclick: () => D.setPlayerActive(p.id, !on).catch((e) => say(msg, e.message)) }, h('i'), on ? 'Désactiver' : 'Activer'),
+            h('button', { class: 'toggle ref', type: 'button', 'aria-pressed': String(ref), 'aria-label': 'Rôle arbitre de ' + p.name,
+              onclick: () => D.setPlayerReferee(p.id, !ref).catch((e) => say(msg, e.message)) }, h('i'), 'Arbitre'),
             h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rename.hidden = !rename.hidden; note.textContent = ''; note.className = ''; } }, 'Renommer'),
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau mdp'),
-            h('button', { class: 'btn ghost small', type: 'button',
-              onclick: () => D.setPlayerActive(p.id, p.active === false).catch((e) => say(msg, e.message)) },
-              p.active === false ? 'Activer' : 'Désactiver')),
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau code')),
           rename, reset, msg);
       }));
     };
@@ -1140,7 +1345,7 @@ try {
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
     const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
     const fmt = selectField('t-format', 'Format', [['pools', 'Poules'], ['elim', 'Élimination directe']]);
-    const stw = selectField('t-sets', 'Sets gagnants', [['2', '2 sets gagnants (au meilleur de 3)'], ['3', '3 sets gagnants (au meilleur de 5)']]);
+    const stw = selectField('t-sets', 'Sets gagnants', [['2', '2 sets gagnants (au meilleur de 3)'], ['3', '3 sets gagnants (au meilleur de 5)'], ['1', '1 set (test, rapide)']]);
     const poolSel = h('select', { id: 't-pools' });
     const poolField = h('label', { class: 'field', for: 't-pools' }, h('span', null, 'Nombre de poules'), poolSel);
     const preview = h('div', { class: 'muted', id: 'preview' });
@@ -1208,6 +1413,7 @@ try {
 
   // ---- Espace admin : liste et gestion des tournois ----
   const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination' };
+  const setsLabel = (n) => (n === 1 ? '1 set' : n + ' sets gagnants');
   const tStatusPill = (t, ms) => { const fin = ms ? isFinished(t, ms) : t.status === 'done'; return h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'); };
 
   UI.adminTournamentsSection = () => {
@@ -1310,8 +1516,8 @@ try {
         await D.closeTournament(tid);
       }));
       head.replaceChildren(h('h2', null, t.name),
-        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '), tStatusPill(t, matches),
-        t.status === 'live' ? closeBtn : null);
+        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + setsLabel(t.setsToWin) + ' '), tStatusPill(t, matches),
+        ...(t.status === 'live' ? [closeBtn] : []));
       const groups = [];
       if (t.format === 'pools') {
         const letters = [...new Set(matches.map((m) => m.pool))].sort();
@@ -1362,24 +1568,26 @@ try {
 
   // Écoute tournoi + matchs + joueurs ; render({ t, ms, names }) quand tout est arrivé (t null = introuvable).
   const watchTournamentData = (tid, render, fail) => {
-    const st = { t: undefined, ms: undefined, names: undefined };
+    const st = { t: undefined, ms: undefined, names: undefined, refs: {} };
     const go = () => { if (st.t !== undefined && st.ms && st.names) render(st); };
     const subs = [
       D.watchTournaments((ts) => { st.t = ts.find((x) => x.id === tid) || null; go(); }, fail),
       D.watchMatches(tid, (ms) => { st.ms = ms; go(); }, fail),
-      D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); go(); }, fail)
+      D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); st.refs = Object.fromEntries(ps.map((p) => [p.id, p.referee === true])); go(); }, fail)
     ];
     return () => subs.forEach((u) => u());
   };
 
   UI.playerNav = (active) => {
-    const link = (id, href, text) => h('a', { href, class: active === id ? 'on' : null, 'aria-current': active === id ? 'page' : null }, text);
+    const link = (id, href, icon, text) => h('a', { href, class: active === id ? 'on' : null, 'aria-current': active === id ? 'page' : null },
+      h('i', { 'aria-hidden': 'true' }, icon), text);
     const nav = h('nav', { class: 'bottom', 'aria-label': 'Navigation' },
-      link('home', '#home', 'Accueil'), link('matches', '#home', 'Matchs'), link('general', '#general', 'Classement'), link('regles', '#regles', 'Règles'));
-    const mlink = nav.children[1];
+      link('home', '#home', '🏠', 'Accueil'), link('matchs', '#matchs', '🏓', 'Matchs'), link('tournoi', '#home', '🏆', 'Tournoi'),
+      link('general', '#general', '📊', 'Joueurs'), link('regles', '#regles', '📖', 'Règles'));
+    const tlink = nav.children[2];
     track(D.watchTournaments((ts) => {
       const cur = currentTournament(ts) || ts.sort(byRecent)[0];
-      mlink.setAttribute('href', cur ? '#t/' + cur.id : '#home');
+      tlink.setAttribute('href', cur ? '#t/' + cur.id : '#home');
     }));
     return nav;
   };
@@ -1388,13 +1596,17 @@ try {
     const letters = Object.keys(t.pools || {}).sort();
     return letters.map((l) => {
       const rows = L.poolStandings(t.pools[l], ms.filter((m) => m.pool === l));
+      const qual = letters.length > 1 ? 2 : 0;
       return h('div', { class: 'card' },
         letters.length > 1 ? h('h2', null, 'Poule ' + l) : h('h2', null, 'Classement'),
         h('table', { class: 'tbl' },
-          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', null, 'J'), h('th', null, 'V–D'), h('th', null, 'Sets'))),
-          h('tbody', null, rows.map((r, i) => h('tr', { 'data-standing': names[r.pid] || '?' },
-            h('td', null, i + 1), h('td', { class: 'nm' }, names[r.pid] || '?'), h('td', null, r.played),
-            h('td', null, r.wins + '–' + r.losses), h('td', null, (r.setDiff > 0 ? '+' : '') + r.setDiff))))));
+          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'J'), h('th', { class: 'num' }, 'V'),
+            h('th', { class: 'num' }, 'D'), h('th', { class: 'num' }, 'Sets'))),
+          h('tbody', null, rows.map((r, i) => h('tr', { 'data-standing': names[r.pid] || '?', class: i < qual ? 'q' : null },
+            h('td', { class: 'num' }, i + 1), h('td', null, h('span', { class: 'who' }, avatar(r.pid, names[r.pid]), h('b', null, names[r.pid] || '?'))),
+            h('td', { class: 'num' }, r.played), h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses),
+            h('td', { class: 'num' }, (r.setDiff > 0 ? '+' : '') + r.setDiff))))),
+        h('div', { class: 'muted', style: 'margin-top:8px' }, 'Départage : victoires › face-à-face › sets › points'));
     });
   };
 
@@ -1402,16 +1614,19 @@ try {
     const max = Math.max(1, ...ms.map((m) => m.round || 1));
     const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
     return Array.from({ length: max }, (_, i) => i + 1).map((r) => h('div', { class: 'card' },
-      h('h2', null, roundLabel(r, max)),
+      h('h2', null, (r === max ? '🏆 ' : '') + roundLabel(r, max)),
       ms.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot).map((m) => {
         const c = L._counts(m), shown = m.status !== 'todo' && !m.bye;
         const line = (pid, n) => h('div', { class: 'bl' + (m.status === 'done' && m.winner === pid ? ' w' : '') },
           h('span', { class: 'nm' }, nm(pid)), shown ? h('span', { class: 'score' }, n) : null);
-        return h('div', { class: 'slot', 'data-slot': m.id }, line(m.p1, c.sa), m.bye ? h('div', { class: 'bl muted' }, 'exempt') : line(m.p2, c.sb));
+        return h('div', { class: 'slot' + (m.status === 'pending' ? ' live' : ''), 'data-slot': m.id },
+          line(m.p1, c.sa), m.bye ? h('div', { class: 'bl muted' }, 'exempt') : line(m.p2, c.sb));
       })));
   };
 
-  const matchesList = (t, ms, names, me) => {
+  const refChip = (m, names) => (m.refereeBy ? h('span', { class: 'pill ref', title: 'Validé par l’arbitre ' + (names[m.refereeBy] || '') }, '🧑‍⚖️ Arbitre') : null);
+
+  const matchesList = (t, ms, names, me, referee) => {
     const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
     const num = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
     const sorted = ms.slice().sort((a, b) => (a.round || 0) - (b.round || 0) || String(a.pool || '').localeCompare(String(b.pool || '')) || (a.slot || 0) - (b.slot || 0) || num(a.id) - num(b.id));
@@ -1423,32 +1638,81 @@ try {
         if (m.status === 'todo') action = h('a', { class: 'btn small', href: '#t/' + t.id + '/m/' + m.id }, 'Saisir');
         else if (m.status === 'pending' && m.enteredBy !== me) action = h('a', { class: 'btn small', href: '#t/' + t.id + '/m/' + m.id }, 'Confirmer ›');
         else if (m.status === 'pending') action = h('span', { class: 'muted' }, 'En attente de ' + nm(m.p1 === me ? m.p2 : m.p1));
+      } else if (referee && me && !mine && t.status === 'live' && m.p1 && m.p2 && !m.bye && m.status !== 'done') {
+        action = h('a', { class: 'btn gold small', href: '#t/' + t.id + '/m/' + m.id }, '🧑‍⚖️ Arbitrer');
       }
       return h('div', { class: 'match', 'data-match': m.id },
         h('div', { class: 'vs' }, h('span', { class: 'names' }, nm(m.p1) + ' vs ' + (m.bye ? 'exempt' : nm(m.p2))),
-          setsText(m) ? h('span', { class: 'score' }, setsText(m)) : null, h('span', { class: 'pill ' + cls }, label), action));
+          setsText(m) ? h('span', { class: 'score' }, setsText(m)) : null, h('span', { class: 'pill ' + cls }, label), refChip(m, names), action));
     }));
+  };
+
+  // Résultats finaux : carte du vainqueur, finaliste, 3e, puis le reste (V et D en colonnes).
+  const resultsView = (t, ms, names) => {
+    const pod = L.tournamentPodium(t, ms);
+    if (!pod) return [h('div', { class: 'card', id: 'results' }, 'Pas encore de résultat final.')];
+    const nm = (pid) => (pid ? names[pid] || '?' : '—');
+    const wl = (pid) => {
+      let w = 0, l = 0;
+      for (const m of ms) if (!m.bye && m.status === 'done' && (m.p1 === pid || m.p2 === pid)) { if (m.winner === pid) w++; else l++; }
+      return [w, l];
+    };
+    const [w1, l1] = wl(pod.first);
+    const fin = pod.final;
+    const finSets = fin && fin.sets ? fin.sets.map((x) => h('span', { class: 'chip' + ((fin.winner === fin.p1 ? x.a > x.b : x.b > x.a) ? ' w' : '') },
+      fin.winner === fin.p1 ? x.a + '-' + x.b : x.b + '-' + x.a)) : [];
+    const fc = fin ? L._counts(fin) : null;
+    const champ = h('div', { class: 'champ', id: 'champion' }, h('div', { class: 'ghost-n', 'aria-hidden': 'true' }, '1'),
+      h('div', { class: 'who', style: 'gap:14px' }, h('div', { class: 'ring' }, h('span', null, initials(nm(pod.first)))),
+        h('div', null, h('div', { class: 'kicker gold' }, 'Vainqueur'), h('div', { class: 'title', style: 'margin:2px 0' }, nm(pod.first)),
+          h('div', { class: 'muted' }, w1 + ' V · ' + l1 + ' D' + (l1 === 0 ? ' · invaincu' : '')))),
+      fin ? h('div', { style: 'margin-top:14px;padding-top:12px;border-top:1px solid #ffcc4d22' },
+        h('div', { class: 'line', style: 'display:flex;justify-content:space-between;align-items:center' },
+          h('span', { class: 'kicker' }, 'Finale vs ' + nm(pod.second)),
+          h('span', { class: 'score', style: 'font-size:22px;color:var(--text)' }, h('span', { class: 'gold' }, Math.max(fc.sa, fc.sb)), ' – ', Math.min(fc.sa, fc.sb))),
+        h('div', { class: 'chips', style: 'justify-content:flex-start;margin-top:8px' }, finSets)) : null);
+    const place = (pid, n, label, color) => {
+      const [w, l] = wl(pid);
+      return h('div', { class: 'place' }, h('div', { class: 'n', style: 'color:' + color }, n),
+        h('div', { class: 'bar', style: 'background:' + color }), h('div', { class: 'kicker', style: 'color:' + color }, label),
+        h('b', null, nm(pid)), h('div', { class: 'muted' }, w + ' V · ' + l + ' D'));
+    };
+    const places = h('div', { class: 'places' },
+      pod.second ? place(pod.second, '2', t.format === 'elim' ? 'Finaliste' : '2e place', 'var(--silver)') : null,
+      pod.thirds.length ? place(pod.thirds[0], '3', '3e place', 'var(--bronze)') : null,
+      pod.thirds[1] ? place(pod.thirds[1], '3', '3e place', 'var(--bronze)') : null);
+    const restStart = 2 + Math.max(1, pod.thirds.length) + (pod.second ? 0 : -1);
+    const rest = pod.rest.length ? h('div', { class: 'card' }, h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'))),
+      h('tbody', null, pod.rest.map((r, i) => h('tr', { 'data-result': nm(r.pid) }, h('td', { class: 'num' }, restStart + i + 1),
+        h('td', null, nm(r.pid)), h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses)))))) : null;
+    return [h('div', { id: 'results' }, champ, places, rest)];
   };
 
   // Vue d'un tournoi : onglets (joueur) ou sections empilées (affichage public, stacked).
   UI.tournamentView = (tid, me, stacked) => {
     const box = h('div', { id: 'tournament-view' }, LOADING);
     let tab = null;
-    const stop = watchTournamentData(tid, ({ t, ms, names }) => {
+    const stop = watchTournamentData(tid, ({ t, ms, names, refs }) => {
       if (!t) { box.textContent = 'Tournoi introuvable'; return; }
       const elim = t.format === 'elim';
       const first = elim ? 'bracket' : 'standings';
       const done = isFinished(t, ms);
+      const real = ms.filter((m) => !m.bye);
       const rank = () => (elim ? bracketView(ms, names) : standingsTable(t, ms, names));
-      const head = h('div', { class: 'card' }, h('h2', null, t.name),
-        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + t.setsToWin + ' sets gagnants '),
-        h('span', { class: 'pill ' + (done ? 'done' : 'live') }, done ? 'Terminé' : 'En cours'));
-      if (stacked) { box.replaceChildren(head, ...[].concat(rank()), matchesList(t, ms, names, me)); return; }
+      const head = h('div', { class: 'hero' },
+        h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
+          h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
+        h('h2', null, t.name),
+        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + setsLabel(t.setsToWin) + ' '),
+        progressBar(real.filter((m) => m.status === 'done').length, real.length));
+      const referee = !!(me && refs && refs[me]);
+      if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...[].concat(rank()), matchesList(t, ms, names, me, false)); return; }
       const draw = () => {
         const c = tab || first;
         const tb = (id, label) => h('button', { type: 'button', class: c === id ? 'on' : null, 'aria-pressed': String(c === id), onclick: () => { tab = id; draw(); } }, label);
-        box.replaceChildren(head, h('nav', { class: 'tabs' }, tb(first, elim ? 'Tableau' : 'Classement'), tb('matches', 'Matchs')),
-          ...(c === 'matches' ? [matchesList(t, ms, names, me)] : [].concat(rank())));
+        box.replaceChildren(head, h('nav', { class: 'tabs' }, tb(first, elim ? 'Tableau' : 'Classement'), tb('matches', 'Matchs'), done ? tb('results', '🏆 Résultats') : null),
+          ...(c === 'matches' ? [matchesList(t, ms, names, me, referee)] : c === 'results' && done ? resultsView(t, ms, names) : [].concat(rank())));
       };
       draw();
     }, () => loadFail(box));
@@ -1482,30 +1746,40 @@ try {
     return wrap;
   };
 
+  // ---- Classement des joueurs (tous tournois, points FFTT) ----
   UI.generalScreen = () => {
     const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
     const st = { ts: null, by: null, names: null, active: [] };
+    let sortBy = 'points';
     const draw = () => {
       if (!st.ts || !st.by || !st.names) return;
       const nameOf = (pid) => st.names[pid] || '?';
+      const pct = (r) => (r.wins + r.losses ? r.wins / (r.wins + r.losses) : -1);
+      const key = { points: (r) => [r.points, r.wins], wins: (r) => [r.wins, r.points], pct: (r) => [pct(r), r.points] }[sortBy];
       const rows = L.generalStandings(st.ts, st.by, st.active)
-        .sort((x, y) => y.points - x.points || y.wins - x.wins || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
-      const same = (a, b) => a.points === b.points && a.wins === b.wins;
+        .sort((x, y) => key(y)[0] - key(x)[0] || key(y)[1] - key(x)[1] || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
+      const same = (a, b) => key(a)[0] === key(b)[0] && key(a)[1] === key(b)[1];
       const rank = rows.map((r, i) => {
         let first = i;
         while (first > 0 && same(rows[first - 1], r)) first--;
         const tie = rows.some((o, j) => j !== i && same(o, r));
         return (first + 1) + (tie ? '=' : '');
       });
-      const delta = (d) => d > 0 ? h('span', { class: 'up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      box.replaceChildren(h('h2', null, 'Classement général'),
+      const medal = (rk) => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk);
+      const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
+      const seg = (id, label) => h('button', { type: 'button', class: sortBy === id ? 'on' : null, 'aria-pressed': String(sortBy === id), onclick: () => { sortBy = id; draw(); } }, label);
+      box.replaceChildren(h('div', { class: 'kicker' }, 'Tous tournois · points FFTT'), h('h2', { class: 'title' }, 'Classement ', h('b', null, 'joueurs')),
+        h('div', { class: 'seg' }, seg('points', 'Points'), seg('wins', 'Victoires'), seg('pct', '% réussite')),
         rows.length ? h('table', { class: 'tbl' },
-          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', null, 'Points'), h('th', null, '+/−'), h('th', null, 'V–D'))),
-          h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': st.names[r.pid] || '?', class: session && r.pid === session.pid ? 'me' : null },
-            h('td', null, rank[i]), h('td', { class: 'nm' }, st.names[r.pid] || '?'), h('td', { class: 'pts' }, frNum(r.points)),
-            h('td', null, delta(r.lastDelta)), h('td', null, r.wins + '–' + r.losses)))))
+          h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
+            h('th', { class: 'num' }, 'Points'), h('th', { class: 'num' }, '+/−'))),
+          h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': nameOf(r.pid), class: session && r.pid === session.pid ? 'me' : null },
+            h('td', { class: 'num' }, medal(rank[i])),
+            h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), h('b', null, nameOf(r.pid)))),
+            h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses),
+            h('td', { class: 'num pts' }, frNum(r.points)), h('td', { class: 'num' }, delta(r.lastDelta))))))
           : h('p', { class: 'muted' }, 'Aucun joueur pour le moment.'),
-        h('a', { class: 'how', href: '#regles' }, 'Comment ça marche ›'));
+        h('a', { class: 'how', href: '#regles' }, 'Comment ça marche ? Départ 500 pts, grille officielle FFTT ›'));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
@@ -1514,19 +1788,74 @@ try {
       session && session.role === 'admin' ? h('a', { href: '#admin', id: 'back-admin' }, '‹ Retour admin') : h('a', { href: '#public' }, '‹ Affichage public')));
   };
 
+  // ---- Fiche joueur ----
+  UI.playerCardScreen = (pid) => {
+    const box = h('div', { id: 'player-card' }, LOADING);
+    const st = { ts: null, by: null, ps: null, fr: [] };
+    const draw = () => {
+      if (!st.ts || !st.by || !st.ps) return;
+      const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
+      const p = st.ps.find((x) => x.id === pid);
+      if (!p) { box.replaceChildren(h('div', { class: 'card' }, 'Joueur introuvable')); return; }
+      const rows = L.generalStandings(st.ts, st.by, st.ps.filter((x) => x.active !== false).map((x) => x.id))
+        .sort((x, y) => y.points - x.points || y.wins - x.wins || String(names[x.pid]).localeCompare(String(names[y.pid]), 'fr'));
+      const i = rows.findIndex((r) => r.pid === pid);
+      const r = rows[i] || { points: 500, wins: 0, losses: 0, lastDelta: 0 };
+      const hist = L.pointsHistory(st.ts, st.by, pid);
+      const titles = st.ts.filter((t) => { const pod = isFinished(t, st.by[t.id] || []) && L.tournamentPodium(t, st.by[t.id] || []); return pod && pod.first === pid; }).length;
+      const pts = [500, ...hist.map((x) => x.points)].slice(-11);
+      const lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo);
+      const poly = pts.map((v, k) => (pts.length < 2 ? 0 : k * 300 / (pts.length - 1)).toFixed(1) + ',' + (54 - (v - lo) * 48 / span).toFixed(1)).join(' ');
+      const spark = h('div');
+      spark.innerHTML = '<svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="#c6ff3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="' + poly + '"/></svg>';
+      const fr = st.fr.filter((f) => f.status === 'done' && (f.p1 === pid || f.p2 === pid));
+      const frW = fr.filter((f) => f.winner === pid).length;
+      const tot = r.wins + r.losses;
+      const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '+' + frNum(d)) : h('span', { class: 'delta down' }, '−' + frNum(-d));
+      const tname = Object.fromEntries(st.ts.map((t) => [t.id, t.name]));
+      box.replaceChildren(h('a', { class: 'back', href: '#general' }, '‹ Classement'),
+        h('div', { class: 'hero', style: 'text-align:center' }, avatar(pid, p.name, 'xl'),
+          h('div', { class: 'title', style: 'margin:8px 0 2px' }, p.name),
+          h('div', { class: 'muted' }, (i >= 0 ? (i + 1) + 'e · ' : '') + frNum(r.points) + ' pts ', r.lastDelta ? delta(r.lastDelta) : null,
+            p.referee ? h('span', { class: 'pill ref', style: 'margin-left:6px' }, '🧑‍⚖️ Arbitre') : null),
+          spark, h('div', { class: 'muted' }, 'Évolution des points · ' + Math.min(hist.length, 10) + ' derniers matchs')),
+        h('div', { class: 'card stats' },
+          h('div', null, h('div', { class: 'n up' }, r.wins), h('div', { class: 'k' }, 'victoires')),
+          h('div', null, h('div', { class: 'n down' }, r.losses), h('div', { class: 'k' }, 'défaites')),
+          h('div', null, h('div', { class: 'n', style: 'color:var(--accent)' }, tot ? Math.round(100 * r.wins / tot) + '%' : '–'), h('div', { class: 'k' }, 'réussite')),
+          h('div', null, h('div', { class: 'n' }, '🏆' + titles), h('div', { class: 'k' }, 'titres'))),
+        h('div', { class: 'card stats' },
+          h('div', null, h('div', { class: 'kicker' }, '🏆 Officiel'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
+          h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k' }, 'sans points'))),
+        h('div', { class: 'card' }, h('h2', null, 'Derniers matchs'),
+          hist.length ? hist.slice(-5).reverse().map((x) => h('div', { class: 'row' },
+            h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
+            h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), h('div', { class: 'muted' }, tname[x.tid] || '')),
+            delta(x.delta))) : h('p', { class: 'muted' }, 'Aucun match officiel pour le moment.')));
+    };
+    track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
+    track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
+    track(D.watchPlayers((ps) => { st.ps = ps; draw(); }, () => loadFail(box)));
+    track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => {}));
+    return box;
+  };
+
+  // ---- Accueil joueur ----
   UI.homeScreen = () => {
     const me = session.pid;
-    const wrap = h('div', null, h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name));
+    const wrap = h('div', null, h('div', { class: 'kicker' }, 'Espace joueur'), h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name));
     const body = h('div', null, LOADING);
-    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null;
+    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, referee = false;
     const draw = () => {
       if (!ts || !names) return;
       if (!cur) {
-        body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'), past());
+        body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
+          h('a', { class: 'btn blue', href: '#matchs/amicaux' }, '🤝 Jouer un match amical'), past());
         return;
       }
       if (!ms) return;
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+      const real = ms.filter((m) => !m.bye);
       const mine = ms.filter((m) => !m.bye && m.p1 && m.p2 && (m.p1 === me || m.p2 === me));
       const toConfirm = mine.filter((m) => m.status === 'pending' && m.enteredBy !== me);
       const toPlay = mine.filter((m) => m.status === 'todo');
@@ -1536,18 +1865,44 @@ try {
         h('span', null, nm(m.p1) + ' vs ' + nm(m.p2), setsText(m) ? h('div', { class: 'muted' }, setsText(m)) : null),
         h('span', { class: 'pill ' + mState(m)[1] }, mState(m)[0]));
       const fin = isFinished(cur, ms);
-      body.replaceChildren(
-        h('div', { class: 'card' }, h('h2', null, cur.name),
-          h('div', { class: 'muted' }, cur.date + ' · ' + FORMAT_LABEL[cur.format]),
-          h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'),
-          h('a', { class: 'btn ghost', href: '#t/' + cur.id }, 'Voir le tournoi')),
+      const last = real.filter((m) => m.status === 'done').sort((a, b) => L._millis(b.confirmedAt) - L._millis(a.confirmedAt))[0];
+      const lc = last ? L._counts(last) : null;
+      const duel = last ? h('div', { class: 'duel' },
+        h('div', { class: 'pl' }, avatar(last.p1, nm(last.p1), 'lg'), h('div', { class: 'nm' }, nm(last.p1))),
+        h('div', { class: 'sc' }, lc.sa, h('span', null, ':'), lc.sb),
+        h('div', { class: 'pl' }, avatar(last.p2, nm(last.p2), 'lg'), h('div', { class: 'nm' }, nm(last.p2)))) : null;
+      const hero = h('div', { class: 'hero', id: 'home-hero' },
+        h('div', { class: 'top' }, fin ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN DIRECT'),
+          h('span', { class: 'kicker' }, last ? 'Dernier résultat' : setsLabel(cur.setsToWin))),
+        h('h2', null, cur.name),
+        h('div', { class: 'muted' }, cur.date + ' · ' + FORMAT_LABEL[cur.format] + ' · ' + setsLabel(cur.setsToWin)),
+        duel, last && last.sets ? h('div', { class: 'chips', style: 'margin-top:10px' }, last.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null,
+        h('div', { class: 'kicker', style: 'margin-top:12px;display:flex;justify-content:space-between' }, h('span', null, 'Progression du tournoi'),
+          h('span', { style: 'color:var(--accent)' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
+        progressBar(real.filter((m) => m.status === 'done').length, real.length),
+        h('a', { class: 'btn ghost', href: '#t/' + cur.id, style: 'margin-top:12px' }, 'Voir le tournoi'));
+      const next = toPlay[0];
+      const nextCard = next && cur.status === 'live' ? h('a', { class: 'mcard', href: '#t/' + cur.id + '/m/' + next.id, id: 'next-match' },
+        h('div', { class: 'kicker' }, 'Ton prochain match'),
+        h('div', { class: 'line', style: 'margin-top:8px' }, h('span', { class: 'who' }, avatar(me, session.name), h('b', null, 'Toi')), h('span', { class: 'vsx' }, 'VS'),
+          h('span', { class: 'who' }, h('b', null, nm(next.p1 === me ? next.p2 : next.p1)), avatar(next.p1 === me ? next.p2 : next.p1, nm(next.p1 === me ? next.p2 : next.p1))),
+          h('span', { class: 'btn small' }, 'Saisir'))) : null;
+      const alerts = cur.status === 'live' ? toConfirm.map((m) => h('a', { class: 'mcard alert', href: '#t/' + cur.id + '/m/' + m.id },
+        h('div', { class: 'line' }, h('span', null, '⏳ ', h('b', null, nm(m.enteredBy) + ' a saisi ' + setsText(m))), h('span', { class: 'pill pending' }, 'À confirmer')))) : [];
+      const toRef = referee && cur.status === 'live' ? real.filter((m) => m.p1 && m.p2 && m.p1 !== me && m.p2 !== me && m.status !== 'done') : [];
+      const refBlock = toRef.length ? h('div', { id: 'to-referee' }, h('div', { class: 'sub' }, '🧑‍⚖️ À arbitrer'),
+        toRef.slice(0, 5).map((m) => h('a', { class: 'mcard ref', href: '#t/' + cur.id + '/m/' + m.id, 'data-ref': m.id },
+          h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
+            h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
+      body.replaceChildren(...[hero, nextCard, ...alerts, refBlock,
         h('div', { class: 'card', id: 'my-matches' }, h('h2', null, 'Mes matchs'),
           mine.length ? null : h('p', { class: 'muted' }, 'Tu ne joues pas dans ce tournoi.'),
           toConfirm.length ? h('div', { class: 'sub' }, 'À confirmer') : null, toConfirm.map((m) => line(m, true)),
           toPlay.length ? h('div', { class: 'sub' }, 'À jouer') : null, toPlay.map((m) => line(m, false)),
           waiting.length ? h('div', { class: 'sub' }, 'En attente de l’adversaire') : null, waiting.map((m) => line(m, false)),
           done.length ? h('div', { class: 'sub' }, 'Confirmés') : null, done.map((m) => line(m, false))),
-        past());
+        h('a', { class: 'btn blue', href: '#matchs/amicaux' }, '🤝 Jouer un match amical'),
+        past()].filter(Boolean));
     };
     const past = () => {
       const olds = ts.filter((t) => t !== cur).sort(byRecent);
@@ -1555,7 +1910,12 @@ try {
         olds.map((t) => h('a', { class: 'tcard', href: '#t/' + t.id }, h('span', null, t.name, h('div', { class: 'muted' }, t.date)), tStatusPill(t)))) : h('div');
     };
     track(() => stopM && stopM());
-    track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
+    track(D.watchPlayers((ps) => {
+      names = Object.fromEntries(ps.map((p) => [p.id, p.name]));
+      const mine = ps.find((p) => p.id === me);
+      referee = !!(mine && mine.referee === true);
+      draw();
+    }, () => loadFail(body)));
     track(D.watchTournaments((all) => {
       ts = all; cur = currentTournament(all);
       const id = cur ? cur.id : null;
@@ -1570,97 +1930,201 @@ try {
     return wrap;
   };
 
+  // Saisie de sets réutilisable (tournoi, arbitre, amical). onSubmit(sets) ; setsToWin() lu à chaque validation.
+  const setsEditor = (setsToWin, nmA, nmB, onSubmit, label, btnClass) => {
+    let draft = Array.from({ length: setsToWin() }, () => ['', '']);
+    const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
+    const rowsBox = h('div', null);
+    const add = h('button', { class: 'btn ghost small', type: 'button', id: 'add-set' }, '+ set');
+    const parse = () => {
+      const sets = [];
+      let gap = false;
+      draft.forEach((d, i) => {
+        if (d[0].trim() === '' && d[1].trim() === '') { gap = true; return; }
+        if (d[0].trim() === '' || d[1].trim() === '') throw new Error('Set ' + (i + 1) + ' incomplet');
+        if (gap) throw new Error('Remplis les sets dans l’ordre');
+        if (!/^\d{1,2}$/.test(d[0].trim()) || !/^\d{1,2}$/.test(d[1].trim())) throw new Error('Set ' + (i + 1) + ' : des nombres entiers sont attendus');
+        sets.push({ a: Number(d[0]), b: Number(d[1]) });
+      });
+      return sets;
+    };
+    const refreshAdd = () => {
+      let won = false;
+      try { won = L.matchOutcome(parse(), setsToWin()).ok; } catch (e) { won = false; }
+      add.hidden = won || draft.length >= setsToWin() * 2 - 1;
+    };
+    const drawRows = () => {
+      rowsBox.replaceChildren(...draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
+        ...[0, 1].map((k) => h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2, value: d[k],
+          'data-set': i + 1, 'data-side': k ? 'b' : 'a', 'aria-label': 'Set ' + (i + 1) + ', score de ' + (k ? nmB() : nmA()),
+          oninput: (ev) => { d[k] = ev.target.value; refreshAdd(); } })))));
+      refreshAdd();
+    };
+    add.addEventListener('click', () => { draft.push(['', '']); drawRows(); });
+    const send = h('button', { class: 'btn' + (btnClass ? ' ' + btnClass : ''), type: 'submit' }, label);
+    const offNote = h('div', { class: 'muted', id: 'offline-send-note', role: 'status' }, 'Hors ligne : envoi dès le retour du réseau');
+    const syncNote = () => { offNote.hidden = navigator.onLine; };
+    syncNote();
+    window.addEventListener('online', syncNote);
+    window.addEventListener('offline', syncNote);
+    track(() => { window.removeEventListener('online', syncNote); window.removeEventListener('offline', syncNote); });
+    const names = h('div', { class: 'muted' });
+    const syncNames = () => { names.textContent = nmA() + ' (gauche) · ' + nmB() + ' (droite)'; };
+    const form = h('form', { id: 'score-form' }, names, rowsBox, add, err, send, offNote);
+    form.addEventListener('submit', guarded(send, err, async () => {
+      const sets = parse();
+      const out = L.matchOutcome(sets, setsToWin());
+      if (!out.ok) throw new Error(out.error);
+      await onSubmit(sets);
+    }));
+    form.reset = () => { draft = Array.from({ length: setsToWin() }, () => ['', '']); syncNames(); drawRows(); };
+    form.refresh = () => { syncNames(); refreshAdd(); };
+    syncNames();
+    drawRows();
+    return form;
+  };
+
+  // ---- Mes matchs : tournoi en cours, arbitrage, amicaux ----
+  UI.matchsScreen = (tab0) => {
+    const me = session.pid;
+    let tab = tab0 === 'amicaux' ? 'amicaux' : 'tournoi';
+    const wrap = h('div', { id: 'matchs-screen' }, ...titleH('Tournoi et amicaux', 'Mes', 'matchs'));
+    const tabs = h('nav', { class: 'tabs' });
+    const body = h('div', null, LOADING);
+    wrap.append(tabs, body);
+    const st = { ts: null, ms: null, ps: null, fr: null };
+    let cur = null, curId = null, stopM = null;
+    let opp = null, stw = 1;
+    const nm = (pid) => (st.ps && st.ps.find((p) => p.id === pid) || { name: '?' }).name;
+    const friendlyForm = setsEditor(() => stw, () => 'Toi', () => (opp ? nm(opp) : 'adversaire'), async (sets) => {
+      await D.createFriendly(opp, stw, sets);
+      friendlyForm.reset();
+    }, 'Envoyer pour confirmation', 'blue');
+    friendlyForm.id = 'friendly-form';
+    const oppBox = h('div', { class: 'chips', style: 'justify-content:flex-start', id: 'friendly-opponents' });
+    const stwBox = h('div', { class: 'opts blue', id: 'friendly-sets' });
+    const drawStw = () => stwBox.replaceChildren(...[[1, '1 set'], [2, '2 sets'], [3, '3 sets']].map(([n, l]) =>
+      h('button', { type: 'button', class: stw === n ? 'on' : null, 'aria-pressed': String(stw === n), onclick: () => { stw = n; drawStw(); friendlyForm.reset(); } }, l)));
+    drawStw();
+    const newFriendly = h('div', { class: 'card', id: 'new-friendly' }, h('h2', null, '🤝 Nouveau match amical'),
+      h('div', { class: 'note-blue' }, 'Ne compte pas dans le classement officiel FFTT. Ton adversaire confirme ou conteste.'),
+      h('div', { class: 'sub' }, 'Adversaire'), oppBox, h('div', { class: 'sub' }, 'Sets gagnants'), stwBox, h('div', { class: 'sub' }, 'Score'), friendlyForm);
+    const draw = () => {
+      tabs.replaceChildren(...[['tournoi', 'Tournoi'], ['amicaux', '🤝 Amicaux']].map(([id, l]) =>
+        h('button', { type: 'button', class: tab === id ? 'on' : null, 'aria-pressed': String(tab === id), onclick: () => { tab = id; draw(); } }, l)));
+      if (!st.ts || !st.ps) return;
+      const referee = !!(st.ps.find((p) => p.id === me) || {}).referee;
+      if (tab === 'amicaux') {
+        if (!st.fr) return;
+        const others = st.ps.filter((p) => p.id !== me && p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+        if (opp && !others.some((p) => p.id === opp)) opp = null;
+        oppBox.replaceChildren(...others.map((p) => h('button', { type: 'button', class: 'chip' + (opp === p.id ? ' w' : ''), style: 'min-height:40px;cursor:pointer;color:inherit',
+          'aria-pressed': String(opp === p.id), onclick: () => { opp = p.id; draw(); } }, (opp === p.id ? '✓ ' : '') + p.name)));
+        friendlyForm.refresh();
+        const mineF = st.fr.filter((f) => f.p1 === me || f.p2 === me).sort((a, b) => L._millis(b.createdAt) - L._millis(a.createdAt));
+        const err = errorBox();
+        const fcard = (f) => {
+          const o = f.p1 === me ? f.p2 : f.p1;
+          const txt = (f.sets || []).map((x) => (f.p1 === me ? x.a + '-' + x.b : x.b + '-' + x.a)).join(' · ');
+          let act = null;
+          if (f.status === 'pending' && f.enteredBy !== me) {
+            const ok = h('button', { class: 'btn small blue', type: 'button' }, 'Confirmer');
+            const no = h('button', { class: 'btn ghost small', type: 'button' }, 'Contester');
+            ok.addEventListener('click', guarded(ok, err, () => D.confirmFriendly(f.id)));
+            no.addEventListener('click', guarded(no, err, () => D.dropFriendly(f.id)));
+            act = h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, ok, no);
+          } else if (f.status === 'pending') {
+            const cancel = h('button', { class: 'btn ghost small', type: 'button' }, 'Annuler');
+            cancel.addEventListener('click', guarded(cancel, err, () => D.dropFriendly(f.id)));
+            act = h('div', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, h('span', { class: 'muted' }, 'En attente de ' + nm(o)), cancel);
+          }
+          return h('div', { class: 'mcard friendly', 'data-friendly': f.id },
+            h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)),
+              f.status === 'done' ? h('span', { class: 'pill friendly' }, f.winner === me ? 'Victoire' : 'Défaite') : h('span', { class: 'pill pending' }, 'À confirmer')),
+            h('div', { class: 'line' }, h('b', null, 'Toi'), h('span', { class: 'score' }, txt), h('b', null, nm(o))), act);
+        };
+        body.replaceChildren(newFriendly, err, h('div', { class: 'sub' }, 'Mes amicaux'),
+          ...(mineF.length ? mineF.map(fcard) : [h('p', { class: 'muted' }, 'Aucun match amical pour le moment.')]));
+        return;
+      }
+      if (!cur) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.')); return; }
+      if (!st.ms) return;
+      const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
+      const list = matchesList(cur, st.ms.filter((m) => (m.p1 === me || m.p2 === me) && !m.bye), names, me, false);
+      list.querySelector('h2').textContent = 'Mes matchs · ' + cur.name;
+      const toRef = referee && cur.status === 'live' ? st.ms.filter((m) => m.p1 && m.p2 && !m.bye && m.p1 !== me && m.p2 !== me && m.status !== 'done') : [];
+      body.replaceChildren(...[list, referee ? h('div', { class: 'card', id: 'referee-block' }, h('h2', null, '🧑‍⚖️ À arbitrer ', h('span', { class: 'pill ref' }, 'Rôle arbitre')),
+        toRef.length ? [...matchesList(cur, toRef, names, me, true).querySelectorAll('.match')] : h('p', { class: 'muted' }, 'Aucun match à arbitrer.')) : null].filter(Boolean));
+    };
+    track(() => stopM && stopM());
+    track(D.watchPlayers((ps) => { st.ps = ps; draw(); }, () => loadFail(body)));
+    track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => loadFail(body)));
+    track(D.watchTournaments((all) => {
+      st.ts = all; cur = currentTournament(all);
+      const id = cur ? cur.id : null;
+      if (id !== curId) {
+        curId = id; st.ms = null;
+        if (stopM) { stopM(); stopM = null; }
+        if (id) stopM = D.watchMatches(id, (m) => { st.ms = m; draw(); }, () => loadFail(body));
+      }
+      draw();
+    }, () => loadFail(body)));
+    draw();
+    return wrap;
+  };
+
   // ---- Écran de match : saisie, en attente, à confirmer ----
   UI.matchScreen = (tid, mid) => {
     const me = session.pid;
     const box = h('div', { id: 'match-screen' }, LOADING);
-    let sig = null, draft = null;
-    const stop = watchTournamentData(tid, ({ t, ms, names }) => {
+    let sig = null;
+    const stop = watchTournamentData(tid, ({ t, ms, names, refs }) => {
       const m = t && ms.find((x) => x.id === mid);
       if (!m) { box.replaceChildren(h('div', { class: 'card' }, 'Match introuvable'), h('a', { href: '#t/' + tid }, '‹ Retour')); return; }
-      const s = JSON.stringify([t.status, t.setsToWin, m.status, m.enteredBy, m.sets, m.p1, m.p2, m.bye, m.winner, names]);
+      const referee = !!refs[me];
+      const s = JSON.stringify([t.status, t.setsToWin, m.status, m.enteredBy, m.sets, m.p1, m.p2, m.bye, m.winner, m.refereeBy, names, referee]);
       if (s === sig) return;
-      sig = s; draft = null;
+      sig = s;
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
       const mine = (m.p1 === me || m.p2 === me) && m.p1 && m.p2 && !m.bye;
       const opp = m.p1 === me ? m.p2 : m.p1;
       const c = L._counts(m);
       const [label, cls] = mState(m);
-      const head = h('div', { class: 'card' },
-        h('div', { class: 'big' }, h('span', { class: 'pn' }, nm(m.p1)),
-          (m.sets || []).length ? h('span', { class: 'sc' }, c.sa + ' - ' + c.sb) : h('span', { class: 'sc dim' }, 'vs'),
-          h('span', { class: 'pn' }, nm(m.p2))),
-        setsText(m) ? h('div', { class: 'chips' }, m.sets.map((x) => h('span', { class: 'chip' }, x.a + '-' + x.b))) : null,
-        h('span', { class: 'pill ' + cls }, label));
+      const played = (m.sets || []).length > 0;
+      const head = h('div', { class: 'hero' },
+        h('div', { class: 'top' }, h('span', { class: 'kicker' }, m.pool ? 'Poule ' + m.pool : m.round ? 'Tableau' : 'Match', ' · ', setsLabel(t.setsToWin)),
+          h('span', null, h('span', { class: 'pill ' + cls }, label), refChip(m, names))),
+        h('div', { class: 'big', style: 'margin-top:14px' },
+          h('span', { class: 'pn' }, m.p1 ? avatar(m.p1, nm(m.p1), 'lg') : null, h('div', { style: 'margin-top:8px' }, nm(m.p1))),
+          played ? h('span', { class: 'sc' }, c.sa + ' - ' + c.sb) : h('span', { class: 'sc dim' }, 'vs'),
+          h('span', { class: 'pn' }, m.p2 ? avatar(m.p2, nm(m.p2), 'lg') : null, h('div', { style: 'margin-top:8px' }, m.bye ? 'exempt' : nm(m.p2)))),
+        played ? h('div', { class: 'chips' }, m.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null);
       const parts = [h('a', { class: 'back', href: '#t/' + tid }, '‹ ' + t.name), head];
       const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
+      const canRef = referee && !mine && m.p1 && m.p2 && !m.bye && m.status !== 'done' && t.status === 'live';
       if (mine && m.status === 'pending' && m.enteredBy === me) {
         parts.push(h('div', { class: 'card', id: 'pending-note' }, 'En attente de ' + nm(opp)));
       } else if (mine && m.status === 'pending' && t.status !== 'live') {
         parts.push(h('div', { class: 'card', id: 'closed-note' }, 'Tournoi terminé : ce score ne peut plus être confirmé ni contesté.'));
       } else if (mine && m.status === 'pending') {
         const ok = h('button', { class: 'btn', type: 'button' }, '✅ Confirmer');
-        const no = h('button', { class: 'btn ghost', type: 'button' }, '✋ Contester');
+        const no = h('button', { class: 'btn danger', type: 'button' }, '✋ Contester');
         ok.addEventListener('click', guarded(ok, err, () => D.confirmScore(tid, mid)));
         no.addEventListener('click', guarded(no, err, () => D.contestScore(tid, mid)));
-        parts.push(h('div', { class: 'card' }, h('p', null, nm(opp) + ' propose ce score. Il est exact ?'), err, ok, no));
+        parts.push(h('div', { class: 'card' }, h('p', null, nm(m.enteredBy) + ' propose ce score. Il est exact ?'), err, ok, no,
+          h('p', { class: 'muted' }, 'Si tu contestes, le match revient « à jouer » : l’admin ou un arbitre pourra trancher.')));
       } else if (mine && m.status === 'todo' && t.status === 'live') {
-        parts.push(scoreForm(t, m, nm));
+        parts.push(h('div', { class: 'card' }, h('h2', null, 'Saisir le score'),
+          setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.enterScore(tid, m.id, sets), 'Envoyer')));
+      } else if (canRef) {
+        parts.push(h('div', { class: 'card', id: 'referee-form' }, h('h2', null, '🧑‍⚖️ Saisie arbitre'),
+          h('p', { class: 'muted' }, m.status === 'pending' ? nm(m.enteredBy) + ' a proposé ' + setsText(m) + '. Ta saisie tranche et valide le match.' : 'Ta saisie valide le match directement.'),
+          setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.refereeScore(tid, m.id, sets), 'Valider comme arbitre', 'gold')));
       }
       box.replaceChildren(...parts);
     }, () => loadFail(box));
     box.stop = stop;
     return box;
-
-    function scoreForm(t, m, nm) {
-      const max = t.setsToWin * 2 - 1;
-      draft = Array.from({ length: t.setsToWin }, () => ['', '']);
-      const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
-      const rowsBox = h('div', null);
-      const add = h('button', { class: 'btn ghost small', type: 'button', id: 'add-set' }, '+ set');
-      const parse = () => {
-        const sets = [];
-        let gap = false;
-        draft.forEach((d, i) => {
-          if (d[0].trim() === '' && d[1].trim() === '') { gap = true; return; }
-          if (d[0].trim() === '' || d[1].trim() === '') throw new Error('Set ' + (i + 1) + ' incomplet');
-          if (gap) throw new Error('Remplis les sets dans l’ordre');
-          if (!/^\d{1,2}$/.test(d[0].trim()) || !/^\d{1,2}$/.test(d[1].trim())) throw new Error('Set ' + (i + 1) + ' : des nombres entiers sont attendus');
-          sets.push({ a: Number(d[0]), b: Number(d[1]) });
-        });
-        return sets;
-      };
-      const refreshAdd = () => {
-        let won = false;
-        try { won = L.matchOutcome(parse(), t.setsToWin).ok; } catch (e) { won = false; }
-        add.hidden = won || draft.length >= max;
-      };
-      const drawRows = () => {
-        rowsBox.replaceChildren(...draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
-          ...[0, 1].map((k) => h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2, value: d[k],
-            'data-set': i + 1, 'data-side': k ? 'b' : 'a', 'aria-label': 'Set ' + (i + 1) + ', score de ' + nm(k ? m.p2 : m.p1),
-            oninput: (ev) => { d[k] = ev.target.value; refreshAdd(); } })))));
-        refreshAdd();
-      };
-      add.addEventListener('click', () => { draft.push(['', '']); drawRows(); });
-      const send = h('button', { class: 'btn', type: 'submit' }, 'Envoyer');
-      const offNote = h('div', { class: 'muted', id: 'offline-send-note', role: 'status' }, 'Hors ligne : envoi dès le retour du réseau');
-      const syncNote = () => { offNote.hidden = navigator.onLine; };
-      syncNote();
-      window.addEventListener('online', syncNote);
-      window.addEventListener('offline', syncNote);
-      track(() => { window.removeEventListener('online', syncNote); window.removeEventListener('offline', syncNote); });
-      const form = h('form', { class: 'card', id: 'score-form' },
-        h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), rowsBox, add, err, send, offNote);
-      form.addEventListener('submit', guarded(send, err, async () => {
-        const sets = parse();
-        const out = L.matchOutcome(sets, t.setsToWin);
-        if (!out.ok) throw new Error(out.error);
-        await D.enterScore(tid, m.id, sets);
-      }));
-      drawRows();
-      return form;
-    }
   };
 
   UI.tournamentOrMatch = (parts) => {
@@ -1671,10 +2135,10 @@ try {
 
   const routes = {
     '': 'login', home: 'home', regles: 'regles', 'admin-login': 'admin-login', admin: 'admin',
-    t: 't', general: 'general', public: 'public'
+    t: 't', general: 'general', public: 'public', matchs: 'matchs', j: 'j'
   };
-  const PUBLIC_ROUTES = ['regles', 'public', 'general'];
-  const NAV_ACTIVE = { home: 'home', t: 'matches', general: 'general', regles: 'regles' };
+  const PUBLIC_ROUTES = ['regles', 'public', 'general', 'j'];
+  const NAV_ACTIVE = { home: 'home', matchs: 'matchs', t: 'tournoi', general: 'general', j: 'general', regles: 'regles' };
   UI.render = () => {
     if (session === undefined) return;
     const hash = location.hash.replace(/^#/, '');
@@ -1683,12 +2147,13 @@ try {
     const role = session.role;
     if (PUBLIC_ROUTES.includes(r)) { /* lisible sans connexion */ }
     else if (role === 'admin') r = 'admin';
-    else if (role === 'player') r = r === 't' ? 't' : 'home';
-    else if (r === 'admin' || r === 'home' || r === 't') r = 'login';
+    else if (role === 'player') r = r === 't' || r === 'matchs' ? r : 'home';
+    else if (r === 'admin' || r === 'home' || r === 't' || r === 'matchs') r = 'login';
     const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
       home: UI.homeScreen, admin: UI.adminScreen, general: UI.generalScreen, public: UI.publicScreen,
-      t: () => UI.tournamentOrMatch(hash.split('/')) };
-    const keepHash = PUBLIC_ROUTES.includes(r) || r === 't';
+      t: () => UI.tournamentOrMatch(hash.split('/')), matchs: () => UI.matchsScreen(hash.split('/')[1]),
+      j: () => UI.playerCardScreen(hash.split('/')[1]) };
+    const keepHash = PUBLIC_ROUTES.includes(r) || r === 't' || r === 'matchs';
     const want = keepHash ? hash : r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', home: 'home' }[r];
     if (hash !== want) {
       history.replaceState(null, '', location.pathname + location.search + (want ? '#' + want : ''));
