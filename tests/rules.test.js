@@ -375,6 +375,35 @@ test('referee advancing an elimination winner in the same batch', async () => {
   await assertSucceeds(b.commit());
 });
 
+// ---- v1.4 : score en direct ----
+const DEL = () => firebase.firestore.FieldValue.delete();
+const live = (pid, over) => ({ live: { log: 'aab', first: 'a', by: pid, at: TS(), ...over } });
+
+test('live: referee (not playing) writes and stops the live log; then validates and clears it', async () => {
+  await makeReferee('pc');
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc')));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc', { log: 'aabb' })));
+  await assertSucceeds(as('uc').doc(M('g1')).update({ live: DEL() }));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc')));
+  await assertSucceeds(as('uc').doc(M('g1')).update({ ...refScore('pc'), live: DEL() }));
+});
+
+test('live refusals: non-referee, own match, forged by/log/keys, done match, player entry during live', async () => {
+  await assertFails(as('uc').doc(M('g1')).update(live('pc')));
+  await makeReferee('pa');
+  await assertFails(as('ua').doc(M('g1')).update(live('pa')));
+  await makeReferee('pc');
+  await assertFails(as('uc').doc(M('g1')).update(live('pd')));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc', { log: 'abx' })));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc', { first: 'c' })));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc', { extra: 1 })));
+  await assertFails(as('uc').doc(M('g1')).update({ ...live('pc'), status: 'done' }));
+  await assertFails(as('uc').doc(M('g3')).update(live('pc')));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc')));
+  await assertFails(as('ua').doc(M('g1')).update({ status: 'pending', sets: sets2, enteredBy: 'pa', winner: 'pa' }));
+  await assertFails(as('ub').doc(M('g1')).update({ live: DEL() }));
+});
+
 // ---- v1.1 : matchs amicaux ----
 const F = (id) => 'pub/main/friendlies/' + id;
 const friendly = (over) => ({ p1: 'pa', p2: 'pb', setsToWin: 1, sets: [{ a: 11, b: 6 }], status: 'pending', enteredBy: 'pa', winner: 'pa', createdAt: TS(), ...over });
@@ -405,4 +434,51 @@ test('friendly: contest (delete) by a participant only while pending', async () 
   await assertSucceeds(as('ua').doc(F('f2')).set(friendly()));
   await assertFails(as('uc').doc(F('f2')).delete());
   await assertSucceeds(as('ub').doc(F('f2')).delete());
+});
+
+// ---- v1.4 : amical en direct ----
+const fLive = (over) => ({ p1: 'pa', p2: 'pb', setsToWin: 1, sets: [], status: 'live', enteredBy: 'pa', winner: null, createdAt: TS(),
+  live: { log: '', first: 'a', by: 'pa', at: TS() }, ...over });
+
+test('friendly live: start, both players update the log, end goes to the opponent for confirmation', async () => {
+  await assertSucceeds(as('ua').doc(F('l1')).set(fLive()));
+  await assertSucceeds(anon().doc(F('l1')).get());
+  await assertSucceeds(as('ua').doc(F('l1')).update({ live: { log: 'aab', first: 'a', by: 'pa', at: TS() } }));
+  await assertSucceeds(as('ub').doc(F('l1')).update({ live: { log: 'aabb', first: 'a', by: 'pb', at: TS() } }));
+  await assertSucceeds(as('ub').doc(F('l1')).update({ status: 'pending', sets: [{ a: 11, b: 4 }], winner: 'pa', enteredBy: 'pb', live: DEL() }));
+  await assertFails(as('ub').doc(F('l1')).update({ status: 'done', confirmedAt: TS() }));
+  await assertSucceeds(as('ua').doc(F('l1')).update({ status: 'done', confirmedAt: TS() }));
+});
+
+test('friendly live refusals: outsider, forged log/by, scores at start, done directly, keep live on end', async () => {
+  await assertFails(as('uc').doc(F('l2')).set(fLive()));
+  await assertFails(as('ua').doc(F('l3')).set(fLive({ sets: [{ a: 11, b: 4 }] })));
+  await assertFails(as('ua').doc(F('l4')).set(fLive({ live: { log: 'x', first: 'a', by: 'pa', at: TS() } })));
+  await assertSucceeds(as('ua').doc(F('l5')).set(fLive()));
+  await assertFails(as('uc').doc(F('l5')).update({ live: { log: 'a', first: 'a', by: 'pc', at: TS() } }));
+  await assertFails(as('ua').doc(F('l5')).update({ live: { log: 'a', first: 'a', by: 'pb', at: TS() } }));
+  await assertFails(as('ua').doc(F('l5')).update({ status: 'done', sets: [{ a: 11, b: 4 }], winner: 'pa', live: DEL() }));
+  await assertFails(as('ua').doc(F('l5')).update({ status: 'pending', sets: [{ a: 11, b: 4 }], winner: 'pa' }));
+  await assertFails(as('uc').doc(F('l5')).delete());
+  await assertSucceeds(as('ub').doc(F('l5')).delete());
+});
+
+// ---- v1.4 : arbitre désigné par un des 2 joueurs ----
+test('match ref: a participant names a referee, who can then run live and validate', async () => {
+  await assertSucceeds(as('ua').doc(M('g1')).update({ ref: 'pc' }));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc')));
+  await assertSucceeds(as('uc').doc(M('g1')).update({ ...refScore('pc'), live: DEL() }));
+});
+
+test('match ref refusals: outsider, participant as ref, unknown/inactive player, other keys, ref not named elsewhere', async () => {
+  await assertFails(as('uc').doc(M('g1')).update({ ref: 'pc' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pb' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pz' }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pc', status: 'done' }));
+  await assertSucceeds(as('ub').doc(M('g1')).update({ ref: 'pc' }));
+  await assertFails(as('uc').doc(M('g2')).update(refScore('pc')));
+  await assertSucceeds(as('ua').doc(M('g1')).update({ ref: null }));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc')));
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('pub/main/players/pc').update({ active: false }));
+  await assertFails(as('ua').doc(M('g1')).update({ ref: 'pc' }));
 });

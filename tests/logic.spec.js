@@ -352,3 +352,33 @@ test('generalStandings: active players without confirmed match listed at 500, 0-
   const r = await page.evaluate(() => PP.logic.generalStandings([], {}, ['p', 'q']));
   expect(r.map((x) => [x.pid, x.points, x.wins, x.losses, x.tournaments])).toEqual([['p', 500, 0, 0, 0], ['q', 500, 0, 0, 0]]);
 });
+
+test('v1.4 liveState : sets, service, 10-10, fin de match', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const L = window.PP.logic;
+    const a11 = 'a'.repeat(11);
+    return {
+      start: L.liveState('', 2, 'b'),
+      four: L.liveState('aaba', 2, 'a'),
+      deuce: L.liveState('ab'.repeat(10), 2, 'a'),
+      deuce1: L.liveState('ab'.repeat(10) + 'a', 2, 'a'),
+      set2: L.liveState(a11, 2, 'a'),
+      over: L.liveState(a11 + 'b'.repeat(11) + a11 + 'aaa', 2, 'a'),
+      twelve: L.liveState('ab'.repeat(10) + 'aa', 1, 'a'),
+    };
+  });
+  expect(r.start).toMatchObject({ server: 'b', setNo: 1, over: false, cur: { a: 0, b: 0 } });
+  expect(r.four).toMatchObject({ server: 'a', cur: { a: 3, b: 1 } });
+  expect(r.deuce.server).toBe('a');
+  expect(r.deuce1.server).toBe('b');
+  expect(r.set2).toMatchObject({ sets: [{ a: 11, b: 0 }], setsA: 1, server: 'b', setNo: 2 });
+  expect(r.over).toMatchObject({ over: true, winnerSide: 'a', setsA: 2, setsB: 1, server: null });
+  expect(r.over.sets).toHaveLength(3);
+  expect(r.twelve).toMatchObject({ over: true, sets: [{ a: 12, b: 10 }] });
+});
+
+
+test('v1.4 liveState : setStart marque le début du set en cours', async ({ page }) => {
+  const r = await page.evaluate(() => [window.PP.logic.liveState('ab', 2, 'a').setStart, window.PP.logic.liveState('a'.repeat(11) + 'b', 2, 'a').setStart]);
+  expect(r).toEqual([0, 11]);
+});

@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.3 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.4 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -209,8 +209,15 @@ test.describe('comptes et connexion', () => {
     for (const d of '246801') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
     await expect(page.locator('#login-pass')).toHaveValue('24680');
     await expect(page.locator('.pin-boxes i.on')).toHaveCount(5);
-    await page.getByRole('button', { name: 'Effacer' }).click();
+    await page.getByRole('button', { name: 'Effacer', exact: true }).click();
     await expect(page.locator('.pin-boxes i.on')).toHaveCount(4);
+    await page.getByRole('button', { name: 'Tout effacer' }).click();
+    await expect(page.locator('#login-pass')).toHaveValue('');
+    for (const d of '9999') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
+    await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+    await expect(page.getByRole('alert')).toHaveText('Nom ou code incorrect');
+    await expect(page.locator('#login-pass')).toHaveValue('');
+    for (const d of '2468') await page.locator('.keypad').getByRole('button', { name: d, exact: true }).click();
     await page.locator('.keypad').getByRole('button', { name: '0', exact: true }).click();
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(page.getByText('Salut Cinq')).toBeVisible();
@@ -318,6 +325,7 @@ test.describe('espace admin', () => {
     // Le formulaire se ferme une fois l'enregistrement acquitté par le serveur.
     if (closes) await expect(row.locator('form')).toHaveCount(0);
   }
+
   test('v1.3 : carte de match — vainqueur 🏆, cases par set, filtres et progression', async ({ page }) => {
     await adminIn(page);
     await seedPlayers(page, 3);
@@ -854,7 +862,7 @@ test.describe('espace joueur', () => {
     await p.getByRole('button', { name: 'Matchs' }).click();
     await expect(p.locator('[data-match]')).toHaveCount(3);
     await expect(p.getByRole('link', { name: 'Saisir' })).toHaveCount(2);
-    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Joueurs', '#general'], ['Règles', '#regles']]) {
+    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Classement', '#general'], ['Règles', '#regles']]) {
       await expect(p.locator('nav.bottom').getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
     // saisie directe sur le match d'autres joueurs : pas de formulaire
@@ -1053,6 +1061,101 @@ test.describe('espace joueur', () => {
     await goto(p1, 't/' + tid + '/m/' + other.id);
     await expect(p1.locator('#referee-form')).toHaveCount(0);
     await ctx.close();
+  });
+
+  test('v1.4 : score en direct tenu par l’arbitre, vu en direct par les joueurs, puis validé', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 3, setsToWin: 1 });
+    const byName = Object.fromEntries(Object.entries(names).map(([k, v]) => [v, k]));
+    const target = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur3));
+    const n1 = names[target.p1], n2 = names[target.p2];
+    const ctx = await browser.newContext();
+    const admin = await ctx.newPage();
+    await adminLogin(admin);
+    await admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' }).click();
+    await expect(admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' })).toHaveAttribute('aria-pressed', 'true');
+    const ref = await playerPage(browser, 'Joueur3');
+    await goto(ref, 't/' + tid + '/m/' + target.id);
+    await ref.locator('#start-live').click();
+    await ref.getByRole('button', { name: '🏓 ' + n1 + ' sert' }).click();
+    const pt = (n) => ref.getByRole('button', { name: 'Point pour ' + n });
+    await pt(n1).click(); await pt(n1).click(); await pt(n2).click();
+    await expect(ref.locator('[data-pts="a"]')).toHaveText('2');
+    await expect(ref.locator('[data-pts="b"]')).toHaveText('1');
+    await ref.getByRole('button', { name: '↶ Annuler' }).click();
+    await expect(ref.locator('[data-pts="b"]')).toHaveText('0');
+    await expect.poll(async () => ((await matchesOfTid(ref, tid)).find((m) => m.id === target.id).live || {}).log).toBe('aa');
+    // −1 : retire le dernier point du joueur dans le set en cours (même s'il n'est pas le dernier point joué)
+    await pt(n2).click(); await pt(n1).click();
+    await expect(ref.getByRole('button', { name: 'Retirer un point à ' + n2 })).toBeEnabled();
+    await ref.getByRole('button', { name: 'Retirer un point à ' + n2 }).click();
+    await expect(ref.locator('[data-pts="b"]')).toHaveText('0');
+    await expect(ref.locator('[data-pts="a"]')).toHaveText('3');
+    await expect(ref.getByRole('button', { name: 'Retirer un point à ' + n2 })).toBeDisabled();
+    await ref.getByRole('button', { name: 'Retirer un point à ' + n1 }).click();
+    await expect(ref.locator('[data-pts="a"]')).toHaveText('2');
+    await expect.poll(async () => ((await matchesOfTid(ref, tid)).find((m) => m.id === target.id).live || {}).log).toBe('aa');
+    // un joueur du match voit le direct et ne peut plus saisir le score lui-même
+    const pa = await playerPage(browser, n1);
+    await expect(pa.locator('#live-now .live-sc')).toContainText('2');
+    await goto(pa, 't/' + tid + '/m/' + target.id);
+    await expect(pa.locator('#live-note')).toBeVisible();
+    await expect(pa.getByRole('button', { name: 'Envoyer' })).toHaveCount(0);
+    await pt(n1).click();
+    await expect(pa.locator('.live-sc')).toContainText('3');
+    // l'admin voit le badge EN DIRECT dans la gestion du tournoi
+    await goto(admin, 'admin/t/' + tid);
+    await expect(admin.locator('[data-match="' + target.id + '"] .live-pill')).toBeVisible();
+    for (let i = 0; i < 8; i++) await pt(n1).click();
+    await expect(ref.locator('#live-over')).toContainText(n1);
+    await expect(pt(n1)).toBeDisabled();
+    await ref.locator('#live-validate').click();
+    await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
+    const done = (await matchesOfTid(ref, tid)).find((m) => m.id === target.id);
+    expect(done).toMatchObject({ refereeBy: byName.Joueur3, winner: target.p1, sets: [{ a: 11, b: 0 }] });
+    expect(done.live).toBeUndefined();
+    await ctx.close();
+  });
+
+  test('v1.4 : un joueur du match désigne l’arbitre, qui peut alors arbitrer ce match (et seulement lui)', async ({ browser }) => {
+    const { tid, names, matches } = await setup(browser, { n: 3, setsToWin: 1 });
+    const byName = Object.fromEntries(Object.entries(names).map(([k, v]) => [v, k]));
+    const target = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur3));
+    const other = matches.find((m) => m.id !== target.id && ![m.p1, m.p2].includes(byName.Joueur3));
+    const pa = await playerPage(browser, names[target.p1]);
+    await goto(pa, 't/' + tid + '/m/' + target.id);
+    await pa.locator('#choose-ref').getByRole('button', { name: 'Joueur3' }).click();
+    await expect(pa.locator('#choose-ref').getByRole('button', { name: '✓ Joueur3' })).toHaveAttribute('aria-pressed', 'true');
+    const ref = await playerPage(browser, 'Joueur3');
+    await expect(ref.locator('#to-referee [data-ref="' + target.id + '"]')).toBeVisible();
+    await goto(ref, 't/' + tid + '/m/' + target.id);
+    await expect(ref.locator('#start-live')).toBeVisible();
+    await fillSets(ref, [[11, 6]]);
+    await ref.getByRole('button', { name: 'Valider comme arbitre' }).click();
+    await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
+    if (other) { await goto(ref, 't/' + tid + '/m/' + other.id); await expect(ref.locator('#referee-form')).toHaveCount(0); }
+  });
+
+  test('v1.4 : amical en direct, tenu par un joueur, vu par les autres, confirmé par l’adversaire', async ({ browser }) => {
+    await setup(browser, { n: 3 });
+    const pa = await playerPage(browser, 'Joueur1');
+    await goto(pa, 'matchs/amicaux');
+    await pa.locator('#friendly-opponents').getByRole('button', { name: 'Joueur2' }).click();
+    await pa.locator('#friendly-live').click();
+    await pa.getByRole('button', { name: '🏓 Joueur1 sert' }).click();
+    await expect(pa).toHaveURL(/#matchs\/direct\/[A-Za-z0-9]+$/);
+    const pt = (n) => pa.getByRole('button', { name: 'Point pour ' + n });
+    for (let i = 0; i < 3; i++) await pt('Joueur1').click();
+    const pc = await playerPage(browser, 'Joueur3');
+    await expect(pc.locator('#live-friendlies [data-live-friendly]')).toBeVisible();
+    await expect(pc.locator('#live-friendlies .sb-s.cur').first()).toHaveText('3');
+    for (let i = 0; i < 8; i++) await pt('Joueur1').click();
+    await pa.locator('#live-validate').click();
+    await expect(pa).toHaveURL(/#matchs\/amicaux$/);
+    await expect(pc.locator('#live-friendlies')).toHaveCount(0);
+    const pb = await playerPage(browser, 'Joueur2');
+    await goto(pb, 'matchs/amicaux');
+    await pb.locator('[data-friendly]').getByRole('button', { name: 'Confirmer' }).click();
+    await expect(pb.locator('[data-friendly] .pill')).toHaveText('Défaite');
   });
 
   test('v1.1 : match amical entre joueurs, confirmé, hors classement officiel', async ({ browser }) => {
