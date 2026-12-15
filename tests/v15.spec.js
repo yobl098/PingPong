@@ -201,8 +201,10 @@ test.describe('v1.5 parcours', () => {
     await expect(j1.locator('#badges [data-badge="first"]')).toHaveClass(/on/);
     await expect(j1.locator('#badges [data-badge="remontada"]')).toHaveClass(/on/);
     await expect(j1.locator('#h2h-list [data-h2h="' + loserName + '"]')).toBeVisible();
+    await expect(j1.locator('body')).not.toContainText(/\bnull\b/);
     // sa propre fiche : réglage du son des alertes
     await goto(j1, 'j/' + byName.Joueur1);
     await expect(j1.locator('#alerts-card')).toBeVisible();
+    await expect(j1.locator('body')).not.toContainText(/\bnull\b/);
   });
 });

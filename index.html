@@ -2501,7 +2501,7 @@ try {
         h('div', { class: 'card stats' },
           h('div', null, h('div', { class: 'kicker' }, '🏆 Officiel'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
           h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k' }, 'sans points'))),
-        formCard, meCard, badgeCard, h2hCard, me === pid ? soundCard() : null,
+        ...[formCard, meCard, badgeCard, h2hCard, me === pid ? soundCard() : null].filter(Boolean),
         h('div', { class: 'card' }, h('h2', null, 'Derniers matchs'),
           hist.length ? hist.slice(-5).reverse().map((x) => h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
@@ -2567,7 +2567,7 @@ try {
       const next = toPlay[0];
       const nextCard = next && cur.status === 'live' ? h('a', { class: 'mcard', href: '#t/' + cur.id + '/m/' + next.id, id: 'next-match' },
         h('div', { class: 'kicker' }, 'Ton prochain match'),
-        h('div', { class: 'line', style: 'margin-top:8px' }, h('span', { class: 'who' }, avatar(me, session.name), h('b', null, 'Toi')), h('span', { class: 'vsx' }, 'VS'),
+        h('div', { class: 'line', style: 'margin-top:8px' }, h('span', { class: 'who', style: 'flex-shrink:0' }, avatar(me, session.name), h('b', { style: 'overflow:visible' }, 'Toi')), h('span', { class: 'vsx' }, 'VS'),
           h('span', { class: 'who' }, h('b', null, nm(next.p1 === me ? next.p2 : next.p1)), avatar(next.p1 === me ? next.p2 : next.p1, nm(next.p1 === me ? next.p2 : next.p1))),
           L.isLive(next) ? liveBadge() : h('span', { class: 'btn small' }, 'Saisir'))) : null;
       const alerts = cur.status === 'live' ? toConfirm.map((m) => h('a', { class: 'mcard alert', href: '#t/' + cur.id + '/m/' + m.id },
@@ -3184,10 +3184,10 @@ try {
         for (const m of ms) {
           if (m.bye || !m.p1 || !m.p2) continue;
           const mine = m.p1 === me || m.p2 === me, opp = m.p1 === me ? m.p2 : m.p1, href = '#t/' + t.id + '/m/' + m.id;
-          if (mine && L.isLive(m) && m.live.by !== me) fire('live:' + t.id + ':' + m.id, { kind: 'live', icon: '🏓', title: 'Ton match commence !', text: 'En direct contre ' + nm(opp) + ' · ' + t.name, href });
+          if (mine && L.isLive(m) && m.live.by !== me) fire('live:' + t.id + ':' + m.id, { kind: 'live', icon: '🏓', title: 'Ton match commence\u00a0!', text: 'En direct contre ' + nm(opp) + ' · ' + t.name, href });
           if (mine && m.status === 'pending' && m.enteredBy !== me) fire('pend:' + t.id + ':' + m.id + ':' + JSON.stringify(m.sets), { kind: 'pending', icon: '✍️', title: 'Un score attend ta confirmation', text: nm(m.enteredBy) + ' propose ' + setsText(m), href });
           if (m.ref === me && m.status === 'todo') fire('ref:' + t.id + ':' + m.id, { kind: 'ref', icon: '🧑‍⚖️', title: 'On te désigne arbitre', text: nm(m.p1) + ' vs ' + nm(m.p2) + ' · ' + t.name, href });
-          if (mine && L.isKO(m) && t.format === 'poolsko') fire('qual:' + t.id, { kind: 'qual', icon: '🏆', title: 'Tu es qualifié pour la phase finale !', text: t.name, href: '#t/' + t.id });
+          if (mine && L.isKO(m) && t.format === 'poolsko') fire('qual:' + t.id, { kind: 'qual', icon: '🏆', title: 'Tu es qualifié pour la phase finale\u00a0!', text: t.name, href: '#t/' + t.id });
         }
       }
       for (const f of st.fr) {
