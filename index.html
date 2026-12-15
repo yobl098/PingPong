@@ -66,6 +66,7 @@ input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-
 .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 700; box-shadow: none; }
 .btn.danger { background: transparent; color: var(--down); border: 1px solid #ff2d5566; box-shadow: none; }
 .btn.blue { background: var(--friendly); box-shadow: 0 8px 24px #5cc8ff2e; }
+.btn.wa { background: #25d366; color: #05200e; box-shadow: 0 8px 24px #25d3662e; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .btn.gold { background: transparent; color: var(--gold); border: 1px solid var(--gold); box-shadow: none; }
 .btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
 .links { display: flex; justify-content: space-between; margin-top: 16px; }
@@ -83,6 +84,15 @@ input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-
 .tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
 .tabs a, .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: transparent; text-decoration: none; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .tabs a.on, .tabs button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+select.psel { appearance: none; -webkit-appearance: none; border: 2px solid var(--line); font-weight: 700; background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
+select.psel.blue { border-color: #5cc8ff88; background-image: linear-gradient(45deg, transparent 50%, var(--friendly) 50%), linear-gradient(135deg, var(--friendly) 50%, transparent 50%); }
+select.psel:not(.set) { color: var(--muted); }
+.plist { margin: 8px 0 12px; }
+.plist .pl-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.plist .pl-row:last-child { border-bottom: 0; }
+.plist .pl-n { width: 20px; color: var(--muted); font-weight: 800; font-size: 12px; }
+.plist .pl-name { flex: 1; min-width: 0; font-size: 14px; }
+.plist .x { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #ff5c7a55; background: transparent; color: var(--down); font-weight: 900; font-size: 15px; cursor: pointer; }
 select { width: 100%; min-height: 50px; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-size: 16px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; }
 .check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--accent); }
@@ -130,6 +140,31 @@ a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(
 .chip { font-family: var(--mono); background: #0a101d; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 700; font-size: 13px; }
 .chip.w { border-color: var(--accent); color: var(--accent); }
 .slot { background: #0a1020; border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px; margin: 8px 0; }
+.bracket .steps { display: flex; gap: 4px; margin-bottom: 10px; }
+.bracket .steps span { flex: 1; text-align: center; font-size: 10px; font-weight: 900; padding: 7px 2px; border-radius: 9px; background: #1c2740; color: var(--muted); text-transform: uppercase; }
+.bracket .steps span.d { background: #2fe38a22; color: var(--up); } .bracket .steps span.on { background: var(--accent); color: #070b14; }
+.tree-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px 6px; }
+.tree { display: flex; min-width: min-content; }
+.tree .rd { display: flex; flex-direction: column; min-width: 112px; flex: 1; }
+.tree .rd-t, .third-box .rd-t { font-size: 9px; font-weight: 900; letter-spacing: 1.2px; color: var(--muted); text-align: center; text-transform: uppercase; margin-bottom: 6px; }
+.tree .rd.last .rd-t { color: var(--gold); } .rd-t.bronze { color: var(--bronze) !important; }
+.tree .rd-b { flex: 1; display: flex; flex-direction: column; }
+.tree .pr { flex: 1; display: flex; flex-direction: column; position: relative; }
+.tree .tm { flex: 1; display: flex; align-items: center; position: relative; padding: 4px 9px; }
+.tree .rd.first .tm { padding-left: 0; } .tree .rd.last .tm { padding-right: 0; }
+.tree .tm .slot { width: 100%; margin: 0; }
+.tree .rd:not(.last) .tm::after { content: ''; position: absolute; right: 0; top: 50%; width: 9px; border-top: 2px solid #3d5a1a; }
+.tree .rd:not(.first) .tm::before { content: ''; position: absolute; left: 0; top: 50%; width: 9px; border-top: 2px solid #3d5a1a; }
+.tree .rd:not(.last) .pr.two::after { content: ''; position: absolute; right: -1px; top: 25%; bottom: 25%; border-right: 2px solid #3d5a1a; }
+.slot { display: block; color: var(--text); text-decoration: none; }
+.slot .bl { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; padding: 3px 0; }
+.slot .bl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.slot .bl.w { font-weight: 900; color: var(--accent); } .slot .bl.l { color: var(--muted); text-decoration: line-through; } .slot .bl.tbd { color: #4a5577; font-style: italic; }
+.slot.final { border-color: #6b5418; background: linear-gradient(150deg, #2a2208, #0a1020); }
+.slot.third { border-color: #5a3a1e; background: linear-gradient(150deg, #2a1708, #0a1020); }
+.slot.bye { opacity: .5; }
+.slot .lv { font-size: 9px; font-weight: 900; color: var(--live); letter-spacing: 1px; }
+.third-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #5a3a1e; }
 .slot.live { border-color: var(--live); box-shadow: 0 0 16px #ff2d5533; }
 .bl { display: flex; justify-content: space-between; min-height: 34px; align-items: center; font-weight: 700; color: #56627f; }
 .bl + .bl { border-top: 1px solid #1a2336; }
@@ -388,6 +423,10 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .tbl.fit .who .av { width: 32px; height: 32px; font-size: 11px; flex: none; }
 .nm2 { display: block; min-width: 0; line-height: 1.15; }
 .nm2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.form { display: flex; gap: 3px; margin-top: 3px; }
+.form i { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; font-weight: 900; }
+.form i.v { background: #2fe38a26; color: var(--up); } .form i.d { background: #ff5c7a26; color: var(--down); }
+.form.sm i { width: 9px; height: 9px; border-radius: 2px; } .form.sm i.v { background: var(--up); } .form.sm i.d { background: var(--down); }
 .nm2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); }
 .tbl.fit td.rk { font-size: 16px; }
 .tbl.gen .delta { font-size: 11px; padding: 2px 4px; white-space: nowrap; }
@@ -528,7 +567,9 @@ PP.logic.nextSlot = function (round, slot) {
   return { id: 'r' + (round + 1) + 's' + Math.floor(slot / 2), side: slot % 2 === 0 ? 'p1' : 'p2' };
 };
 
-PP.logic.buildBracket = function (pids, rng = Math.random) {
+// opts.seeded : pids déjà rangés par tête de série (phase finale après poules), sinon tirage au sort.
+// opts.third : ajoute le match pour la 3e place 'p3' (perdants des demi-finales), s'il y a 2 vraies demies.
+PP.logic.buildBracket = function (pids, rng = Math.random, opts = {}) {
   const n = pids.length;
   if (n < 2) return [];
   let size = 2;
@@ -539,7 +580,7 @@ PP.logic.buildBracket = function (pids, rng = Math.random) {
     const m = order.length * 2;
     order = order.flatMap((x) => [x, m + 1 - x]);
   }
-  const players = shuffled(pids, rng);
+  const players = opts.seeded ? pids.slice() : shuffled(pids, rng);
   const seat = (seed) => (seed <= n ? players[seed - 1] : null);
   const rounds = Math.log2(size);
   const matches = [];
@@ -564,8 +605,40 @@ PP.logic.buildBracket = function (pids, rng = Math.random) {
       byId[nx.id][nx.side] = m.winner;
     }
   }
+  if (opts.third && rounds >= 2) {
+    const semis = matches.filter((m) => m.round === rounds - 1);
+    if (semis.length === 2 && semis.every((m) => !m.bye)) {
+      matches.push({ id: 'p3', round: rounds, slot: 1, third: true, from: semis.map((m) => m.id), p1: null, p2: null, bye: false,
+        status: 'todo', winner: null, sets: [], enteredBy: null });
+    }
+  }
   return matches;
 };
+// Perdant d'un match joué (null sinon).
+PP.logic.loserOf = (m) => (m && m.status === 'done' && !m.bye && m.winner ? (m.winner === m.p1 ? m.p2 : m.p1) : null);
+// Match pour la 3e place alimenté par ce match (demi-finale) : { id: 'p3', side } ou null.
+PP.logic.thirdSlot = function (m, all) {
+  const p3 = (all || []).find((x) => x.id === 'p3');
+  if (!p3 || !Array.isArray(p3.from)) return null;
+  const i = p3.from.indexOf(m.id);
+  return i < 0 ? null : { id: 'p3', side: i === 0 ? 'p1' : 'p2' };
+};
+// Têtes de série de la phase finale : les q premiers de chaque poule ; tous les 1ers d'abord, puis les 2es
+// (chaque groupe rangé par victoires, différence de sets, puis de points). null si une poule n'est pas finie.
+PP.logic.finalsSeeds = function (t, matches) {
+  const q = t.qualifiers === 1 ? 1 : 2;
+  const pms = (matches || []).filter((m) => m.pool);
+  if (!pms.length || pms.some((m) => m.status !== 'done' && !m.bye)) return null;
+  const ranks = [[], []];
+  for (const l of Object.keys(t.pools || {}).sort()) {
+    const rows = PP.logic.poolStandings(t.pools[l], pms.filter((m) => m.pool === l));
+    for (let k = 0; k < q && k < rows.length; k++) ranks[k].push(rows[k]);
+  }
+  const by = (x, y) => y.wins - x.wins || y.setDiff - x.setDiff || y.pointDiff - x.pointDiff || (x.pid < y.pid ? -1 : 1);
+  return [...ranks[0].sort(by), ...ranks[1].sort(by)].map((r) => r.pid);
+};
+// Match du tableau (élimination, ou phase finale après poules).
+PP.logic.isKO = (m) => !!m && typeof m.round === 'number';
 
 // ---- Classements ----
 // Barème FFTT coefficient 1 (spec §7). Ligne : [écart mini inclus, favori gagne (V, D), surprise (V, D)].
@@ -718,6 +791,11 @@ PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
   return out;
 };
 
+// Forme : les n derniers résultats officiels d'un joueur (true = victoire), du plus ancien au plus récent.
+PP.logic.recentForm = function (tournaments, matchesByTournament, pid, n = 5) {
+  return PP.logic.pointsHistory(tournaments, matchesByTournament, pid).slice(-n).map((x) => x.won);
+};
+
 // Résultat final d'un tournoi : { first, second, thirds: [], rest: [{ pid, wins, losses }] } (null si rien de joué).
 PP.logic.tournamentPodium = function (t, matches) {
   const ms = (matches || []).filter((m) => m && !m.bye && m.status === 'done' && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2));
@@ -730,14 +808,17 @@ PP.logic.tournamentPodium = function (t, matches) {
   }
   let order = [];
   let thirds = [];
-  if (t.format === 'elim') {
-    const max = Math.max(0, ...(matches || []).map((m) => m.round || 0));
-    const fin = (matches || []).find((m) => m.round === max && m.slot === 0);
+  if (t.format === 'elim' || t.format === 'poolsko') {
+    const ko = (matches || []).filter(PP.logic.isKO);
+    const max = Math.max(0, ...ko.map((m) => m.round || 0));
+    const fin = ko.find((m) => m.round === max && m.slot === 0);
     if (!fin || fin.status !== 'done' || !fin.winner) return null;
     const second = fin.winner === fin.p1 ? fin.p2 : fin.p1;
     order = [fin.winner, second];
-    thirds = (matches || []).filter((m) => m.round === max - 1 && m.status === 'done' && !m.bye && m.winner)
-      .map((m) => (m.winner === m.p1 ? m.p2 : m.p1)).filter(Boolean);
+    const p3 = ko.find((m) => m.id === 'p3');
+    thirds = p3 ? (p3.status === 'done' && p3.winner ? [p3.winner] : [])
+      : ko.filter((m) => m.round === max - 1 && m.status === 'done' && !m.bye && m.winner)
+        .map((m) => (m.winner === m.p1 ? m.p2 : m.p1)).filter(Boolean);
     const placed = new Set([...order, ...thirds]);
     const rest = Object.values(wl).filter((r) => !placed.has(r.pid))
       .sort((x, y) => y.wins - x.wins || x.losses - y.losses || (x.pid < y.pid ? -1 : 1));
@@ -1115,11 +1196,11 @@ try {
   const matchesCol = (tid) => F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches');
   const matchDoc = (tid, mid) => doc('pub', 'main', 'tournaments', tid, 'matches', mid);
 
-  D.launchTournament = async ({ name, date, format, setsToWin, playerIds, poolCount }) => {
+  D.launchTournament = async ({ name, date, format, setsToWin, playerIds, poolCount, qualifiers, thirdPlace }) => {
     const clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (!clean) throw new Error('Donne un nom au tournoi');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Date invalide');
-    if (format !== 'pools' && format !== 'elim') throw new Error('Format invalide');
+    if (format !== 'pools' && format !== 'elim' && format !== 'poolsko') throw new Error('Format invalide');
     if (setsToWin !== 1 && setsToWin !== 2 && setsToWin !== 3) throw new Error('Sets gagnants : 1, 2 ou 3');
     const pids = [...new Set(playerIds || [])];
     if (pids.length < 2) throw new Error('Il faut au moins 2 joueurs');
@@ -1127,7 +1208,12 @@ try {
     const b = F.writeBatch(db);
     let nbMatches = 0;
     const base = { name: clean, date, format, setsToWin, playerIds: pids, status: 'live', createdAt: F.serverTimestamp() };
-    if (format === 'pools') {
+    if (format !== 'pools') base.thirdPlace = thirdPlace === true;
+    if (format === 'poolsko') {
+      base.qualifiers = qualifiers === 1 ? 1 : 2;
+      if (poolCount * base.qualifiers < 2) throw new Error('Il faut au moins 2 qualifiés pour la phase finale');
+    }
+    if (format !== 'elim') {
       if (!Number.isInteger(poolCount) || poolCount < 1 || poolCount > Math.floor(pids.length / 2)) {
         throw new Error('Nombre de poules invalide : chaque poule doit avoir au moins 2 joueurs');
       }
@@ -1142,16 +1228,34 @@ try {
       }
     } else {
       b.set(tref, base);
-      for (const { id, ...m } of L.buildBracket(pids)) { nbMatches++; b.set(F.doc(matchesCol(tref.id), id), m); }
+      for (const { id, ...m } of L.buildBracket(pids, Math.random, { third: base.thirdPlace })) { nbMatches++; b.set(F.doc(matchesCol(tref.id), id), m); }
     }
     if (nbMatches + 1 > 500) throw new Error('Trop de matchs pour un seul tournoi (max 499)');
     await b.commit();
     return tref.id;
   };
 
+  // Phase finale (format « Poules + finale ») : l'admin la lance quand toutes les poules sont jouées.
+  D.startFinals = async (tid) => {
+    const tsnap = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
+    if (!tsnap.exists()) throw new Error('Tournoi introuvable');
+    const t = tsnap.data();
+    if (t.format !== 'poolsko') throw new Error('Ce tournoi n’a pas de phase finale');
+    const all = snapList(await F.getDocs(matchesCol(tid)));
+    if (all.some(L.isKO)) throw new Error('La phase finale est déjà lancée');
+    const seeds = L.finalsSeeds(t, all);
+    if (!seeds) throw new Error('Toutes les poules doivent être terminées');
+    if (seeds.length < 2) throw new Error('Il faut au moins 2 qualifiés');
+    const b = F.writeBatch(db);
+    for (const { id, ...m } of L.buildBracket(seeds, Math.random, { seeded: true, third: t.thirdPlace === true })) b.set(matchDoc(tid, id), m);
+    b.update(doc('pub', 'main', 'tournaments', tid), { finalsAt: F.serverTimestamp() });
+    await b.commit();
+  };
+
   const RESET = () => ({ status: 'todo', sets: [], winner: null, enteredBy: null, confirmedAt: F.deleteField() });
 
-  D.adminSetScore = async (tid, mid, sets) => {
+  // keepLive : validation depuis l'écran du direct, on garde le journal des points (stats du match).
+  D.adminSetScore = async (tid, mid, sets, keepLive) => {
     const tsnap = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
     if (!tsnap.exists()) throw new Error('Tournoi introuvable');
     const t = tsnap.data();
@@ -1165,11 +1269,21 @@ try {
     const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
     const oldWinner = m.status === 'done' ? m.winner : null;
     const writes = []; // [mid, data]
-    const first = { sets: sets.map((s) => ({ a: s.a, b: s.b })), status: 'done', winner, enteredBy: null, live: F.deleteField() };
+    const first = { sets: sets.map((s) => ({ a: s.a, b: s.b })), status: 'done', winner, enteredBy: null };
+    if (!keepLive) first.live = F.deleteField();
     // confirmedAt : posé à la première confirmation seulement ; une correction d'un match déjà 'done' le conserve.
     if (m.status !== 'done') first.confirmedAt = F.serverTimestamp();
     writes.push([mid, first]);
-    if (t.format === 'elim') {
+    const th = L.isKO(m) ? L.thirdSlot(m, all) : null;
+    if (th && byId.p3) {
+      // Demi-finale : le perdant va dans le match pour la 3e place.
+      const p3 = byId.p3, loser = winner === m.p1 ? m.p2 : m.p1;
+      if (p3[th.side] !== loser) {
+        if (p3.status !== 'todo' && !window.confirm('Le perdant change : le match pour la 3e place sera remis à jouer')) throw new Error('Correction annulée');
+        writes.push(['p3', p3.status !== 'todo' ? { [th.side]: loser, ...RESET() } : { [th.side]: loser }]);
+      }
+    }
+    if (L.isKO(m) && !m.third) {
       const nx = L.nextSlot(m.round, m.slot);
       if (byId[nx.id]) {
         if (oldWinner && oldWinner !== winner) {
@@ -1249,6 +1363,18 @@ try {
     } catch (e) { throw await refused(e); }
   };
 
+  // Tableau : le vainqueur avance dans la case suivante ; en demi-finale, le perdant va au match pour la 3e place.
+  const advanceKO = async (b, tid, mid, m, winner) => {
+    if (!L.isKO(m) || m.third) return;
+    const nx = L.nextSlot(m.round, m.slot);
+    const ns = await F.getDoc(matchDoc(tid, nx.id));
+    if (ns.exists() && ns.data().status === 'todo' && ns.data()[nx.side] == null) b.update(matchDoc(tid, nx.id), { [nx.side]: winner });
+    const p3 = await F.getDoc(matchDoc(tid, 'p3'));
+    if (p3.exists() && Array.isArray(p3.data().from)) {
+      const i = p3.data().from.indexOf(mid), side = i === 0 ? 'p1' : 'p2';
+      if (i >= 0 && p3.data().status === 'todo' && p3.data()[side] == null) b.update(matchDoc(tid, 'p3'), { [side]: winner === m.p1 ? m.p2 : m.p1 });
+    }
+  };
   // En élimination, la confirmation et l'avancement du vainqueur partent dans le même lot.
   D.confirmScore = async (tid, mid) => {
     const ms = await F.getDoc(matchDoc(tid, mid));
@@ -1257,13 +1383,7 @@ try {
     if (m.status !== 'pending') throw new Error("Ce score n'est plus à confirmer");
     const b = F.writeBatch(db);
     b.update(matchDoc(tid, mid), { status: 'done', confirmedAt: F.serverTimestamp() });
-    if (typeof m.round === 'number') {
-      const nx = L.nextSlot(m.round, m.slot);
-      const ns = await F.getDoc(matchDoc(tid, nx.id));
-      if (ns.exists() && ns.data().status === 'todo' && ns.data()[nx.side] == null) {
-        b.update(matchDoc(tid, nx.id), { [nx.side]: m.winner });
-      }
-    }
+    await advanceKO(b, tid, mid, m, m.winner);
     try { await b.commit(); } catch (e) { throw await refused(e); }
   };
 
@@ -1274,7 +1394,7 @@ try {
   };
 
   // Arbitre : saisit le score d'un match où il ne joue pas ; validé directement (et avancement en élimination).
-  D.refereeScore = async (tid, mid, sets) => {
+  D.refereeScore = async (tid, mid, sets, keepLive) => {
     if (!session || session.role !== 'player') throw new Error('Réservé aux arbitres');
     const me = await F.getDoc(doc('pub', 'main', 'players', session.pid));
     const t = await F.getDoc(doc('pub', 'main', 'tournaments', tid));
@@ -1291,12 +1411,8 @@ try {
     const winner = out.winnerSide === 'a' ? m.p1 : m.p2;
     const b = F.writeBatch(db);
     b.update(matchDoc(tid, mid), { status: 'done', sets: sets.map((s) => ({ a: s.a, b: s.b })), enteredBy: session.pid,
-      refereeBy: session.pid, winner, confirmedAt: F.serverTimestamp(), live: F.deleteField() });
-    if (typeof m.round === 'number') {
-      const nx = L.nextSlot(m.round, m.slot);
-      const ns = await F.getDoc(matchDoc(tid, nx.id));
-      if (ns.exists() && ns.data().status === 'todo' && ns.data()[nx.side] == null) b.update(matchDoc(tid, nx.id), { [nx.side]: winner });
-    }
+      refereeBy: session.pid, winner, confirmedAt: F.serverTimestamp(), ...(keepLive ? {} : { live: F.deleteField() }) });
+    await advanceKO(b, tid, mid, m, winner);
     try { await b.commit(); } catch (e) { throw await refused(e); }
   };
 
@@ -1332,7 +1448,7 @@ try {
     if (!out.ok) throw new Error(out.error);
     try {
       await F.updateDoc(friendlyDoc(fid), { status: 'pending', sets: sets.map((x) => ({ a: x.a, b: x.b })), enteredBy: session.pid,
-        winner: out.winnerSide === 'a' ? f.p1 : f.p2, live: F.deleteField() });
+        winner: out.winnerSide === 'a' ? f.p1 : f.p2 }); // le journal des points reste (stats du match)
     } catch (e) { throw await refused(e); }
   };
   D.confirmFriendly = async (fid) => {
@@ -1403,6 +1519,21 @@ try {
       scoreBoard(m, nm, t), h('div', { class: 'mfoot' }, ...(live ? [liveBadge(), ...foot.slice(1)] : foot).filter(Boolean)));
   };
 
+  // Lien vers un écran de l'app (pour WhatsApp) et bouton « Prévenir sur WhatsApp » : le message est prêt,
+  // la personne choisit le contact ou le groupe et appuie sur Envoyer (iPhone et Android).
+  const appLink = (hash) => location.origin + location.pathname + hash;
+  const waUrl = (text) => 'https://wa.me/?text=' + encodeURIComponent(text);
+  const waButton = (label, text, id, cls) => h('a', { class: 'btn wa' + (cls ? ' ' + cls : ''), id, href: waUrl(text), target: '_blank', rel: 'noopener' }, label);
+  // Liste déroulante native (roue sur iPhone, fenêtre sur Android) : joueurs triés de A à Z.
+  // players : [{ id, name }] ; onPick(pid|'') appelé au choix.
+  const playerSelect = (id, label, placeholder, players, value, onPick, cls) => {
+    const sel = h('select', { id, class: 'psel' + (cls ? ' ' + cls : '') + (value ? ' set' : ''), 'aria-label': label },
+      h('option', { value: '' }, placeholder),
+      players.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((p) => h('option', { value: p.id, selected: p.id === value }, p.name)));
+    sel.value = value || '';
+    sel.addEventListener('change', () => onPick(sel.value));
+    return sel;
+  };
   const titleH = (kicker, a, b) => [h('div', { class: 'kicker' }, kicker), h('div', { class: 'title' }, a + ' ', h('b', null, b))];
   const progressBar = (done, total) => h('div', { class: 'prog', 'aria-label': done + ' matchs joués sur ' + total },
     Array.from({ length: Math.min(total, 40) }, (_, i) => h('i', { class: i < Math.round(done * Math.min(total, 40) / Math.max(total, 1)) ? 'd' : null })));
@@ -1594,7 +1725,13 @@ try {
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
     const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
-    const fmt = pills('t-format', 'Format', [['pools', 'Poules'], ['elim', 'Élimination']], 'pools');
+    const fmt = pills('t-format', 'Format', [['pools', 'Poules'], ['poolsko', 'Poules + finale'], ['elim', 'Élimination']], 'pools');
+    const qual = pills('t-qual', 'Qualifiés par poule', [['1', '1er seulement'], ['2', '2 premiers']], '2');
+    qual.id = 'qual-field';
+    let third = true;
+    const thirdBtn = h('button', { type: 'button', class: 'toggle', id: 't-third', 'aria-pressed': 'true' }, h('i'), '🥉 Match pour la 3e place');
+    thirdBtn.addEventListener('click', () => { third = !third; thirdBtn.setAttribute('aria-pressed', String(third)); refresh(); });
+    const thirdField = h('div', { class: 'field', id: 'third-field' }, thirdBtn, h('div', { class: 'muted' }, 'Les 2 perdants des demi-finales jouent la petite finale.'));
     const stw = pills('t-sets', 'Sets gagnants', [['1', '1 set'], ['2', '2 sets'], ['3', '3 sets']], '2');
     let pools = 1;
     const poolOut = h('output', { id: 't-pools', 'aria-live': 'polite' }, '1');
@@ -1604,54 +1741,68 @@ try {
       h('div', { class: 'stepper' }, minus, poolOut, plus));
     const preview = h('div', { class: 'muted', id: 'preview' });
     const count = h('span', { class: 'count' });
-    const list = h('div', { id: 'new-players', class: 'pchips' }, LOADING);
+    const list = h('div', { id: 'new-players' }, LOADING);
+    const chosen = h('div', { class: 'plist', id: 'chosen-players' });
+    let actives = [];
     const btn = h('button', { class: 'btn', type: 'submit', disabled: true }, '🏓 Lancer le tournoi');
     const format = () => fmt.querySelector('input:checked').value;
     const sets = () => Number(stw.querySelector('input:checked').value);
 
+    const drawPlayers = () => {
+      const rest = actives.filter((p) => !selected.has(p.id));
+      list.replaceChildren(playerSelect('add-player', 'Ajouter un joueur', rest.length ? '➕ Ajouter un joueur' : 'Tous les joueurs sont ajoutés', rest, '',
+        (v) => { if (v) { selected.add(v); drawPlayers(); refresh(); const s2 = list.querySelector('select'); if (s2) s2.focus(); } }));
+      const pick = actives.filter((p) => selected.has(p.id));
+      chosen.replaceChildren(...pick.map((p, i) => h('div', { class: 'pl-row', 'data-chosen': p.name },
+        h('span', { class: 'pl-n' }, i + 1), avatar(p.id, p.name), h('span', { class: 'pl-name' }, nameStack(p.name)),
+        h('button', { type: 'button', class: 'x', 'aria-label': 'Retirer ' + p.name, onclick: () => { selected.delete(p.id); drawPlayers(); refresh(); } }, '✕'))));
+      if (!actives.length) list.textContent = 'Aucun joueur : crée d’abord des comptes dans Joueurs.';
+    };
     const refresh = () => {
       const n = selected.size;
-      all.textContent = boxes.length && boxes.every((c) => c.checked) ? 'Tout décocher' : 'Tout cocher';
-      count.textContent = n ? ' · ' + n + ' sélectionné' + (n > 1 ? 's' : '') : '';
+      all.textContent = actives.length && actives.every((p) => selected.has(p.id)) ? 'Tout retirer' : 'Tout ajouter';
+      count.textContent = n ? ' · ' + n + ' ajouté' + (n > 1 ? 's' : '') : '';
       const max = Math.max(1, Math.floor(n / 2));
       pools = Math.min(Math.max(1, pools), max);
       poolOut.textContent = String(pools);
       minus.disabled = pools <= 1; plus.disabled = pools >= max;
-      if (format() === 'pools') {
+      const f = format();
+      qual.hidden = f !== 'poolsko';
+      thirdField.hidden = f === 'pools';
+      if (f !== 'elim') {
         poolField.hidden = false;
-        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs' : UI.poolPreview(n, pools);
+        const q = pools * Number(qual.querySelector('input:checked').value);
+        preview.textContent = n < 2 ? 'Ajoute au moins 2 joueurs' : UI.poolPreview(n, pools)
+          + (f === 'poolsko' ? (q < 2 ? ' · il faut au moins 2 qualifiés : ajoute une poule ou prends les 2 premiers' : ' → phase finale à ' + q + ' qualifiés' + (third && q >= 4 ? ' + 3e place' : '')) : '');
+        btn.disabled = n < 2 || (f === 'poolsko' && q < 2);
+        return;
       } else {
         poolField.hidden = true;
         let size = 2;
         while (size < n) size *= 2;
-        preview.textContent = n < 2 ? 'Sélectionne au moins 2 joueurs'
-          : 'Tableau de ' + size + (size > n ? ' (' + (size - n) + ' exempt' + (size - n > 1 ? 's' : '') + ')' : '');
+        preview.textContent = n < 2 ? 'Ajoute au moins 2 joueurs'
+          : 'Tableau de ' + size + (size > n ? ' (' + (size - n) + ' exempt' + (size - n > 1 ? 's' : '') + ')' : '') + (third && size >= 4 ? ' + match pour la 3e place' : '');
       }
       btn.disabled = n < 2;
     };
     minus.addEventListener('click', () => { pools--; refresh(); });
     plus.addEventListener('click', () => { pools++; refresh(); });
 
-    const all = h('button', { class: 'linkbtn', type: 'button' }, 'Tout cocher');
-    const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, stw, poolField, preview,
-      h('div', { class: 'sub row-between' }, h('span', null, 'Joueurs', count), all), list, err, btn);
-    let boxes = [];
+    const all = h('button', { class: 'linkbtn', type: 'button', id: 'all-players' }, 'Tout ajouter');
+    const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, qual, stw, poolField, thirdField, preview,
+      h('div', { class: 'sub row-between' }, h('span', null, 'Joueurs', count), all), list, chosen, err, btn);
     all.addEventListener('click', () => {
-      const on = boxes.some((c) => !c.checked);
-      boxes.forEach((c) => { c.checked = on; if (on) selected.add(c.value); else selected.delete(c.value); });
-      refresh();
+      const on = actives.some((p) => !selected.has(p.id));
+      actives.forEach((p) => { if (on) selected.add(p.id); else selected.delete(p.id); });
+      drawPlayers(); refresh();
     });
     track(D.watchPlayers((players) => {
-      players = players.filter((p) => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-      for (const id of [...selected]) if (!players.some((p) => p.id === id)) selected.delete(id);
-      boxes = players.map((p) => h('input', { type: 'checkbox', value: p.id, checked: selected.has(p.id),
-        onchange: (ev) => { if (ev.target.checked) selected.add(p.id); else selected.delete(p.id); refresh(); } }));
-      list.replaceChildren(...players.map((p, i) => h('label', { class: 'pchip' }, boxes[i],
-        h('span', { class: 'tick' }), p.name)));
-      if (!players.length) list.textContent = 'Aucun joueur : crée d’abord des comptes dans Joueurs.';
-      refresh();
+      actives = players.filter((p) => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      for (const id of [...selected]) if (!actives.some((p) => p.id === id)) selected.delete(id);
+      drawPlayers(); refresh();
     }, () => loadFail(list)));
     fmt.addEventListener('change', refresh);
+    qual.addEventListener('change', refresh);
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       err.textContent = '';
@@ -1660,7 +1811,9 @@ try {
         const tid = await D.launchTournament({
           name: nameIn.querySelector('input').value, date: dateIn.querySelector('input').value,
           format: format(), setsToWin: sets(),
-          playerIds: [...selected], poolCount: format() === 'pools' ? pools : undefined });
+          playerIds: actives.filter((p) => selected.has(p.id)).map((p) => p.id), poolCount: format() !== 'elim' ? pools : undefined,
+          qualifiers: format() === 'poolsko' ? Number(qual.querySelector('input:checked').value) : undefined,
+          thirdPlace: format() !== 'pools' ? third : undefined });
         location.hash = 'admin/t/' + tid;
       } catch (e) { say(err, e.message || 'Erreur'); } finally { refresh(); }
     });
@@ -1669,7 +1822,7 @@ try {
   };
 
   // ---- Espace admin : liste et gestion des tournois ----
-  const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination' };
+  const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination', poolsko: 'Poules + finale' };
   const setsLabel = (n) => (n === 1 ? '1 set' : n + ' sets gagnants');
   const tStatusPill = (t, ms) => { const fin = ms ? isFinished(t, ms) : t.status === 'done'; return h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'); };
 
@@ -1764,6 +1917,29 @@ try {
     };
 
     let filter = 'all';
+    // Format « Poules + finale » : bouton de lancement de la phase finale, puis « Prévenir le groupe ».
+    let finalsBox = null, finalsSig = '';
+    const finalsNode = () => {
+      if (t.format !== 'poolsko' || t.status !== 'live') return null;
+      const ko = matches.filter(L.isKO);
+      const seeds = ko.length ? null : L.finalsSeeds(t, matches);
+      const sig = JSON.stringify([ko.length, seeds, ko.filter((m) => m.round === 1).map((m) => [m.p1, m.p2])]);
+      if (finalsBox && sig === finalsSig) return finalsBox;
+      finalsSig = sig;
+      const ferr = errorBox();
+      if (ko.length) {
+        const first = ko.filter((m) => m.round === 1 && !m.bye && m.p1 && m.p2).sort((a, b) => a.slot - b.slot);
+        const text = '🏆 ' + t.name + ' : la phase finale est prête !\n' + first.map((m) => '🏓 ' + nm(m.p1) + ' vs ' + nm(m.p2)).join('\n') + '\n👉 ' + appLink('#t/' + tid);
+        finalsBox = h('div', { class: 'card finals-ready', id: 'finals-ready' }, h('b', null, '🏆 Phase finale lancée'),
+          waButton('📲 Prévenir le groupe', text, 'notify-group'));
+      } else {
+        const go = h('button', { class: 'btn', type: 'button', id: 'start-finals', disabled: !seeds }, '🏆 Lancer la phase finale');
+        go.addEventListener('click', guarded(go, ferr, () => D.startFinals(tid)));
+        finalsBox = h('div', { class: 'card', id: 'finals-start' }, go, ferr,
+          h('div', { class: 'muted small' }, seeds ? 'Qualifiés : ' + seeds.map(nm).join(', ') : 'Disponible quand tous les matchs de poule sont joués.'));
+      }
+      return finalsBox;
+    };
     const render = () => {
       if (!t || !matches || !names) return;
       const closeBtn = h('button', { class: 'btn ghost', type: 'button', id: 'close-tournament' }, 'Clôturer le tournoi');
@@ -1788,16 +1964,17 @@ try {
         ...(t.status === 'live' ? [closeBtn] : []));
       const keep = (m) => filter === 'all' || (filter === 'done' ? m.status === 'done' && !m.bye : m.status !== 'done' && !m.bye);
       const groups = [];
-      if (t.format === 'pools') {
-        const letters = [...new Set(matches.map((m) => m.pool))].sort();
-        for (const l of letters) groups.push(['Poule ' + l,
-          matches.filter((m) => m.pool === l && keep(m)).sort((a, b) => matchNum(a.id) - matchNum(b.id))]);
-      } else {
-        const max = Math.max(1, ...matches.map((m) => m.round));
-        for (let r = 1; r <= max; r++) groups.push([roundLabel(r, max), matches.filter((m) => m.round === r && keep(m)).sort((a, b) => a.slot - b.slot)]);
+      const ko = matches.filter(L.isKO);
+      if (ko.length) {
+        const max = Math.max(1, ...ko.map((m) => m.round));
+        for (let r = 1; r <= max; r++) groups.push([roundLabel(r, max), ko.filter((m) => m.round === r && !m.third && keep(m)).sort((a, b) => a.slot - b.slot)]);
+        groups.push(['🥉 Match pour la 3e place', ko.filter((m) => m.third && keep(m))]);
       }
-      const want = groups.filter(([, ms]) => ms.length).flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)]).filter(Boolean);
-      if (!want.length) want.push(labelNode(filter === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'));
+      const letters = [...new Set(matches.filter((m) => m.pool).map((m) => m.pool))].sort();
+      for (const l of letters) groups.push(['Poule ' + l,
+        matches.filter((m) => m.pool === l && keep(m)).sort((a, b) => matchNum(a.id) - matchNum(b.id))]);
+      const want = [finalsNode(), ...groups.filter(([, ms]) => ms.length).flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)])].filter(Boolean);
+      if (want.length === 1) want.push(labelNode(filter === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'));
       // Mise à jour en place : on ne déplace que ce qui n'est pas déjà à sa place (un champ en saisie garde le focus).
       want.forEach((node, i) => { if (body.childNodes[i] !== node) body.insertBefore(node, body.childNodes[i] || null); });
       while (body.childNodes.length > want.length) body.lastChild.remove();
@@ -1832,7 +2009,8 @@ try {
   const byRecent = (a, b) => String(b.date).localeCompare(String(a.date)) || millis(b) - millis(a);
   // Tournoi mis en avant : le plus récent en cours.
   const currentTournament = (ts) => ts.filter((t) => t.status === 'live').sort(byRecent)[0] || null;
-  const isFinished = (t, ms) => t.status === 'done' || (ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done'));
+  const isFinished = (t, ms) => t.status === 'done' || (ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
+    && (t.format !== 'poolsko' || ms.some(L.isKO)));
   const mState = (m) => m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending']
     : m.p1 && m.p2 ? ['À jouer', ''] : ['À venir', ''];
   const setsText = (m) => (m.sets || []).map((s) => s.a + '-' + s.b).join(' · ');
@@ -1864,12 +2042,15 @@ try {
   };
 
   // Nom en 2 lignes dans les tableaux : prénom en gros, NOM en petit dessous (les noms longs ne débordent plus).
+  // Forme : petits carrés V (vert) / D (rouge), du plus ancien au plus récent.
+  const formDots = (form, small) => (form && form.length ? h('span', { class: 'form' + (small ? ' sm' : ''), 'data-form': form.map((w) => (w ? 'V' : 'D')).join(''), 'aria-label': 'Forme : ' + form.map((w) => (w ? 'victoire' : 'défaite')).join(', ') },
+    form.map((w) => h('i', { class: w ? 'v' : 'd' }, small ? null : (w ? 'V' : 'D')))) : null);
   const nameStack = (name) => { const [f, rest] = splitName(name || '?'); return h('span', { class: 'nm2' }, h('b', null, f), rest ? h('small', null, rest) : null); };
   const standingsTable = (t, ms, names) => {
     const letters = Object.keys(t.pools || {}).sort();
     return letters.map((l) => {
       const rows = L.poolStandings(t.pools[l], ms.filter((m) => m.pool === l));
-      const qual = letters.length > 1 ? 2 : 0;
+      const qual = t.format === 'poolsko' ? (t.qualifiers === 1 ? 1 : 2) : letters.length > 1 ? 2 : 0;
       return h('div', { class: 'card' },
         letters.length > 1 ? h('h2', null, 'Poule ' + l) : h('h2', null, 'Classement'),
         h('table', { class: 'tbl fit' },
@@ -1883,18 +2064,39 @@ try {
     });
   };
 
-  const bracketView = (ms, names) => {
-    const max = Math.max(1, ...ms.map((m) => m.round || 1));
+  // Tableau en arbre : une colonne par tour, reliées par des traits ; match pour la 3e place en dessous.
+  const bracketView = (ms, names, tid) => {
+    const ko = ms.filter(L.isKO);
+    const max = Math.max(1, ...ko.map((m) => m.round || 1));
     const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
-    return Array.from({ length: max }, (_, i) => i + 1).map((r) => h('div', { class: 'card' },
-      h('h2', null, (r === max ? '🏆 ' : '') + roundLabel(r, max)),
-      ms.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot).map((m) => {
-        const c = L._counts(m), shown = m.status !== 'todo' && !m.bye;
-        const line = (pid, n) => h('div', { class: 'bl' + (m.status === 'done' && m.winner === pid ? ' w' : '') },
-          h('span', { class: 'nm' }, nm(pid)), shown ? h('span', { class: 'score' }, n) : null);
-        return h('div', { class: 'slot' + (m.status === 'pending' ? ' live' : ''), 'data-slot': m.id },
-          line(m.p1, c.sa), m.bye ? h('div', { class: 'bl muted' }, 'exempt') : line(m.p2, c.sb));
-      })));
+    const box = (m) => {
+      const c = L._counts(m), shown = m.status !== 'todo' && !m.bye, live = L.isLive(m);
+      const line = (pid, n) => h('div', { class: 'bl' + (m.status === 'done' && m.winner === pid ? ' w' : m.status === 'done' && pid ? ' l' : '') + (pid ? '' : ' tbd') },
+        h('span', { class: 'nm' }, nm(pid)), shown ? h('span', { class: 'score' }, n) : null);
+      return h('a', { class: 'slot' + (m.status === 'pending' || live ? ' live' : '') + (m.bye ? ' bye' : '') + (m.third ? ' third' : m.round === max ? ' final' : ''),
+        'data-slot': m.id, href: m.bye || !(m.p1 && m.p2) || !tid ? null : '#t/' + tid + '/m/' + m.id },
+        line(m.p1, c.sa), m.bye ? h('div', { class: 'bl muted' }, 'exempt') : line(m.p2, c.sb), live ? h('div', { class: 'lv' }, '▶ EN DIRECT') : null);
+    };
+    const steps = Array.from({ length: max }, (_, i) => i + 1).map((r) => {
+      const rm = ko.filter((m) => m.round === r && !m.third && !m.bye);
+      const doneR = rm.length && rm.every((m) => m.status === 'done');
+      const cur = !doneR && rm.some((m) => m.p1 && m.p2);
+      return h('span', { class: doneR ? 'd' : cur ? 'on' : null }, (doneR ? '✓ ' : '') + roundLabel(r, max));
+    });
+    const cols = Array.from({ length: max }, (_, i) => i + 1).map((r) => {
+      const rm = ko.filter((m) => m.round === r && !m.third).sort((a, b) => a.slot - b.slot);
+      const pairs = [];
+      for (let k = 0; k < rm.length; k += 2) pairs.push(rm.slice(k, k + 2));
+      return h('div', { class: 'rd' + (r === max ? ' last' : '') + (r === 1 ? ' first' : '') },
+        h('div', { class: 'rd-t' }, r === max ? '🏆 ' + roundLabel(r, max) : roundLabel(r, max)),
+        h('div', { class: 'rd-b' }, pairs.map((pr) => h('div', { class: 'pr' + (pr.length === 2 ? ' two' : '') }, pr.map((m) => h('div', { class: 'tm' }, box(m)))))));
+    });
+    const p3 = ko.find((m) => m.third);
+    return [h('div', { class: 'card bracket', id: 'bracket' },
+      h('div', { class: 'steps' }, steps),
+      h('div', { class: 'tree-scroll' }, h('div', { class: 'tree' }, cols)),
+      p3 ? h('div', { class: 'third-box' }, h('div', { class: 'rd-t bronze' }, '🥉 Match pour la 3e place'), box(p3),
+        h('div', { class: 'muted small' }, 'Les perdants des demi-finales')) : null)];
   };
 
   const refChip = (m, names) => (m.refereeBy ? h('span', { class: 'pill ref', title: 'Validé par l’arbitre ' + (names[m.refereeBy] || '') }, '🧑‍⚖️ Arbitre')
@@ -1969,10 +2171,11 @@ try {
     const stop = watchTournamentData(tid, ({ t, ms, names, refs }) => {
       if (!t) { box.textContent = 'Tournoi introuvable'; return; }
       const elim = t.format === 'elim';
-      const first = elim ? 'bracket' : 'standings';
+      const hasKO = ms.some(L.isKO);
+      const first = hasKO ? 'bracket' : 'standings';
       const done = isFinished(t, ms);
       const real = ms.filter((m) => !m.bye);
-      const rank = () => (elim ? bracketView(ms, names) : standingsTable(t, ms, names));
+      const rank = (c) => (c === 'bracket' ? bracketView(ms, names, tid) : standingsTable(t, ms.filter((m) => m.pool), names));
       const head = h('div', { class: 'hero' },
         h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
           h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
@@ -1980,12 +2183,12 @@ try {
         h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + setsLabel(t.setsToWin) + ' '),
         progressBar(real.filter((m) => m.status === 'done').length, real.length));
       const referee = !!(me && refs && refs[me]);
-      if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...[].concat(rank()), matchesList(t, ms, names, me, false)); return; }
+      if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...(hasKO ? bracketView(ms, names, tid) : []), ...(elim ? [] : [].concat(rank('standings'))), matchesList(t, ms, names, me, false)); return; }
       const draw = () => {
         const c = tab || first;
         const tb = (id, label) => h('button', { type: 'button', class: c === id ? 'on' : null, 'aria-pressed': String(c === id), onclick: () => { tab = id; draw(); } }, label);
-        box.replaceChildren(head, h('nav', { class: 'tabs' }, tb(first, elim ? 'Tableau' : 'Classement'), tb('matches', 'Matchs'), done ? tb('results', '🏆 Résultats') : null),
-          ...(c === 'matches' ? [matchesList(t, ms, names, me, referee)] : c === 'results' && done ? resultsView(t, ms, names) : [].concat(rank())));
+        box.replaceChildren(head, h('nav', { class: 'tabs' }, hasKO ? tb('bracket', 'Tableau') : null, elim ? null : tb('standings', t.format === 'pools' ? 'Classement' : 'Poules'), tb('matches', 'Matchs'), done ? tb('results', '🏆 Résultats') : null),
+          ...(c === 'matches' ? [matchesList(t, ms, names, me, referee)] : c === 'results' && done ? resultsView(t, ms, names) : [].concat(rank(c))));
       };
       draw();
     }, () => loadFail(box));
@@ -2023,12 +2226,10 @@ try {
   UI.generalScreen = () => {
     const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
     const st = { ts: null, by: null, names: null, active: [] };
-    let sortBy = 'points';
     const draw = () => {
       if (!st.ts || !st.by || !st.names) return;
       const nameOf = (pid) => st.names[pid] || '?';
-      const pct = (r) => (r.wins + r.losses ? r.wins / (r.wins + r.losses) : -1);
-      const key = { points: (r) => [r.points, r.wins], wins: (r) => [r.wins, r.points], pct: (r) => [pct(r), r.points] }[sortBy];
+      const key = (r) => [r.points, r.wins];
       const rows = L.generalStandings(st.ts, st.by, st.active)
         .sort((x, y) => key(y)[0] - key(x)[0] || key(y)[1] - key(x)[1] || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
       const same = (a, b) => key(a)[0] === key(b)[0] && key(a)[1] === key(b)[1];
@@ -2041,15 +2242,13 @@ try {
       // Médaille seulement pour un joueur qui a déjà joué (pas de podium à 0 match).
       const medal = (rk, r) => (r.wins + r.losses ? { 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk : rk);
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      const seg = (id, label) => h('button', { type: 'button', class: sortBy === id ? 'on' : null, 'aria-pressed': String(sortBy === id), onclick: () => { sortBy = id; draw(); } }, label);
       box.replaceChildren(h('div', { class: 'kicker' }, 'Tous tournois · points FFTT'), h('h2', { class: 'title' }, 'Classement ', h('b', null, 'joueurs')),
-        h('div', { class: 'seg' }, seg('points', 'Points'), seg('wins', 'Victoires'), seg('pct', '% réussite')),
         rows.length ? h('table', { class: 'tbl fit gen' },
           h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
             h('th', { class: 'num' }, 'Pts'), h('th', { class: 'num' }, '+/−'))),
           h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': nameOf(r.pid), class: session && r.pid === session.pid ? 'me' : null },
             h('td', { class: 'num rk' }, medal(rank[i], r)),
-            h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), nameStack(nameOf(r.pid)))),
+            h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), h('span', { class: 'nm2' }, nameStack(nameOf(r.pid)), formDots(L.recentForm(st.ts, st.by, r.pid), true)))),
             h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses),
             h('td', { class: 'num pts' }, frNum(r.points)), h('td', { class: 'num' }, delta(r.lastDelta))))))
           : h('p', { class: 'muted' }, 'Aucun joueur pour le moment.'),
@@ -2285,7 +2484,7 @@ try {
       friendlyForm.reset();
     }, 'Envoyer pour confirmation', 'blue');
     friendlyForm.id = 'friendly-form';
-    const oppBox = h('div', { class: 'chips', style: 'justify-content:flex-start', id: 'friendly-opponents' });
+    const oppBox = h('div', { id: 'friendly-opponents' });
     const stwBox = h('div', { class: 'opts blue', id: 'friendly-sets' });
     const drawStw = () => stwBox.replaceChildren(...[[1, '1 set'], [2, '2 sets'], [3, '3 sets']].map(([n, l]) =>
       h('button', { type: 'button', class: stw === n ? 'on' : null, 'aria-pressed': String(stw === n), onclick: () => { stw = n; drawStw(); friendlyForm.reset(); } }, l)));
@@ -2305,8 +2504,8 @@ try {
         if (!st.fr) return;
         const others = st.ps.filter((p) => p.id !== me && p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
         if (opp && !others.some((p) => p.id === opp)) opp = null;
-        oppBox.replaceChildren(...others.map((p) => h('button', { type: 'button', class: 'chip' + (opp === p.id ? ' w' : ''), style: 'min-height:40px;cursor:pointer;color:inherit',
-          'aria-pressed': String(opp === p.id), onclick: () => { opp = p.id; draw(); } }, (opp === p.id ? '✓ ' : '') + p.name)));
+        oppBox.replaceChildren(playerSelect('friendly-opp', 'Adversaire', '➕ Choisir un adversaire', others, opp, (v) => { opp = v || null; draw(); }, 'blue'));
+        liveStart.disabled = !opp;
         friendlyForm.refresh();
         const mineF = st.fr.filter((f) => f.p1 === me || f.p2 === me).sort((a, b) => L._millis(b.createdAt) - L._millis(a.createdAt));
         const err = errorBox();
@@ -2460,7 +2659,7 @@ try {
     start: (first) => D.liveWrite(tid, mid, '', first),
     write: (log, first) => D.liveWrite(tid, mid, log, first),
     stop: () => D.liveStop(tid, mid),
-    validate: (sets) => (session.role === 'admin' ? D.adminSetScore(tid, mid, sets) : D.refereeScore(tid, mid, sets)),
+    validate: (sets) => (session.role === 'admin' ? D.adminSetScore(tid, mid, sets, true) : D.refereeScore(tid, mid, sets, true)),
     validateLabel: '✓ Valider le résultat',
     stopText: 'Arrêter le direct ? Le score en cours sera effacé (le match reste à jouer).',
   });
@@ -2541,13 +2740,14 @@ try {
         const cands = Object.keys(names).filter((pid) => pid !== m.p1 && pid !== m.p2 && actives[pid] !== false)
           .sort((x, y) => names[x].localeCompare(names[y], 'fr'));
         const rerr = errorBox();
-        const pickRef = (pid) => { const b = h('button', { type: 'button', class: 'chip' + (m.ref === pid ? ' w' : ''), 'aria-pressed': String(m.ref === pid),
-          style: 'min-height:40px;cursor:pointer;color:inherit' }, (m.ref === pid ? '✓ ' : '') + names[pid]);
-          b.addEventListener('click', guarded(b, rerr, () => D.setMatchRef(tid, mid, m.ref === pid ? null : pid))); return b; };
+        const refSel = playerSelect('ref-select', 'Arbitre du match', '➕ Choisir un arbitre', cands.map((pid) => ({ id: pid, name: names[pid] })), m.ref || '',
+          async (v) => { refSel.disabled = true; rerr.textContent = ''; try { await D.setMatchRef(tid, mid, v || null); } catch (e) { say(rerr, e.message || 'Erreur'); refSel.disabled = false; } });
+        const unRef = m.ref ? h('button', { type: 'button', class: 'linkbtn', id: 'ref-remove' }, 'Retirer l’arbitre') : null;
+        if (unRef) unRef.addEventListener('click', guarded(unRef, rerr, () => D.setMatchRef(tid, mid, null)));
         parts.push(h('div', { class: 'card', id: 'choose-ref' }, h('h2', null, '🧑‍⚖️ Arbitre du match'),
-          h('p', { class: 'muted' }, m.ref ? names[m.ref] + ' arbitre ce match : il peut lancer le direct et valider le score. Touche son nom pour le retirer.'
+          h('p', { class: 'muted' }, m.ref ? names[m.ref] + ' arbitre ce match : il peut lancer le direct et valider le score.'
             : 'Optionnel : choisis un joueur pour arbitrer (score en direct et validation).'),
-          h('div', { class: 'chips', style: 'justify-content:flex-start' }, cands.map(pickRef)), rerr));
+          refSel, unRef, rerr));
         parts.push(h('div', { class: 'card' }, h('h2', null, 'Saisir le score'),
           setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.enterScore(tid, m.id, sets), 'Envoyer')));
       } else if (mine && L.isLive(m)) {
