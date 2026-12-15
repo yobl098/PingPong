@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.4 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.5 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -256,12 +256,15 @@ test.describe('espace admin', () => {
   }
 
   // Remplit « Nouveau tournoi » : coche les n premiers joueurs.
-  async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools }) {
+  const addPlayer = (page, name) => page.locator('#add-player').selectOption({ label: name });
+  async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools, third = false, qual }) {
     await page.goto(page.url().split('#')[0] + '#admin/new');
     await page.getByLabel('Nom du tournoi').fill(name);
-    await page.getByRole('radio', { name: format === 'elim' ? 'Élimination' : 'Poules', exact: true }).check();
+    await page.getByRole('radio', { name: { elim: 'Élimination', pools: 'Poules', poolsko: 'Poules + finale' }[format], exact: true }).check();
     await page.getByRole('radio', { name: setsToWin === '1' ? '1 set' : setsToWin + ' sets', exact: true }).check();
-    for (let i = 1; i <= n; i++) await page.getByLabel('Joueur' + i, { exact: true }).check();
+    if (format !== 'pools' && !third) await page.locator('#t-third').click();
+    if (qual === 1) await page.getByRole('radio', { name: '1er seulement' }).check();
+    for (let i = 1; i <= n; i++) await addPlayer(page, 'Joueur' + i);
     if (pools) for (let k = 1; k < pools; k++) await page.getByRole('button', { name: 'Plus de poules' }).click();
   }
 
@@ -299,11 +302,11 @@ test.describe('espace admin', () => {
     await seedPlayers(page, 5);
     await fillTournament(page, { n: 0 });
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
-    await page.getByLabel('Joueur1', { exact: true }).check();
+    await addPlayer(page, 'Joueur1');
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
-    await page.getByLabel('Joueur2', { exact: true }).check();
+    await addPlayer(page, 'Joueur2');
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
-    for (const n of [3, 4, 5]) await page.getByLabel('Joueur' + n, { exact: true }).check();
+    for (const n of [3, 4, 5]) await addPlayer(page, 'Joueur' + n);
     await expect(page.locator('#t-pools')).toHaveText('1');
     await expect(page.getByRole('button', { name: 'Moins de poules' })).toBeDisabled();
     await page.getByRole('button', { name: 'Plus de poules' }).click();
@@ -535,20 +538,24 @@ test.describe('espace admin', () => {
     expect(await byIdOf(page, tid)).toEqual(before);
   });
 
-  test('Tout cocher toggles to Tout décocher', async ({ page }) => {
+  test('v1.5 : joueurs ajoutés un par un depuis la liste A→Z, ✕ pour retirer, Tout ajouter', async ({ page }) => {
     await adminIn(page);
     await seedPlayers(page, 3);
     await page.goto(page.url().split('#')[0] + '#admin/new');
-    const toggle = page.getByRole('button', { name: /^Tout (cocher|décocher)$/ });
-    await expect(toggle).toHaveText('Tout cocher');
+    const opts = page.locator('#add-player option');
+    await expect(opts).toHaveText(['➕ Ajouter un joueur', 'Joueur1', 'Joueur2', 'Joueur3']);
+    await addPlayer(page, 'Joueur2');
+    await expect(page.locator('[data-chosen]')).toHaveCount(1);
+    await expect(opts).toHaveText(['➕ Ajouter un joueur', 'Joueur1', 'Joueur3']);
+    await page.getByRole('button', { name: 'Retirer Joueur2' }).click();
+    await expect(page.locator('[data-chosen]')).toHaveCount(0);
+    const toggle = page.locator('#all-players');
+    await expect(toggle).toHaveText('Tout ajouter');
     await toggle.click();
-    await expect(toggle).toHaveText('Tout décocher');
-    await expect(page.locator('#new-players input:checked')).toHaveCount(3);
+    await expect(page.locator('[data-chosen]')).toHaveCount(3);
+    await expect(toggle).toHaveText('Tout retirer');
     await toggle.click();
-    await expect(toggle).toHaveText('Tout cocher');
-    await expect(page.locator('#new-players input:checked')).toHaveCount(0);
-    await page.getByLabel('Joueur1', { exact: true }).check();
-    await expect(toggle).toHaveText('Tout cocher');
+    await expect(page.locator('[data-chosen]')).toHaveCount(0);
   });
 
   test('a tournament over 499 matches is refused', async ({ page }) => {
@@ -1112,7 +1119,7 @@ test.describe('espace joueur', () => {
     await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
     const done = (await matchesOfTid(ref, tid)).find((m) => m.id === target.id);
     expect(done).toMatchObject({ refereeBy: byName.Joueur3, winner: target.p1, sets: [{ a: 11, b: 0 }] });
-    expect(done.live).toBeUndefined();
+    expect(done.live.log).toMatch(/^[ab]+$/); // v1.5 : le journal reste pour les stats du match
     await ctx.close();
   });
 
@@ -1123,8 +1130,9 @@ test.describe('espace joueur', () => {
     const other = matches.find((m) => m.id !== target.id && ![m.p1, m.p2].includes(byName.Joueur3));
     const pa = await playerPage(browser, names[target.p1]);
     await goto(pa, 't/' + tid + '/m/' + target.id);
-    await pa.locator('#choose-ref').getByRole('button', { name: 'Joueur3' }).click();
-    await expect(pa.locator('#choose-ref').getByRole('button', { name: '✓ Joueur3' })).toHaveAttribute('aria-pressed', 'true');
+    await pa.locator('#ref-select').selectOption({ label: 'Joueur3' });
+    await expect(pa.locator('#ref-remove')).toBeVisible();
+    await expect(pa.locator('#ref-select')).toHaveValue(byName.Joueur3);
     const ref = await playerPage(browser, 'Joueur3');
     await expect(ref.locator('#to-referee [data-ref="' + target.id + '"]')).toBeVisible();
     await goto(ref, 't/' + tid + '/m/' + target.id);
@@ -1139,7 +1147,7 @@ test.describe('espace joueur', () => {
     await setup(browser, { n: 3 });
     const pa = await playerPage(browser, 'Joueur1');
     await goto(pa, 'matchs/amicaux');
-    await pa.locator('#friendly-opponents').getByRole('button', { name: 'Joueur2' }).click();
+    await pa.locator('#friendly-opp').selectOption({ label: 'Joueur2' });
     await pa.locator('#friendly-live').click();
     await pa.getByRole('button', { name: '🏓 Joueur1 sert' }).click();
     await expect(pa).toHaveURL(/#matchs\/direct\/[A-Za-z0-9]+$/);
@@ -1163,7 +1171,7 @@ test.describe('espace joueur', () => {
     const pa = await playerPage(browser, 'Joueur1');
     const pb = await playerPage(browser, 'Joueur2');
     await goto(pa, 'matchs/amicaux');
-    await pa.locator('#friendly-opponents').getByRole('button', { name: 'Joueur2' }).click();
+    await pa.locator('#friendly-opp').selectOption({ label: 'Joueur2' });
     await fillSets(pa, [[11, 6]]);
     await pa.getByRole('button', { name: 'Envoyer pour confirmation' }).click();
     await expect(pa.locator('[data-friendly]')).toHaveCount(1);

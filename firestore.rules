@@ -142,7 +142,7 @@ service cloud.firestore {
           && d.status == 'done'
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy', 'live'])
-          && !('live' in d)
+          && (!('live' in d) || d.live == resource.data.get('live', null))
           && d.enteredBy == myPid()
           && d.refereeBy == myPid()
           && d.confirmedAt == request.time
@@ -181,9 +181,26 @@ service cloud.firestore {
           && (isAdvanceOn('p1', 0) || isAdvanceOn('p2', 1));
       }
 
+      // Match pour la 3e place (v1.5) : p3.p1 <- perdant de from[0], p3.p2 <- perdant de from[1] (demi-finales).
+      function isThirdOn(side, idx) {
+        let feeder = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)/matches/$(resource.data.from[idx])).data;
+        return resource.data.status == 'todo'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([side])
+          && resource.data[side] == null
+          && request.resource.data[side] != null
+          && feeder.status == 'done'
+          && feeder.get('bye', false) != true
+          && feeder.winner != request.resource.data[side]
+          && (feeder.p1 == request.resource.data[side] || feeder.p2 == request.resource.data[side]);
+      }
+      function isThirdAdvance() {
+        return mid == 'p3' && resource.data.get('from', null) is list && resource.data.from.size() == 2
+          && (isThirdOn('p1', 0) || isThirdOn('p2', 1));
+      }
+
       // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**).
       allow update: if isActivePlayer() && tournamentLive()
-        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isSetRef() || isAdvance());
+        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isSetRef() || isAdvance() || isThirdAdvance());
     }
 
     // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----
@@ -230,7 +247,7 @@ service cloud.firestore {
         && resource.data.status == 'live'
         && isFriendlyPlayer(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sets', 'winner', 'enteredBy', 'live'])
-        && !('live' in request.resource.data)
+        && (!('live' in request.resource.data) || request.resource.data.live == resource.data.live)
         && request.resource.data.status == 'pending'
         && request.resource.data.enteredBy == myPid()
         && (request.resource.data.winner == resource.data.p1 || request.resource.data.winner == resource.data.p2)
