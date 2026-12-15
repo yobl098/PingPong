@@ -450,7 +450,7 @@ test('friendly live: start, both players update the log, end goes to the opponen
   await assertSucceeds(as('ua').doc(F('l1')).update({ status: 'done', confirmedAt: TS() }));
 });
 
-test('friendly live refusals: outsider, forged log/by, scores at start, done directly, keep live on end', async () => {
+test('friendly live refusals: outsider, forged log/by, scores at start, done directly; v1.5 keeps the log on end', async () => {
   await assertFails(as('uc').doc(F('l2')).set(fLive()));
   await assertFails(as('ua').doc(F('l3')).set(fLive({ sets: [{ a: 11, b: 4 }] })));
   await assertFails(as('ua').doc(F('l4')).set(fLive({ live: { log: 'x', first: 'a', by: 'pa', at: TS() } })));
@@ -458,9 +458,11 @@ test('friendly live refusals: outsider, forged log/by, scores at start, done dir
   await assertFails(as('uc').doc(F('l5')).update({ live: { log: 'a', first: 'a', by: 'pc', at: TS() } }));
   await assertFails(as('ua').doc(F('l5')).update({ live: { log: 'a', first: 'a', by: 'pb', at: TS() } }));
   await assertFails(as('ua').doc(F('l5')).update({ status: 'done', sets: [{ a: 11, b: 4 }], winner: 'pa', live: DEL() }));
-  await assertFails(as('ua').doc(F('l5')).update({ status: 'pending', sets: [{ a: 11, b: 4 }], winner: 'pa' }));
+  await assertFails(as('ua').doc(F('l5')).update({ status: 'pending', sets: [{ a: 11, b: 4 }], winner: 'pa', live: { log: 'bbb', first: 'a', by: 'pa', at: TS() } }));
   await assertFails(as('uc').doc(F('l5')).delete());
   await assertSucceeds(as('ub').doc(F('l5')).delete());
+  await assertSucceeds(as('ua').doc(F('l6')).set(fLive()));
+  await assertSucceeds(as('ua').doc(F('l6')).update({ status: 'pending', sets: [{ a: 11, b: 4 }], winner: 'pa' }));
 });
 
 // ---- v1.4 : arbitre désigné par un des 2 joueurs ----
@@ -481,4 +483,29 @@ test('match ref refusals: outsider, participant as ref, unknown/inactive player,
   await assertFails(as('uc').doc(M('g1')).update(live('pc')));
   await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('pub/main/players/pc').update({ active: false }));
   await assertFails(as('ua').doc(M('g1')).update({ ref: 'pc' }));
+});
+
+// ---- v1.5 : match pour la 3e place ----
+test('third place: the confirmer puts the semi loser into p3 (right side only)', async () => {
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc(M('p3')).set(todo({ round: 2, slot: 1, third: true, p1: null, p2: null, from: ['r1s2', 'r1s3'] })));
+  const dbd = as('ud');
+  await env.withSecurityRulesDisabled((ctx) => ctx.firestore().doc('uids/ud').set({ pid: 'pd', active: true }));
+  // r1s2 : pc gagne contre pd (saisi par pc) ; pd confirme et place pd (perdant) en p3.p1
+  let b = dbd.batch();
+  b.update(dbd.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  b.update(dbd.doc(M('p3')), { p1: 'pc' });
+  await assertFails(b.commit()); // le vainqueur ne va pas en 3e place
+  b = dbd.batch();
+  b.update(dbd.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  b.update(dbd.doc(M('p3')), { p2: 'pd' });
+  await assertFails(b.commit()); // mauvais côté (from[0] -> p1)
+  b = dbd.batch();
+  b.update(dbd.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  b.update(dbd.doc(M('p3')), { p1: 'pa' });
+  await assertFails(b.commit()); // pas un joueur de la demi
+  b = dbd.batch();
+  b.update(dbd.doc(M('r1s2')), { status: 'done', confirmedAt: TS() });
+  b.update(dbd.doc(M('p3')), { p1: 'pd' });
+  await assertSucceeds(b.commit());
+  await assertFails(dbd.doc(M('p3')).update({ p1: 'pc' })); // déjà rempli
 });

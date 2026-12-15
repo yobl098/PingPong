@@ -427,6 +427,34 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .form i { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; font-weight: 900; }
 .form i.v { background: #2fe38a26; color: var(--up); } .form i.d { background: #ff5c7a26; color: var(--down); }
 .form.sm i { width: 9px; height: 9px; border-radius: 2px; } .form.sm i.v { background: var(--up); } .form.sm i.d { background: var(--down); }
+.notif { position: fixed; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 50; display: flex; gap: 10px; align-items: center;
+  background: rgba(40, 46, 66, .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid #39425f; border-radius: 20px; padding: 10px 8px 10px 12px;
+  box-shadow: 0 10px 30px #000a; color: var(--text); text-decoration: none; animation: drop .25s ease-out; max-width: 520px; margin: 0 auto; }
+.notif .ic { width: 38px; height: 38px; border-radius: 10px; background: #1a2a0a; border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
+.notif .tx { flex: 1; min-width: 0; } .notif .tx b { display: block; font-size: 14px; } .notif .tx small { display: block; color: #c9d2e8; font-size: 12px; }
+.notif .x { width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; flex: none; }
+@keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .notif { animation: none; } }
+.todo-tiles { display: flex; gap: 8px; } .todo-t { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 6px; text-align: center; color: var(--text); text-decoration: none; min-height: 44px; }
+.todo-t b { display: block; font-size: 26px; font-weight: 900; } .todo-t span { font-size: 10px; color: var(--muted); font-weight: 700; }
+.st-row, .st-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; gap: 8px; }
+.st-head { border: 0; padding: 0 0 2px; font-size: 11px; color: var(--muted); }
+.dual { display: flex; align-items: center; gap: 8px; width: 170px; flex: none; } .dual .h2h-bar { flex: 1; width: auto; }
+.dual b { width: 42px; text-align: center; font-family: var(--mono); font-size: 12px; } .st-head .dual b { font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moment { background: #ffcc4d10; border: 1px solid #ffcc4d44; border-radius: 14px; padding: 10px 12px; margin: 10px 0 6px; font-size: 14px; }
+.h2h-vs { display: flex; justify-content: space-around; align-items: center; text-align: center; margin-top: 8px; }
+.h2h-vs .big { font-size: 34px; font-weight: 900; font-family: var(--mono); }
+.h2h-bar { height: 6px; border-radius: 6px; background: var(--down); overflow: hidden; width: 64px; flex: none; }
+#h2h-me .h2h-bar { width: 100%; margin-top: 8px; }
+.h2h-bar i { display: block; height: 100%; background: var(--up); }
+.h2h-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; min-height: 44px; }
+.h2h-row .av { width: 34px; height: 34px; font-size: 11px; flex: none; }
+.h2h-row .nm { flex: 1; min-width: 0; } .h2h-row .rec { font-family: var(--mono); }
+.badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.bd { background: #0a1020; border: 1px solid var(--line); border-radius: 14px; text-align: center; padding: 8px 2px; }
+.bd b { display: block; font-size: 22px; } .bd span { font-size: 9px; font-weight: 800; color: var(--muted); }
+.bd.on { border-color: #ffcc4d66; background: #ffcc4d10; } .bd.on span { color: var(--gold); }
+.bd.off { opacity: .35; filter: grayscale(1); }
 .nm2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); }
 .tbl.fit td.rk { font-size: 16px; }
 .tbl.gen .delta { font-size: 11px; padding: 2px 4px; white-space: nowrap; }
@@ -796,6 +824,98 @@ PP.logic.recentForm = function (tournaments, matchesByTournament, pid, n = 5) {
   return PP.logic.pointsHistory(tournaments, matchesByTournament, pid).slice(-n).map((x) => x.won);
 };
 
+// Stats d'un match joué en direct (journal 'a'/'b') : points gagnés, au service, plus longue série,
+// plus gros retard dans un set, et le « moment fort » (set gagné après le plus gros retard, au moins 3 points).
+PP.logic.liveStats = function (log, first, setsToWin) {
+  const other = (x) => (x === 'a' ? 'b' : 'a');
+  const st = { a: { points: 0, srvWon: 0, srvTotal: 0, streak: 0, maxDeficit: 0 }, b: { points: 0, srvWon: 0, srvTotal: 0, streak: 0, maxDeficit: 0 } };
+  let cur = { a: 0, b: 0 }, setNo = 0, run = { side: null, n: 0 }, worst = { a: null, b: null }, comeback = null, wa = 0, wb = 0;
+  const f = first === 'b' ? 'b' : 'a';
+  for (const ch of String(log || '')) {
+    if (ch !== 'a' && ch !== 'b') break;
+    if (wa === setsToWin || wb === setsToWin) break;
+    const start = setNo % 2 === 0 ? f : other(f);
+    const n = cur.a + cur.b;
+    const swaps = n < 20 ? Math.floor(n / 2) : 10 + (n - 20);
+    const server = swaps % 2 === 0 ? start : other(start);
+    st[server].srvTotal++;
+    if (ch === server) st[server].srvWon++;
+    st[ch].points++;
+    cur[ch]++;
+    run = run.side === ch ? { side: ch, n: run.n + 1 } : { side: ch, n: 1 };
+    st[ch].streak = Math.max(st[ch].streak, run.n);
+    for (const x of ['a', 'b']) {
+      const d = cur[other(x)] - cur[x];
+      if (d > st[x].maxDeficit) st[x].maxDeficit = d;
+      if (d > 0 && (!worst[x] || d > worst[x].d)) worst[x] = { d, own: cur[x], opp: cur[other(x)] };
+    }
+    if (Math.max(cur.a, cur.b) >= 11 && Math.abs(cur.a - cur.b) >= 2) {
+      const w = cur.a > cur.b ? 'a' : 'b';
+      if (w === 'a') wa++; else wb++;
+      const wo = worst[w];
+      if (wo && wo.d >= 3 && (!comeback || wo.d > comeback.d)) comeback = { side: w, set: setNo + 1, d: wo.d, from: [wo.own, wo.opp], to: [cur[w], cur[other(w)]] };
+      cur = { a: 0, b: 0 }; setNo++; worst = { a: null, b: null };
+    }
+  }
+  return { a: st.a, b: st.b, comeback, total: st.a.points + st.b.points };
+};
+
+// Face-à-face d'un joueur : { [adversaire]: { w, l, last: { won, sets: 'x-y', at } } } (tournois + amicaux confirmés).
+PP.logic.headToHead = function (tournaments, matchesByTournament, friendlies, pid) {
+  const out = {};
+  const add = (m, at, setsA, setsB) => {
+    if (m.p1 !== pid && m.p2 !== pid) return;
+    const opp = m.p1 === pid ? m.p2 : m.p1, won = m.winner === pid;
+    const r = out[opp] || (out[opp] = { w: 0, l: 0, last: null });
+    if (won) r.w++; else r.l++;
+    const mine = m.p1 === pid ? setsA : setsB, theirs = m.p1 === pid ? setsB : setsA;
+    if (!r.last || at >= r.last.at) r.last = { won, sets: mine + '-' + theirs, at };
+  };
+  const cnt = (m) => { let a = 0, b = 0; for (const x of m.sets || []) { if (x.a > x.b) a++; else if (x.b > x.a) b++; } return [a, b]; };
+  for (const t of tournaments || []) for (const m of (matchesByTournament || {})[t.id] || []) {
+    if (m && m.status === 'done' && !m.bye && m.p1 && m.p2 && m.winner) add(m, PP.logic._millis(m.confirmedAt), ...cnt(m));
+  }
+  for (const f of friendlies || []) if (f && f.status === 'done' && f.winner) add(f, PP.logic._millis(f.confirmedAt || f.createdAt), ...cnt(f));
+  return out;
+};
+
+// Badges (7), calculés à partir des données : { id, icon, label, desc, on }.
+PP.logic.badges = function (tournaments, matchesByTournament, friendlies, pid, isFinishedFn) {
+  const hist = PP.logic.pointsHistory(tournaments, matchesByTournament, pid);
+  let run = 0, best = 0;
+  for (const x of hist) { run = x.won ? run + 1 : 0; best = Math.max(best, run); }
+  let unbeaten = false, podium = false, champion = false, remontada = false;
+  for (const t of tournaments || []) {
+    const ms = (matchesByTournament || {})[t.id] || [];
+    const mine = ms.filter((m) => m.pool && !m.bye && (m.p1 === pid || m.p2 === pid));
+    if (mine.length >= 2 && mine.every((m) => m.status === 'done' && m.winner === pid)) unbeaten = true;
+    if (isFinishedFn && isFinishedFn(t, ms)) {
+      const pod = PP.logic.tournamentPodium(t, ms);
+      if (pod && pod.first === pid) champion = true;
+      if (pod && (pod.first === pid || pod.second === pid || (pod.thirds || []).includes(pid))) podium = true;
+    }
+    for (const m of ms) {
+      if (m.status !== 'done' || !m.live || m.winner !== pid) continue;
+      const c = PP.logic.liveStats(m.live.log, m.live.first, t.setsToWin).comeback;
+      if (c && c.d >= 5 && (c.side === 'a' ? m.p1 : m.p2) === pid) remontada = true;
+    }
+  }
+  for (const f of friendlies || []) {
+    if (f.status !== 'done' || !f.live || (f.p1 !== pid && f.p2 !== pid)) continue;
+    const c = PP.logic.liveStats(f.live.log, f.live.first, f.setsToWin).comeback;
+    if (c && c.d >= 5 && (c.side === 'a' ? f.p1 : f.p2) === pid) remontada = true;
+  }
+  return [
+    { id: 'first', icon: '🎯', label: '1re victoire', desc: 'gagner un match officiel', on: hist.some((x) => x.won) },
+    { id: 'streak', icon: '🔥', label: '3 de suite', desc: '3 victoires officielles d’affilée', on: best >= 3 },
+    { id: 'unbeaten', icon: '🛡️', label: 'Invaincu', desc: 'une poule sans défaite', on: unbeaten },
+    { id: 'podium', icon: '🥉', label: 'Podium', desc: 'finir dans les 3 premiers d’un tournoi', on: podium },
+    { id: 'remontada', icon: '💪', label: 'Remontada', desc: 'gagner un set après avoir été mené de 5 points (direct)', on: remontada },
+    { id: 'champion', icon: '👑', label: 'Champion', desc: 'gagner un tournoi', on: champion },
+    { id: 'marathon', icon: '🏓', label: '20 matchs', desc: 'jouer 20 matchs officiels', on: hist.length >= 20 }
+  ];
+};
+
 // Résultat final d'un tournoi : { first, second, thirds: [], rest: [{ pid, wins, losses }] } (null si rien de joué).
 PP.logic.tournamentPodium = function (t, matches) {
   const ms = (matches || []).filter((m) => m && !m.bye && m.status === 'done' && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2));
@@ -895,8 +1015,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.4';
-const APP_DATE = '14/12/2026';
+const APP_VERSION = '1.5';
+const APP_DATE = '15/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -1524,6 +1644,58 @@ try {
   const appLink = (hash) => location.origin + location.pathname + hash;
   const waUrl = (text) => 'https://wa.me/?text=' + encodeURIComponent(text);
   const waButton = (label, text, id, cls) => h('a', { class: 'btn wa' + (cls ? ' ' + cls : ''), id, href: waUrl(text), target: '_blank', rel: 'noopener' }, label);
+  // ---- Stats du direct et partage du résultat ----
+  const statsCard = (log, first, setsToWin, nmA, nmB) => {
+    const st = L.liveStats(log, first, setsToWin);
+    if (!st.total) return null;
+    const pct = (x) => (x.srvTotal ? Math.round(100 * x.srvWon / x.srvTotal) + '%' : '–');
+    const row = (label, va, vb, ra, rb) => h('div', { class: 'st-row' }, h('span', null, label),
+      h('div', { class: 'dual' }, h('b', null, va), h('div', { class: 'h2h-bar' }, h('i', { style: 'width:' + (ra + rb ? Math.round(100 * ra / (ra + rb)) : 50) + '%' })), h('b', null, vb)));
+    const cb = st.comeback;
+    return h('div', { class: 'card', id: 'match-stats' }, h('h2', null, '📊 Stats du match'),
+      h('div', { class: 'st-head' }, h('span'), h('div', { class: 'dual' }, h('b', null, splitName(nmA)[0]), h('span'), h('b', null, splitName(nmB)[0]))),
+      row('Points gagnés', st.a.points, st.b.points, st.a.points, st.b.points),
+      row('Au service', pct(st.a), pct(st.b), st.a.srvTotal ? st.a.srvWon / st.a.srvTotal : 0, st.b.srvTotal ? st.b.srvWon / st.b.srvTotal : 0),
+      row('Plus longue série', st.a.streak, st.b.streak, st.a.streak, st.b.streak),
+      row('Plus gros retard', st.a.maxDeficit ? '−' + st.a.maxDeficit : '0', st.b.maxDeficit ? '−' + st.b.maxDeficit : '0', st.b.maxDeficit, st.a.maxDeficit),
+      cb ? h('div', { class: 'moment', id: 'moment-fort' }, h('div', { class: 'kicker', style: 'color:var(--gold)' }, '💪 Moment fort'),
+        h('div', null, h('b', null, splitName(cb.side === 'a' ? nmA : nmB)[0]), ' mené ', h('b', null, cb.from[0] + '-' + cb.from[1]), ' au set ' + cb.set + ', gagne ', h('b', null, cb.to[0] + '-' + cb.to[1]))) : null,
+      h('div', { class: 'muted small' }, 'Calculé à partir du score point par point.'));
+  };
+  const momentText = (log, first, setsToWin, nmA, nmB) => {
+    const cb = log ? L.liveStats(log, first, setsToWin).comeback : null;
+    return cb ? '💪 ' + splitName(cb.side === 'a' ? nmA : nmB)[0] + ' remonte de ' + cb.from[0] + '-' + cb.from[1] + ' à ' + cb.to[0] + '-' + cb.to[1] : '';
+  };
+  // Image du score (canvas 1080×1080) partagée avec le menu de partage du téléphone ; sinon texte vers WhatsApp.
+  const shareResult = async ({ kicker, nmA, nmB, sa, sb, sets, moment, hash }) => {
+    const winA = sa > sb;
+    const text = '🏓 ' + kicker + '\n' + (winA ? '🏆 ' : '') + nmA + ' ' + sa + ' – ' + sb + ' ' + nmB + (winA ? '' : ' 🏆') + '\n' + sets + (moment ? '\n' + moment : '') + '\n👉 ' + appLink(hash);
+    let file = null;
+    try {
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1080;
+      const g = c.getContext('2d');
+      const bg = g.createLinearGradient(0, 0, 1080, 1080); bg.addColorStop(0, '#16260a'); bg.addColorStop(0.55, '#0c1424'); bg.addColorStop(1, '#070b14');
+      g.fillStyle = bg; g.fillRect(0, 0, 1080, 1080);
+      g.textAlign = 'center'; g.fillStyle = '#7d89a8'; g.font = '800 40px -apple-system, Roboto, Arial';
+      g.fillText(('🏓 PINGPONG · ' + kicker).toUpperCase().slice(0, 44), 540, 170);
+      const name = (n, y, w) => { g.fillStyle = w ? '#c6ff3d' : '#eef2fb'; g.font = '900 84px -apple-system, Roboto, Arial'; g.fillText((w ? '🏆 ' : '') + n.slice(0, 18), 540, y); };
+      name(nmA, 380, winA); name(nmB, 720, !winA);
+      g.font = '900 150px ui-monospace, Menlo, monospace'; g.fillStyle = '#eef2fb'; g.fillText(sa + ' – ' + sb, 540, 575);
+      g.fillStyle = '#7d89a8'; g.font = '700 46px -apple-system, Roboto, Arial'; g.fillText(sets.slice(0, 40), 540, 840);
+      if (moment) { g.fillStyle = '#ffcc4d'; g.font = '800 42px -apple-system, Roboto, Arial'; g.fillText(moment.slice(0, 44), 540, 920); }
+      g.fillStyle = '#c6ff3d'; g.fillRect(0, 1060, 1080, 20);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+      if (blob) file = new File([blob], 'pingpong-resultat.png', { type: 'image/png' });
+    } catch (e) { file = null; }
+    try {
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return 'image'; }
+      if (navigator.share) { await navigator.share({ text }); return 'texte'; }
+    } catch (e) { if (e && e.name === 'AbortError') return 'annulé'; }
+    window.open(waUrl(text), '_blank', 'noopener');
+    return 'whatsapp';
+  };
+  const shareBtn = (args) => { const b = h('button', { type: 'button', class: 'btn', id: 'share-result' }, '📤 Partager le résultat');
+    b.addEventListener('click', () => { shareResult(args()); }); return b; };
   // Liste déroulante native (roue sur iPhone, fenêtre sur Android) : joueurs triés de A à Z.
   // players : [{ id, name }] ; onPick(pid|'') appelé au choix.
   const playerSelect = (id, label, placeholder, players, value, onPick, cls) => {
@@ -1911,7 +2083,10 @@ try {
         : h('button', { class: 'btn small', type: 'button', onclick: toggle }, 'Saisir le score');
       const liveBtn = canEdit && m.status === 'todo' && t.status === 'live'
         ? h('a', { class: 'btn gold small', href: '#admin/live/' + tid + '/' + m.id }, L.isLive(m) ? '📡 Reprendre' : '▶ Direct') : null;
-      const row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), liveBtn, btn], '', t);
+      const wa = canEdit && m.status === 'todo' && t.status === 'live' && !L.isLive(m)
+        ? h('a', { class: 'btn wa small', href: waUrl('🏓 ' + nm(m.p1) + ' vs ' + nm(m.p2) + ' : votre match' + (m.pool ? ' de la Poule ' + m.pool : m.third ? ' pour la 3e place' : '') + ' est prêt !\n' + t.name + '\n👉 ' + appLink('#t/' + tid + '/m/' + m.id)),
+          target: '_blank', rel: 'noopener', 'aria-label': 'Prévenir sur WhatsApp', 'data-notify': m.id }, '📲') : null;
+      const row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), wa, liveBtn, btn], '', t);
       if (canEdit && open.has(m.id)) row.append(scoreForm(m));
       return row;
     };
@@ -2000,6 +2175,7 @@ try {
       h('div', { class: 'admin-bar' }, '👑 Espace admin'),
       h('nav', { class: 'tabs' }, link('players', '#admin', 'Joueurs'), link('new', '#admin/new', 'Nouveau tournoi'), link('tournaments', '#admin/tournaments', 'Tournois')),
       view,
+      h('a', { class: 'btn ghost', href: '#regles', id: 'admin-rules', style: 'margin-top:12px' }, '📖 Règles du jeu'),
       h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se connecter en joueur'));
   };
 
@@ -2032,7 +2208,7 @@ try {
       h('i', { 'aria-hidden': 'true' }, icon), text);
     const nav = h('nav', { class: 'bottom', 'aria-label': 'Navigation' },
       link('home', '#home', '🏠', 'Accueil'), link('matchs', '#matchs', '🏓', 'Matchs'), link('tournoi', '#home', '🏆', 'Tournoi'),
-      link('general', '#general', '🏅', 'Classement'), link('regles', '#regles', '📖', 'Règles'));
+      link('general', '#general', '🏅', 'Classement'), session && session.role === 'admin' ? link('admin', '#admin', '👑', 'Admin') : link('regles', '#regles', '📖', 'Règles'));
     const tlink = nav.children[2];
     track(D.watchTournaments((ts) => {
       const cur = currentTournament(ts) || ts.sort(byRecent)[0];
@@ -2286,6 +2462,31 @@ try {
       const tot = r.wins + r.losses;
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '+' + frNum(d)) : h('span', { class: 'delta down' }, '−' + frNum(-d));
       const tname = Object.fromEntries(st.ts.map((t) => [t.id, t.name]));
+      const form = L.recentForm(st.ts, st.by, pid);
+      const h2h = L.headToHead(st.ts, st.by, st.fr, pid);
+      const me = session && session.pid;
+      const vsMe = me && me !== pid ? h2h[me] : null;
+      const bar = (w, l) => h('div', { class: 'h2h-bar' }, h('i', { style: 'width:' + (w + l ? Math.round(100 * w / (w + l)) : 50) + '%' }));
+      const meCard = me && me !== pid ? h('div', { class: 'card', id: 'h2h-me' }, h('div', { class: 'kicker', style: 'color:var(--accent)' }, '⚔️ Face-à-face avec toi'),
+        vsMe ? [h('div', { class: 'h2h-vs' },
+          h('div', null, 'Toi', h('div', { class: 'big', style: 'color:var(--accent)' }, vsMe.l)),
+          h('div', { class: 'muted' }, (vsMe.w + vsMe.l) + ' match' + (vsMe.w + vsMe.l > 1 ? 's' : '')),
+          h('div', null, splitName(p.name)[0], h('div', { class: 'big', style: 'color:var(--down)' }, vsMe.w))), bar(vsMe.l, vsMe.w),
+          h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Dernier : ', h('b', { style: 'color:var(--text)' }, (vsMe.last.won ? splitName(p.name)[0] : 'Toi') + ' ' + vsMe.last.sets.split('-').sort().reverse().join('-')))]
+          : h('p', { class: 'muted' }, 'Vous ne vous êtes pas encore affrontés.')) : null;
+      const opps = Object.entries(h2h).sort((x, y) => (y[1].w + y[1].l) - (x[1].w + x[1].l) || String(names[x[0]]).localeCompare(String(names[y[0]]), 'fr'));
+      const h2hCard = h('div', { class: 'card', id: 'h2h-list' }, h('h2', null, '⚔️ Face-à-face de ' + splitName(p.name)[0]),
+        opps.length ? opps.map(([o, r]) => h('a', { class: 'h2h-row', href: '#j/' + o, 'data-h2h': names[o] || '?' }, avatar(o, names[o] || '?'),
+          h('span', { class: 'nm' }, nameStack(names[o] || '?'), h('small', { class: 'muted' }, (r.w + r.l) + ' match' + (r.w + r.l > 1 ? 's' : ''))),
+          h('b', { class: 'rec' }, r.w + '-' + r.l), bar(r.w, r.l))) : h('p', { class: 'muted' }, 'Aucun match joué pour le moment.'),
+        h('div', { class: 'muted small' }, 'Tournois + amicaux confirmés'));
+      const bdg = L.badges(st.ts, st.by, st.fr, pid, isFinished);
+      const badgeCard = h('div', { class: 'card', id: 'badges' }, h('div', { class: 'kicker', style: 'color:var(--gold)' }, '🏅 Badges · ' + bdg.filter((b) => b.on).length + ' / ' + bdg.length),
+        h('div', { class: 'badges' }, bdg.map((b) => h('div', { class: 'bd' + (b.on ? ' on' : ' off'), 'data-badge': b.id, title: b.desc, 'aria-label': b.label + (b.on ? ' : gagné' : ' : pas encore') + ' (' + b.desc + ')' },
+          h('b', { 'aria-hidden': 'true' }, b.icon), h('span', null, b.label)))),
+        h('div', { class: 'muted small', style: 'margin-top:8px' }, '🔥 3 victoires d’affilée · 🛡️ poule sans défaite · 💪 set gagné après avoir été mené de 5 points'));
+      const formCard = h('div', { class: 'card', id: 'form-card' }, h('div', { class: 'row-between' }, h('span', { class: 'kicker' }, 'Forme · 5 derniers matchs'),
+        form.length ? formDots(form) : h('span', { class: 'muted' }, '–')), form.length ? h('div', { class: 'muted small', style: 'text-align:right;margin-top:4px' }, 'plus récent à droite →') : null);
       box.replaceChildren(h('a', { class: 'back', href: '#general' }, '‹ Classement'),
         h('div', { class: 'hero', style: 'text-align:center' }, avatar(pid, p.name, 'xl'),
           h('div', { class: 'title', style: 'margin:8px 0 2px' }, p.name),
@@ -2300,6 +2501,7 @@ try {
         h('div', { class: 'card stats' },
           h('div', null, h('div', { class: 'kicker' }, '🏆 Officiel'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
           h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k' }, 'sans points'))),
+        formCard, meCard, badgeCard, h2hCard, me === pid ? soundCard() : null,
         h('div', { class: 'card' }, h('h2', null, 'Derniers matchs'),
           hist.length ? hist.slice(-5).reverse().map((x) => h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
@@ -2410,6 +2612,103 @@ try {
     }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => {}));
     wrap.append(body, h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+    return wrap;
+  };
+
+  // ---- Accueil et Matchs de l'admin (v1.5) : mêmes écrans que les joueurs, plus ce qu'il a à faire ----
+  UI.adminHomeScreen = () => {
+    const wrap = h('div', { id: 'admin-home' }, h('div', { class: 'kicker' }, 'Accueil · Admin'), h('div', { class: 'hello', id: 'hello' }, 'Salut ', h('b', null, 'admin')));
+    const body = h('div', null, LOADING);
+    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, frs = [];
+    const draw = () => {
+      if (!ts || !names) return;
+      const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+      const real = (ms || []).filter((m) => !m.bye);
+      const lives = cur && cur.status === 'live' ? real.filter(L.isLive) : [];
+      const lf = frs.filter((f) => f.status === 'live' && f.live);
+      const liveBlock = lives.length || lf.length ? h('div', { id: 'live-now' }, lives.length ? liveHero(cur, lives[0], nm, '#t/' + cur.id + '/m/' + lives[0].id) : null,
+        ...lives.slice(1).map((m) => h('a', { href: '#t/' + cur.id + '/m/' + m.id, class: 'plain' }, matchCard(m, nm, [null], '', cur))),
+        ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id }, h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)), liveBadge()),
+          scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)))) : null;
+      const pend = cur && cur.status === 'live' ? real.filter((m) => m.status === 'pending') : [];
+      const todo = cur && cur.status === 'live' ? real.filter((m) => m.status === 'todo' && m.p1 && m.p2) : [];
+      const noRef = todo.filter((m) => !m.ref && !L.isLive(m));
+      const tile = (n, label, color, href, id) => h('a', { class: 'todo-t', href, id }, h('b', { style: color ? 'color:' + color : null }, n), h('span', null, label));
+      const todoCard = cur ? h('div', null, h('div', { class: 'sub' }, 'À faire pour toi'),
+        h('div', { class: 'todo-tiles' }, tile(pend.length, 'score' + (pend.length > 1 ? 's' : '') + ' à valider', '#ff9f43', '#matchs', 'todo-pending'),
+          tile(todo.length, 'match' + (todo.length > 1 ? 's' : '') + ' à jouer', null, '#matchs', 'todo-play'),
+          tile(noRef.length, 'sans arbitre', 'var(--gold)', '#matchs', 'todo-noref'))) : h('div', { class: 'card' }, 'Aucun tournoi en cours.', h('a', { class: 'btn', href: '#admin/new', style: 'margin-top:10px' }, '➕ Nouveau tournoi'));
+      const results = [];
+      for (const t of ts) for (const m of (t.id === curId ? ms : null) || []) if (m.status === 'done' && !m.bye && m.p1 && m.p2) results.push({ at: L._millis(m.confirmedAt), m, href: '#t/' + t.id + '/m/' + m.id, fr: false });
+      for (const f of frs) if (f.status === 'done') results.push({ at: L._millis(f.confirmedAt || f.createdAt), m: f, href: '#matchs', fr: true });
+      results.sort((a, b) => b.at - a.at);
+      const lastCard = h('div', { class: 'card', id: 'last-results' }, h('h2', null, 'Derniers résultats'),
+        results.length ? results.slice(0, 6).map(({ m, href, fr }) => { const c = L._counts(m); const w = m.winner, l = w === m.p1 ? m.p2 : m.p1;
+          return h('a', { class: 'tcard', href }, h('span', null, h('b', null, nm(w)), ' bat ' + nm(l), fr ? h('span', { class: 'pill friendly', style: 'margin-left:6px' }, 'Amical') : null),
+            h('b', null, Math.max(c.sa, c.sb) + '-' + Math.min(c.sa, c.sb))); }) : h('p', { class: 'muted' }, 'Aucun match joué pour le moment.'));
+      body.replaceChildren(...[liveBlock, todoCard, cur ? h('a', { class: 'btn ghost', href: '#t/' + cur.id }, 'Voir le tournoi « ' + cur.name + ' »') : null, lastCard].filter(Boolean));
+    };
+    track(() => stopM && stopM());
+    track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
+    track(D.watchTournaments((all) => {
+      ts = all; cur = currentTournament(all);
+      const id = cur ? cur.id : null;
+      if (id !== curId) { curId = id; ms = null; if (stopM) { stopM(); stopM = null; } if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body)); }
+      draw();
+    }, () => loadFail(body)));
+    track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => {}));
+    wrap.append(body);
+    return wrap;
+  };
+
+  // Matchs de l'admin : tournoi en cours (gestion complète), amicaux de tous les joueurs, matchs en direct.
+  UI.adminMatchsScreen = (tab0) => {
+    let tab = ['amicaux', 'direct'].includes(tab0) ? tab0 : 'tournoi';
+    const wrap = h('div', { id: 'admin-matchs' }, ...titleH('Tous les matchs', 'Mat', 'chs'));
+    const seg = h('div', { class: 'seg', id: 'admin-matchs-tabs' });
+    const body = h('div', null, LOADING);
+    wrap.append(seg, body);
+    let ts = null, names = null, frs = null, cur = null, ms = null, stopM = null, curId = null, section = null, sectionId = null;
+    const draw = () => {
+      seg.replaceChildren(...[['tournoi', 'Tournoi'], ['amicaux', 'Amicaux'], ['direct', 'En direct']].map(([id, l]) =>
+        h('button', { type: 'button', class: tab === id ? 'on' : null, 'aria-pressed': String(tab === id), onclick: () => { tab = id; history.replaceState(null, '', '#matchs/' + id); draw(); } }, l)));
+      if (!ts || !names) return;
+      const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+      if (tab === 'tournoi') {
+        if (!cur) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours.')); return; }
+        if (sectionId !== cur.id) { if (section && section.stop) section.stop(); section = UI.adminTournamentSection(cur.id); sectionId = cur.id; }
+        if (body.firstChild !== section) body.replaceChildren(section);
+        return;
+      }
+      if (!frs) return;
+      if (tab === 'amicaux') {
+        const list = frs.slice().sort((a, b) => L._millis(b.createdAt) - L._millis(a.createdAt));
+        body.replaceChildren(...(list.length ? list.map((f) => h('div', { class: 'mcard friendly', 'data-friendly': f.id },
+          h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)),
+            f.status === 'live' ? liveBadge() : h('span', { class: 'pill ' + (f.status === 'done' ? 'friendly' : 'pending') }, f.status === 'done' ? 'Confirmé' : 'À confirmer')),
+          f.status === 'live' ? scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)
+            : scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: f.status, winner: f.winner, sets: f.sets || [] }, nm, f)))
+          : [h('div', { class: 'card' }, 'Aucun match amical pour le moment.')]));
+        return;
+      }
+      const lives = cur && ms ? ms.filter(L.isLive) : [];
+      const lf = frs.filter((f) => f.status === 'live' && f.live);
+      body.replaceChildren(...(lives.length || lf.length ? [
+        ...lives.map((m) => h('div', { class: 'mcard is-live', 'data-live': m.id }, matchCard(m, nm, [h('a', { class: 'btn gold small', href: '#admin/live/' + cur.id + '/' + m.id }, '📡 Reprendre le direct')], '', cur))),
+        ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id }, h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical'), liveBadge()),
+          scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)))]
+        : [h('div', { class: 'card' }, 'Aucun match en direct.')]));
+    };
+    track(() => { if (stopM) stopM(); if (section && section.stop) section.stop(); });
+    track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
+    track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => loadFail(body)));
+    track(D.watchTournaments((all) => {
+      ts = all; cur = currentTournament(all);
+      const id = cur ? cur.id : null;
+      if (id !== curId) { curId = id; ms = null; if (stopM) { stopM(); stopM = null; } if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body)); }
+      draw();
+    }, () => loadFail(body)));
+    draw();
     return wrap;
   };
 
@@ -2533,7 +2832,10 @@ try {
           return h('div', { class: 'mcard friendly', 'data-friendly': f.id },
             h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)),
               f.status === 'done' ? h('span', { class: 'pill friendly' }, f.winner === me ? 'Victoire' : 'Défaite') : h('span', { class: 'pill pending' }, 'À confirmer')),
-            h('div', { class: 'line' }, h('b', null, 'Toi'), h('span', { class: 'score' }, txt), h('b', null, nm(o))), act);
+            h('div', { class: 'line' }, h('b', null, 'Toi'), h('span', { class: 'score' }, txt), h('b', null, nm(o))), act,
+            f.status === 'done' ? h('div', { style: 'margin-top:8px' }, (() => { const c = L._counts(f); const b = h('button', { type: 'button', class: 'btn small ghost', 'data-share': f.id }, '📤 Partager');
+              b.addEventListener('click', () => shareResult({ kicker: 'Match amical', nmA: nm(f.p1), nmB: nm(f.p2), sa: c.sa, sb: c.sb, sets: (f.sets || []).map((x) => x.a + '-' + x.b).join(' · '),
+                moment: f.live ? momentText(f.live.log, f.live.first, f.setsToWin, nm(f.p1), nm(f.p2)) : '', hash: '#matchs/amicaux' })); return b; })()) : null);
         };
         body.replaceChildren(newFriendly, err, h('div', { class: 'sub' }, 'Mes amicaux'),
           ...(mineF.length ? mineF.map(fcard) : [h('p', { class: 'muted' }, 'Aucun match amical pour le moment.')]));
@@ -2759,7 +3061,18 @@ try {
           h('p', { class: 'muted' }, m.status === 'pending' ? nm(m.enteredBy) + ' a proposé ' + setsText(m) + '. Ta saisie tranche et valide le match.' : 'Ta saisie valide le match directement.'),
           setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.refereeScore(tid, m.id, sets), 'Valider comme arbitre', 'gold')));
       }
-      box.replaceChildren(...parts);
+      if (m.status === 'done' && !m.bye && m.p1 && m.p2) {
+        if (m.live && m.live.log) parts.push(statsCard(m.live.log, m.live.first, t.setsToWin, nm(m.p1), nm(m.p2)));
+        parts.push(shareBtn(() => ({ kicker: t.name + (m.pool ? ' · Poule ' + m.pool : m.third ? ' · 3e place' : m.round ? ' · Tableau' : ''),
+          nmA: nm(m.p1), nmB: nm(m.p2), sa: c.sa, sb: c.sb, sets: setsText(m), moment: m.live ? momentText(m.live.log, m.live.first, t.setsToWin, nm(m.p1), nm(m.p2)) : '',
+          hash: '#t/' + tid + '/m/' + mid })));
+      }
+      if (mine && m.status === 'todo' && t.status === 'live') {
+        parts.push(waButton('📲 Prévenir ' + splitName(nm(opp))[0] + ' sur WhatsApp',
+          '🏓 ' + splitName(nm(opp))[0] + ', notre match' + (m.pool ? ' de la Poule ' + m.pool : m.third ? ' pour la 3e place' : m.round ? ' du tableau' : '') + ' est prêt !\n'
+          + t.name + ' · ' + setsLabel(t.setsToWin) + '\n👉 ' + appLink('#t/' + tid + '/m/' + mid), 'notify-opp'));
+      }
+      box.replaceChildren(...parts.filter(Boolean));
     }, () => loadFail(box));
     box.stop = stop;
     return box;
@@ -2777,7 +3090,7 @@ try {
     t: 't', general: 'general', public: 'public', matchs: 'matchs', j: 'j'
   };
   const PUBLIC_ROUTES = ['regles', 'public', 'general', 'j'];
-  const NAV_ACTIVE = { home: 'home', matchs: 'matchs', t: 'tournoi', general: 'general', j: 'general', regles: 'regles' };
+  const NAV_ACTIVE = { home: 'home', matchs: 'matchs', t: 'tournoi', general: 'general', j: 'general', regles: 'regles', admin: 'admin' };
   UI.render = () => {
     if (session === undefined) return;
     const hash = location.hash.replace(/^#/, '');
@@ -2785,12 +3098,12 @@ try {
     let r = routes[base] || 'login';
     const role = session.role;
     if (PUBLIC_ROUTES.includes(r)) { /* lisible sans connexion */ }
-    else if (role === 'admin') r = 'admin';
+    else if (role === 'admin') r = ['home', 'matchs', 't', 'j'].includes(r) ? r : 'admin';
     else if (role === 'player') r = r === 't' || r === 'matchs' ? r : 'home';
     else if (r === 'admin' || r === 'home' || r === 't' || r === 'matchs') r = 'login';
     const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
-      home: UI.homeScreen, admin: UI.adminScreen, general: UI.generalScreen, public: UI.publicScreen,
-      t: () => UI.tournamentOrMatch(hash.split('/')), matchs: () => (hash.split('/')[1] === 'direct' ? (() => { const v = UI.friendlyLiveScreen(hash.split('/')); track(v.stop); return v; })() : UI.matchsScreen(hash.split('/')[1])),
+      home: () => (role === 'admin' ? UI.adminHomeScreen() : UI.homeScreen()), admin: UI.adminScreen, general: UI.generalScreen, public: UI.publicScreen,
+      t: () => UI.tournamentOrMatch(hash.split('/')), matchs: () => (role === 'admin' ? UI.adminMatchsScreen(hash.split('/')[1]) : hash.split('/')[1] === 'direct' ? (() => { const v = UI.friendlyLiveScreen(hash.split('/')); track(v.stop); return v; })() : UI.matchsScreen(hash.split('/')[1])),
       j: () => UI.playerCardScreen(hash.split('/')[1]) };
     const keepHash = PUBLIC_ROUTES.includes(r) || r === 't' || r === 'matchs';
     const want = keepHash ? hash : r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', home: 'home' }[r];
@@ -2803,12 +3116,104 @@ try {
     lastKey = key;
     stops.splice(0).forEach((stop) => stop());
     const screen = screens[r]();
-    const withNav = role === 'player' && NAV_ACTIVE[r];
+    const withNav = (role === 'player' || role === 'admin') && NAV_ACTIVE[r];
     document.body.classList.toggle('has-nav', !!withNav);
     root().replaceChildren(screen, ...(withNav ? [UI.playerNav(NAV_ACTIVE[r])] : []));
   };
+  // ---- Alertes dans l'app (v1.5) : bandeau + son quand l'app est ouverte. App fermée : WhatsApp prend le relais. ----
+  const soundOn = () => { try { return localStorage.getItem('pp-sound') !== 'off'; } catch (e) { return true; } };
+  let audioCtx = null;
+  const unlockAudio = () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { audioCtx = null; } };
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  const ding = () => {
+    if (!soundOn() || !audioCtx) return;
+    try {
+      [[880, 0], [1320, 0.16]].forEach(([f, t0]) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = f; o.type = 'sine';
+        g.gain.setValueAtTime(0.0001, audioCtx.currentTime + t0);
+        g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + t0 + 0.3);
+        o.connect(g).connect(audioCtx.destination); o.start(audioCtx.currentTime + t0); o.stop(audioCtx.currentTime + t0 + 0.32);
+      });
+    } catch (e) { /* son indisponible */ }
+  };
+  const alertQueue = [];
+  let alertTimer = null;
+  const showAlert = () => {
+    if (alertTimer || !alertQueue.length) return;
+    const a = alertQueue.shift();
+    const el = h('a', { class: 'notif', id: 'app-alert', role: 'status', 'aria-live': 'polite', href: a.href || '#home', 'data-alert': a.kind },
+      h('span', { class: 'ic', 'aria-hidden': 'true' }, a.icon), h('span', { class: 'tx' }, h('b', null, a.title), h('small', null, a.text)),
+      h('button', { type: 'button', class: 'x', 'aria-label': 'Fermer l’alerte', onclick: (ev) => { ev.preventDefault(); done(); } }, '✕'));
+    const done = () => { el.remove(); clearTimeout(alertTimer); alertTimer = null; setTimeout(showAlert, 250); };
+    el.addEventListener('click', () => setTimeout(done, 0));
+    document.body.append(el);
+    ding();
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* rien */ }
+    alertTimer = setTimeout(done, 8000);
+  };
+  const pushAlert = (a) => { alertQueue.push(a); showAlert(); };
+  UI.pushAlert = pushAlert;
+  const soundCard = () => {
+    const b = h('button', { type: 'button', class: 'toggle', id: 'sound-toggle', 'aria-pressed': String(soundOn()) }, h('i'), '🔊 Son des alertes');
+    b.addEventListener('click', () => { const on = !soundOn(); try { localStorage.setItem('pp-sound', on ? 'on' : 'off'); } catch (e) { /* rien */ } b.setAttribute('aria-pressed', String(on)); if (on) { unlockAudio(); ding(); } });
+    return h('div', { class: 'card', id: 'alerts-card' }, h('h2', null, '🔔 Alertes'), h('p', { class: 'muted' },
+      'Quand l’app est ouverte, tu reçois une alerte quand ton match passe en direct, quand un score attend ta confirmation, quand on te désigne arbitre et quand tu es qualifié pour la phase finale.'), b);
+  };
+  let notifStop = null;
+  UI.startNotifier = (sess) => {
+    if (notifStop) { notifStop(); notifStop = null; }
+    if (!sess || sess.role !== 'player' || !sess.pid) return;
+    const me = sess.pid, KEY = 'pp-seen-' + me;
+    let seen;
+    try { seen = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { seen = new Set(); }
+    const st = { ts: null, ms: {}, fr: null, names: {} };
+    const nm = (pid) => splitName(st.names[pid] || '?')[0];
+    const fire = (key, a) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      try { localStorage.setItem(KEY, JSON.stringify([...seen].slice(-300))); } catch (e) { /* rien */ }
+      pushAlert(a);
+    };
+    const check = () => {
+      if (!st.ts || !st.fr) return;
+      for (const t of st.ts.filter((x) => x.status === 'live')) {
+        const ms = st.ms[t.id];
+        if (!ms) continue;
+        for (const m of ms) {
+          if (m.bye || !m.p1 || !m.p2) continue;
+          const mine = m.p1 === me || m.p2 === me, opp = m.p1 === me ? m.p2 : m.p1, href = '#t/' + t.id + '/m/' + m.id;
+          if (mine && L.isLive(m) && m.live.by !== me) fire('live:' + t.id + ':' + m.id, { kind: 'live', icon: '🏓', title: 'Ton match commence !', text: 'En direct contre ' + nm(opp) + ' · ' + t.name, href });
+          if (mine && m.status === 'pending' && m.enteredBy !== me) fire('pend:' + t.id + ':' + m.id + ':' + JSON.stringify(m.sets), { kind: 'pending', icon: '✍️', title: 'Un score attend ta confirmation', text: nm(m.enteredBy) + ' propose ' + setsText(m), href });
+          if (m.ref === me && m.status === 'todo') fire('ref:' + t.id + ':' + m.id, { kind: 'ref', icon: '🧑‍⚖️', title: 'On te désigne arbitre', text: nm(m.p1) + ' vs ' + nm(m.p2) + ' · ' + t.name, href });
+          if (mine && L.isKO(m) && t.format === 'poolsko') fire('qual:' + t.id, { kind: 'qual', icon: '🏆', title: 'Tu es qualifié pour la phase finale !', text: t.name, href: '#t/' + t.id });
+        }
+      }
+      for (const f of st.fr) {
+        if (f.p1 !== me && f.p2 !== me) continue;
+        const opp = f.p1 === me ? f.p2 : f.p1;
+        if (f.status === 'live' && f.live && f.live.by !== me) fire('flive:' + f.id, { kind: 'live', icon: '🤝', title: 'Ton amical est en direct', text: nm(opp) + ' tient le score', href: '#matchs/amicaux' });
+        if (f.status === 'pending' && f.enteredBy !== me) fire('fpend:' + f.id, { kind: 'pending', icon: '✍️', title: 'Un score attend ta confirmation', text: 'Amical contre ' + nm(opp), href: '#matchs/amicaux' });
+      }
+    };
+    const subs = {};
+    const stops = [
+      D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); check(); }, () => {}),
+      D.watchFriendlies((fr) => { st.fr = fr; check(); }, () => {}),
+      D.watchTournaments((ts) => {
+        st.ts = ts;
+        const live = new Set(ts.filter((t) => t.status === 'live').map((t) => t.id));
+        for (const id of Object.keys(subs)) if (!live.has(id)) { subs[id](); delete subs[id]; delete st.ms[id]; }
+        for (const id of live) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { st.ms[id] = ms; check(); }, () => {});
+        check();
+      }, () => {})
+    ];
+    notifStop = () => { stops.forEach((u) => u()); Object.values(subs).forEach((u) => u()); };
+  };
+
   window.addEventListener('hashchange', UI.render);
-  D.onSession((s) => { session = s; UI.render(); });
+  D.onSession((s) => { session = s; UI.startNotifier(s); UI.render(); });
 } catch (e) {
   console.error('Firebase indisponible', e);
   showBanner("Impossible de charger l'app, vérifie ta connexion");

@@ -1,6 +1,6 @@
 // Service worker PingPong : app shell + modules Firebase en cache, réseau pour tout le reste.
 // Garder CACHE_NAME synchronisé avec APP_VERSION / APP_DATE (index.html) : 'pingpong-v<version>-<AAAAMMJJ>'.
-const CACHE_NAME = 'pingpong-v1.4-20261214';
+const CACHE_NAME = 'pingpong-v1.5-20261215';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const FIREBASE_URLS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map((f) => CDN + f);
