@@ -111,6 +111,9 @@ select { width: 100%; min-height: 50px; background: #0a1020; color: var(--text);
 .match .score, .score { font-family: var(--mono); font-weight: 800; color: var(--accent); }
 .setrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
 .setrow input { width: 76px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 22px; }
+.ttype { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; border-radius: 8px; padding: 4px 9px; margin: 2px 0 6px; }
+.ttype.pools { background: #13304f; color: #6cc4ff; } .ttype.poolsko { background: #3a3010; color: #ffcf4a; } .ttype.elim { background: #3d1420; color: #ff6b88; }
+.sub.tour-head.cur { color: var(--accent); }
 .sub { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 4px; font-weight: 800; }
 a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 52px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; }
 .btn + .btn { margin-top: 8px; }
@@ -561,6 +564,20 @@ PP.logic.roundRobin = function (pids) {
     list.splice(1, 0, list.pop());
   }
   return pairs;
+};
+
+// Tour d'un match de poule (v1.6) : la méthode du cercle crée floor(k/2) matchs par tour (k joueurs dans la poule),
+// numérotés A1, A2… dans l'ordre ; à chaque tour, chaque joueur joue au plus un match. null hors poule.
+PP.logic.poolTour = function (m, t) {
+  if (!m || !m.pool || !t || !t.pools || !Array.isArray(t.pools[m.pool])) return null;
+  const per = Math.floor(t.pools[m.pool].length / 2);
+  const num = Number(String(m.id || '').replace(/\D+/g, ''));
+  return per && num ? Math.floor((num - 1) / per) + 1 : null;
+};
+// Tour en cours d'une poule : le premier tour qui a encore un match non joué (null si la poule est finie).
+PP.logic.currentTour = function (t, matches, pool) {
+  const open = (matches || []).filter((m) => m.pool === pool && m.status !== 'done' && !m.bye).map((m) => PP.logic.poolTour(m, t)).filter(Boolean);
+  return open.length ? Math.min(...open) : null;
 };
 
 // Score en direct : tout se déduit du journal des points ('a' ou 'b' par point gagné, dans l'ordre).
@@ -1015,8 +1032,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.5';
-const APP_DATE = '15/12/2026';
+const APP_VERSION = '1.6';
+const APP_DATE = '16/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -1897,7 +1914,7 @@ try {
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
     const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
-    const fmt = pills('t-format', 'Format', [['pools', 'Poules'], ['poolsko', 'Poules + finale'], ['elim', 'Élimination']], 'pools');
+    const fmt = pills('t-format', 'Format', [['pools', '🔵 Poules'], ['poolsko', '🏆 Poules + finale'], ['elim', '⚔️ Élimination directe']], 'pools');
     const qual = pills('t-qual', 'Qualifiés par poule', [['1', '1er seulement'], ['2', '2 premiers']], '2');
     qual.id = 'qual-field';
     let third = true;
@@ -1909,8 +1926,9 @@ try {
     const poolOut = h('output', { id: 't-pools', 'aria-live': 'polite' }, '1');
     const minus = h('button', { type: 'button', class: 'step', 'aria-label': 'Moins de poules' }, '−');
     const plus = h('button', { type: 'button', class: 'step', 'aria-label': 'Plus de poules' }, '+');
+    const poolMax = h('div', { class: 'muted small', id: 't-pools-max', style: 'text-transform:none;letter-spacing:0;font-weight:400;margin-top:6px' });
     const poolField = h('div', { class: 'field', id: 'pool-field' }, h('span', null, 'Nombre de poules'),
-      h('div', { class: 'stepper' }, minus, poolOut, plus));
+      h('div', { class: 'stepper' }, minus, poolOut, plus), poolMax);
     const preview = h('div', { class: 'muted', id: 'preview' });
     const count = h('span', { class: 'count' });
     const list = h('div', { id: 'new-players' }, LOADING);
@@ -1938,6 +1956,7 @@ try {
       pools = Math.min(Math.max(1, pools), max);
       poolOut.textContent = String(pools);
       minus.disabled = pools <= 1; plus.disabled = pools >= max;
+      poolMax.textContent = n < 4 ? 'Ajoute 4 joueurs pour faire 2 poules' : 'max ' + max + ' (2 joueurs mini par poule)';
       const f = format();
       qual.hidden = f !== 'poolsko';
       thirdField.hidden = f === 'pools';
@@ -1961,8 +1980,9 @@ try {
     plus.addEventListener('click', () => { pools++; refresh(); });
 
     const all = h('button', { class: 'linkbtn', type: 'button', id: 'all-players' }, 'Tout ajouter');
-    const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, qual, stw, poolField, thirdField, preview,
-      h('div', { class: 'sub row-between' }, h('span', null, 'Joueurs', count), all), list, chosen, err, btn);
+    // v1.6 : les poules se règlent après avoir ajouté les joueurs (2 joueurs mini par poule).
+    const form = h('form', { id: 'new-tournament-form' }, nameIn, dateIn, fmt, qual, stw, thirdField,
+      h('div', { class: 'sub row-between' }, h('span', null, 'Joueurs', count), all), list, chosen, poolField, preview, err, btn);
     all.addEventListener('click', () => {
       const on = actives.some((p) => !selected.has(p.id));
       actives.forEach((p) => { if (on) selected.add(p.id); else selected.delete(p.id); });
@@ -1994,7 +2014,16 @@ try {
   };
 
   // ---- Espace admin : liste et gestion des tournois ----
-  const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination', poolsko: 'Poules + finale' };
+  const FORMAT_LABEL = { pools: 'Poules', elim: 'Élimination directe', poolsko: 'Poules + finale' };
+  const FORMAT_ICON = { pools: '🔵', elim: '⚔️', poolsko: '🏆' };
+  const typeDetail = (t) => {
+    const np = Object.keys(t.pools || {}).length, n = (t.playerIds || []).length;
+    let size = 2; while (size < n) size *= 2;
+    const d = t.format === 'elim' ? 'tableau de ' + size
+      : np + ' poule' + (np > 1 ? 's' : '') + (t.format === 'poolsko' ? ' → ' + np * (t.qualifiers === 1 ? 1 : 2) + ' qualifiés' : '');
+    return d + (t.format !== 'pools' && t.thirdPlace === true ? ' · 3e place' : '');
+  };
+  const typeBadge = (t) => h('span', { class: 'ttype ' + (t.format || 'pools'), 'data-type': t.format || 'pools' }, FORMAT_ICON[t.format] || '🔵', ' ', FORMAT_LABEL[t.format] || 'Poules');
   const setsLabel = (n) => (n === 1 ? '1 set' : n + ' sets gagnants');
   const tStatusPill = (t, ms) => { const fin = ms ? isFinished(t, ms) : t.status === 'done'; return h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'); };
 
@@ -2004,7 +2033,7 @@ try {
     track(D.watchTournaments((ts) => {
       ts.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name), 'fr'));
       list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
-        h('span', null, t.name, h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format])), tStatusPill(t))) : ['Aucun tournoi pour le moment.']));
+        h('span', null, typeBadge(t), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t))) : ['Aucun tournoi pour le moment.']));
     }, () => loadFail(list)));
     sec.append(list);
     return sec;
@@ -2070,7 +2099,7 @@ try {
       return node;
     };
     const labelNode = (label) => {
-      if (!labelCache.has(label)) labelCache.set(label, h('div', { class: 'sub' }, label));
+      if (!labelCache.has(label)) labelCache.set(label, h('div', { class: 'sub' + (/ · Tour /.test(label) ? ' tour-head' : '') + (/en cours$/.test(label) ? ' cur' : '') }, label));
       return labelCache.get(label);
     };
 
@@ -2132,7 +2161,7 @@ try {
         h('div', { class: 'kicker' }, h('a', { href: '#admin/tournaments', class: 'back', 'aria-label': 'Retour à la liste' }, '‹ Tournois'), ' ', h('span', { class: 'tag-admin' }, 'Admin')),
         h('h2', { class: 'title' }, t.name),
         h('div', { class: 'meta' }, h('span', { class: 'chip-m ' + (fin ? 'fin' : 'live') }, fin ? '✓ Terminé' : '● En cours'),
-          h('span', { class: 'chip-m' }, FORMAT_LABEL[t.format]), h('span', { class: 'chip-m' }, setsLabel(t.setsToWin)),
+          typeBadge(t), h('span', { class: 'chip-m' }, typeDetail(t)), h('span', { class: 'chip-m' }, setsLabel(t.setsToWin)),
           h('span', { class: 'chip-m' }, String(t.date).split('-').reverse().slice(0, 2).join('/'))),
         progressBar(played, real.length), h('div', { class: 'muted small', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length),
         h('div', { class: 'seg', id: 'match-filter' }, segBtn('all', 'Tous · ' + real.length), segBtn('todo', 'À jouer · ' + (real.length - played)), segBtn('done', 'Joués · ' + played)),
@@ -2146,8 +2175,13 @@ try {
         groups.push(['🥉 Match pour la 3e place', ko.filter((m) => m.third && keep(m))]);
       }
       const letters = [...new Set(matches.filter((m) => m.pool).map((m) => m.pool))].sort();
-      for (const l of letters) groups.push(['Poule ' + l,
-        matches.filter((m) => m.pool === l && keep(m)).sort((a, b) => matchNum(a.id) - matchNum(b.id))]);
+      for (const l of letters) {
+        const pm = matches.filter((m) => m.pool === l && keep(m)).sort((a, b) => matchNum(a.id) - matchNum(b.id));
+        const cur = L.currentTour(t, matches, l);
+        const tours = [...new Set(pm.map((m) => L.poolTour(m, t)))];
+        if (tours.some((x) => x == null)) { groups.push(['Poule ' + l, pm]); continue; }
+        for (const k of tours) groups.push(['Poule ' + l + ' · Tour ' + k + (k === cur ? ' · en cours' : ''), pm.filter((m) => L.poolTour(m, t) === k)]);
+      }
       const want = [finalsNode(), ...groups.filter(([, ms]) => ms.length).flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)])].filter(Boolean);
       if (want.length === 1) want.push(labelNode(filter === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'));
       // Mise à jour en place : on ne déplace que ce qui n'est pas déjà à sa place (un champ en saisie garde le focus).
@@ -2282,7 +2316,21 @@ try {
     const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
     const num = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
     const sorted = ms.slice().sort((a, b) => (a.round || 0) - (b.round || 0) || String(a.pool || '').localeCompare(String(b.pool || '')) || (a.slot || 0) - (b.slot || 0) || num(a.id) - num(b.id));
-    return h('div', { class: 'card' }, h('h2', null, 'Matchs'), sorted.map((m) => {
+    const maxR = Math.max(1, ...ms.filter(L.isKO).map((m) => m.round));
+    const groupOf = (m) => {
+      if (L.isKO(m)) return m.third ? '🥉 Match pour la 3e place' : roundLabel(m.round, maxR);
+      if (!m.pool) return '';
+      const k = L.poolTour(m, t), cur = k && L.currentTour(t, ms, m.pool);
+      return 'Poule ' + m.pool + (k ? ' · Tour ' + k + (k === cur ? ' · en cours' : '') : '');
+    };
+    let prevGroup = null;
+    return h('div', { class: 'card' }, h('h2', null, 'Matchs'), sorted.flatMap((m) => {
+      const g = groupOf(m);
+      const head = g && g !== prevGroup ? h('div', { class: 'sub tour-head' + (/en cours$/.test(g) ? ' cur' : ''), 'data-group': g }, g) : null;
+      prevGroup = g;
+      return [head, matchRow(m)];
+    }));
+    function matchRow(m) {
       const [label, cls] = mState(m);
       const mine = me && (m.p1 === me || m.p2 === me) && m.p1 && m.p2 && !m.bye;
       let action = null;
@@ -2295,7 +2343,7 @@ try {
       }
       if (L.isLive(m) && mine && m.status === 'todo') action = null;
       return matchCard(m, nm, [h('span', { class: 'pill ' + cls }, label), refChip(m, names), action], mine ? ' mine' : '', t);
-    }));
+    }
   };
 
   // Résultats finaux : carte du vainqueur, finaliste, 3e, puis le reste (V et D en colonnes).
@@ -2355,8 +2403,8 @@ try {
       const head = h('div', { class: 'hero' },
         h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
           h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
-        h('h2', null, t.name),
-        h('div', { class: 'muted' }, t.date + ' · ' + FORMAT_LABEL[t.format] + ' · ' + setsLabel(t.setsToWin) + ' '),
+        typeBadge(t), h('h2', null, t.name),
+        h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' '),
         progressBar(real.filter((m) => m.status === 'done').length, real.length));
       const referee = !!(me && refs && refs[me]);
       if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...(hasKO ? bracketView(ms, names, tid) : []), ...(elim ? [] : [].concat(rank('standings'))), matchesList(t, ms, names, me, false)); return; }
@@ -2557,8 +2605,8 @@ try {
       const hero = h('div', { class: 'hero', id: 'home-hero' },
         h('div', { class: 'top' }, fin ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
           h('span', { class: 'kicker' }, last ? 'Dernier résultat' : setsLabel(cur.setsToWin))),
-        h('h2', null, cur.name),
-        h('div', { class: 'muted' }, cur.date + ' · ' + FORMAT_LABEL[cur.format] + ' · ' + setsLabel(cur.setsToWin)),
+        typeBadge(cur), h('h2', null, cur.name),
+        h('div', { class: 'muted' }, cur.date + ' · ' + typeDetail(cur) + ' · ' + setsLabel(cur.setsToWin)),
         duel, last && last.sets ? h('div', { class: 'chips', style: 'margin-top:10px' }, last.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null,
         h('div', { class: 'kicker', style: 'margin-top:12px;display:flex;justify-content:space-between' }, h('span', null, 'Progression du tournoi'),
           h('span', { style: 'color:var(--accent)' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
