@@ -4,7 +4,7 @@ const { openApp, routeFirebaseCdn } = require('./helpers');
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.5 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.6 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -260,7 +260,7 @@ test.describe('espace admin', () => {
   async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools, third = false, qual }) {
     await page.goto(page.url().split('#')[0] + '#admin/new');
     await page.getByLabel('Nom du tournoi').fill(name);
-    await page.getByRole('radio', { name: { elim: 'Élimination', pools: 'Poules', poolsko: 'Poules + finale' }[format], exact: true }).check();
+    await page.getByRole('radio', { name: { elim: '⚔️ Élimination directe', pools: '🔵 Poules', poolsko: '🏆 Poules + finale' }[format], exact: true }).check();
     await page.getByRole('radio', { name: setsToWin === '1' ? '1 set' : setsToWin + ' sets', exact: true }).check();
     if (format !== 'pools' && !third) await page.locator('#t-third').click();
     if (qual === 1) await page.getByRole('radio', { name: '1er seulement' }).check();
@@ -304,15 +304,19 @@ test.describe('espace admin', () => {
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
     await addPlayer(page, 'Joueur1');
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeDisabled();
+    await expect(page.locator('#t-pools-max')).toHaveText('Ajoute 4 joueurs pour faire 2 poules');
     await addPlayer(page, 'Joueur2');
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
     for (const n of [3, 4, 5]) await addPlayer(page, 'Joueur' + n);
     await expect(page.locator('#t-pools')).toHaveText('1');
     await expect(page.getByRole('button', { name: 'Moins de poules' })).toBeDisabled();
+    // v1.6 : le réglage des poules est sous la liste des joueurs, avec le maximum
+    await expect(page.locator('#t-pools-max')).toHaveText('max 2 (2 joueurs mini par poule)');
+    expect(await page.evaluate(() => !!(document.querySelector('#chosen-players').compareDocumentPosition(document.querySelector('#pool-field')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     await page.getByRole('button', { name: 'Plus de poules' }).click();
     await expect(page.locator('#t-pools')).toHaveText('2');
     await expect(page.getByRole('button', { name: 'Plus de poules' })).toBeDisabled();
-    await page.getByRole('radio', { name: 'Élimination' }).check();
+    await page.getByRole('radio', { name: '⚔️ Élimination directe' }).check();
     await expect(page.locator('#pool-field')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
   });
