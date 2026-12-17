@@ -120,6 +120,12 @@ select { width: 100%; min-height: 50px; background: #0a1020; color: var(--text);
 .ttype.pools { background: #13304f; color: #6cc4ff; } .ttype.poolsko { background: #3a3010; color: #ffcf4a; } .ttype.elim { background: #3d1420; color: #ff6b88; }
 .sub.tour-head.cur { color: var(--accent); }
 .sub { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 4px; font-weight: 800; }
+a.rcard { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 12px 14px; margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--text); text-decoration: none; }
+a.rcard .rnames { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+a.rcard .rnames b { font-size: 16px; font-weight: 900; overflow-wrap: anywhere; }
+a.rcard .loser { color: var(--muted); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+a.rcard .pill { margin-top: 2px; }
+a.rcard .rscore { flex: none; white-space: nowrap; min-width: 56px; text-align: center; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--accent); color: var(--accent); background: #1e2a10; font-weight: 900; font-size: 18px; }
 a.tcard { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 52px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 800; }
 .btn + .btn { margin-top: 8px; }
 a.btn { text-align: center; text-decoration: none; line-height: 50px; }
@@ -449,6 +455,13 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .toss-table .side b { font-size: 16px; text-transform: none; letter-spacing: 0; margin-top: 4px; }
 .toss-table .net { width: 4px; height: 80px; background: #fff; border-radius: 2px; }
 #live-setup .row2 { display: flex; gap: 8px; } #live-setup .row2 .btn { flex: 1; }
+.side-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 15, .82); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.side-box { background: #2a2410; border: 2px solid var(--gold); border-radius: 22px; padding: 22px 20px; text-align: center; width: 100%; max-width: 380px; box-shadow: 0 0 40px #f5c54255; }
+.side-ico { font-size: 44px; color: var(--gold); line-height: 1; }
+.side-title { font-size: 26px; font-weight: 900; color: var(--gold); text-transform: uppercase; margin: 8px 0 4px; }
+.side-box p { color: var(--text); margin: 0 0 16px; }
+.btn.gold-fill { background: var(--gold); color: #1a1400; border: 0; box-shadow: none; min-height: 52px; font-size: 17px; }
+@media (orientation: landscape) and (max-height: 540px) { .side-box { padding: 14px 18px; } .side-ico { font-size: 30px; } .side-title { font-size: 22px; } .side-box p { margin-bottom: 10px; } }
 .side-banner { background: #3a3010; color: var(--gold); border-radius: 14px; padding: 12px; text-align: center; font-weight: 900; margin-bottom: 10px; }
 /* v1.7 : téléphone à l'horizontale → gauche / droite comme sur la table */
 @media (orientation: landscape) and (max-height: 540px) {
@@ -1093,7 +1106,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.9';
+const APP_VERSION = '1.10';
 const APP_DATE = '17/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -2830,10 +2843,12 @@ try {
       for (const t of ts) for (const m of (t.id === curId ? ms : null) || []) if (m.status === 'done' && !m.bye && m.p1 && m.p2) results.push({ at: L._millis(m.confirmedAt), m, href: '#t/' + t.id + '/m/' + m.id, fr: false });
       for (const f of frs) if (f.status === 'done') results.push({ at: L._millis(f.confirmedAt || f.createdAt), m: f, href: '#matchs', fr: true });
       results.sort((a, b) => b.at - a.at);
-      const lastCard = h('div', { class: 'card', id: 'last-results' }, h('h2', null, 'Derniers résultats'),
+      const lastCard = h('div', { id: 'last-results' }, h('div', { class: 'sub' }, 'Derniers résultats'),
         results.length ? results.slice(0, 6).map(({ m, href, fr }) => { const c = L._counts(m); const w = m.winner, l = w === m.p1 ? m.p2 : m.p1;
-          return h('a', { class: 'tcard', href }, h('span', null, h('b', null, nm(w)), ' bat ' + nm(l), fr ? h('span', { class: 'pill friendly', style: 'margin-left:6px' }, 'Amical') : null),
-            h('b', null, Math.max(c.sa, c.sb) + '-' + Math.min(c.sa, c.sb))); }) : h('p', { class: 'muted' }, 'Aucun match joué pour le moment.'));
+          // v1.10 : une carte par résultat, vainqueur en haut, perdant dessous, score dans une pastille qui ne se coupe pas.
+          return h('a', { class: 'rcard', href, 'data-result': m.id }, h('span', { class: 'rnames' }, h('b', null, nm(w)), h('span', { class: 'loser' }, nm(l)),
+            fr ? h('span', { class: 'pill friendly' }, 'Amical') : null),
+            h('span', { class: 'rscore' }, Math.max(c.sa, c.sb) + '-' + Math.min(c.sa, c.sb))); }) : h('p', { class: 'muted' }, 'Aucun match joué pour le moment.'));
       body.replaceChildren(...[liveBlock, todoCard, cur ? h('a', { class: 'btn ghost', href: '#t/' + cur.id }, 'Voir le tournoi « ' + cur.name + ' »') : null, lastCard].filter(Boolean));
     };
     track(() => stopM && stopM());
@@ -3101,6 +3116,7 @@ try {
     const box = h('div', { id: 'live-screen' }, LOADING);
     const err = h('div', { class: 'error', role: 'alert' });
     let log = null, first = 'a', left = 'a', flip = false, g = null, names = {}, chain = Promise.resolve(), started = false;
+    let ackSwaps = -1, buzzed = -1; // v1.10 : changement de côté déjà confirmé par l'arbitre / déjà signalé par vibration
     let setup = null; // avant le lancement : { mode: 'toss' | 'hand', first, left } (tirage au sort par défaut)
     const nm = (pid) => (pid ? names[pid] || '?' : '?');
     const landscape = () => window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
@@ -3183,7 +3199,17 @@ try {
       const swapped = log.length > 0 && !s.over && L.liveSides(log.slice(0, -1), g.setsToWin, first, left).swaps !== sides.swaps;
       const lft = flip ? (sides.left === 'a' ? 'b' : 'a') : sides.left;
       const flipBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'live-flip', 'aria-label': 'Inverser gauche et droite', onclick: () => { flip = !flip; draw(); } }, '⇄ Côtés');
-      if (swapped) parts.push(h('div', { class: 'side-banner', id: 'side-change', role: 'status' }, '🔄 Changez de côté !'));
+      // v1.10 : grand message au milieu, qui bloque l'écran jusqu'au « OK » de l'arbitre (+ vibration sur Android).
+      if (swapped && ackSwaps !== sides.swaps) {
+        if (buzzed !== sides.swaps) { buzzed = sides.swaps; try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* pas de vibration */ } }
+        const why = s.cur.a + s.cur.b === 0 ? 'Fin du set ' + (s.setNo - 1) : 'Set décisif : 5 points atteints';
+        const okSide = h('button', { type: 'button', class: 'btn gold-fill', id: 'side-ok' }, 'OK, c’est fait');
+        okSide.addEventListener('click', () => { ackSwaps = sides.swaps; draw(); });
+        parts.push(h('div', { class: 'side-overlay', id: 'side-change', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'side-title' },
+          h('div', { class: 'side-box' }, h('div', { class: 'side-ico' }, '⇄'), h('div', { class: 'side-title', id: 'side-title' }, 'Changez de côté !'),
+            h('p', { id: 'side-why' }, why), okSide)));
+        setTimeout(() => { const b = document.getElementById('side-ok'); if (b) b.focus(); }, 0);
+      }
       parts.push(h('div', { class: 'halves', id: 'halves', 'data-left': lft }, half(lft), half(lft === 'a' ? 'b' : 'a')),
         h('div', { class: 'live-actions' }, flipBtn, undo, stop), err,
         h('p', { class: 'muted small center' }, 'Set à 11 points (2 d’écart) · service changé tous les 2 points, à chaque point dès 10-10'));

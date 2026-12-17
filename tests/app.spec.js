@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.9 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.10 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -1147,7 +1147,13 @@ test.describe('espace joueur', () => {
     // l'admin voit le badge EN DIRECT dans la gestion du tournoi
     await goto(admin, 'admin/t/' + tid);
     await expect(admin.locator('[data-match="' + target.id + '"] .live-pill')).toBeVisible();
-    for (let i = 0; i < 8; i++) await pt(n1).click();
+    for (let i = 0; i < 8; i++) {
+      await pt(n1).click();
+      if (i === 1) { // v1.10 : match en 1 set = set décisif → message « Changez de côté » à 5 points, fermé par l'arbitre
+        await expect(ref.locator('#side-why')).toHaveText('Set décisif : 5 points atteints');
+        await ref.locator('#side-ok').click();
+      }
+    }
     await expect(ref.locator('#live-over')).toContainText(n1);
     await expect(pt(n1)).toBeDisabled();
     await ref.locator('#live-validate').click();
@@ -1191,7 +1197,10 @@ test.describe('espace joueur', () => {
     const pc = await playerPage(browser, 'Joueur3');
     await expect(pc.locator('#live-friendlies [data-live-friendly]')).toBeVisible();
     await expect(pc.locator('#live-friendlies .sb-s.cur').first()).toHaveText('3');
-    for (let i = 0; i < 8; i++) await pt('Joueur1').click();
+    for (let i = 0; i < 8; i++) {
+      await pt('Joueur1').click();
+      if (i === 1) await pa.locator('#side-ok').click(); // v1.10 : 5 points au set décisif
+    }
     await pa.locator('#live-validate').click();
     await expect(pa).toHaveURL(/#matchs\/amicaux$/);
     await expect(pc.locator('#live-friendlies')).toHaveCount(0);

@@ -97,11 +97,14 @@ test.describe('v1.7 parcours', () => {
     await expect(page.locator('#live-screen .plus').first()).toBeHidden();
     // 11 points pour a en touchant sa moitié (à gauche)
     for (let i = 0; i < 11; i++) await halves.nth(0).click({ position: { x: 30, y: 60 } });
-    await expect(page.locator('#side-change')).toHaveText('🔄 Changez de côté !');
+    await expect(page.locator('#side-change')).toContainText('Changez de côté !');
+    await expect(page.locator('#side-why')).toHaveText('Fin du set 1');
     await expect(page.locator('#halves')).toHaveAttribute('data-left', 'b');
     await expect(page.locator('[data-pts="a"]')).toHaveText('0');
     await expect.poll(async () => (await liveOf(page, tid)).log).toBe('a'.repeat(11));
-    // point suivant : le bandeau disparaît ; ⇄ inverse à la main
+    // le message reste jusqu'au « OK » de l'arbitre, puis on reprend ; ⇄ inverse à la main
+    await page.locator('#side-ok').click();
+    await expect(page.locator('#side-change')).toHaveCount(0);
     await halves.nth(1).click({ position: { x: 30, y: 60 } });
     await expect(page.locator('#side-change')).toHaveCount(0);
     await page.locator('#live-flip').click();
