@@ -69,6 +69,11 @@ input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-
 .btn.wa { background: #25d366; color: #05200e; box-shadow: 0 8px 24px #25d3662e; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .btn.gold { background: transparent; color: var(--gold); border: 1px solid var(--gold); box-shadow: none; }
 .btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
+.btn.ok { background: var(--up); color: #06120c; box-shadow: none; }
+.fadmin { margin-top: 10px; }
+.fadmin .fbtns { display: flex; gap: 8px; }
+.fadmin .fbtns .btn:first-child { flex: 1; }
+.fadmin form { margin-top: 10px; }
 .links { display: flex; justify-content: space-between; margin-top: 16px; }
 .links a { color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 .error { color: var(--down); font-weight: 600; margin: 8px 0; }
@@ -1088,7 +1093,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 const APP_DATE = '17/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -1648,6 +1653,18 @@ try {
   };
   D.confirmFriendly = async (fid) => {
     try { await F.updateDoc(friendlyDoc(fid), { status: 'done', confirmedAt: F.serverTimestamp() }); } catch (e) { throw await refused(e); }
+  };
+  // v1.9 : l'admin valide ou corrige un amical sans attendre l'adversaire (règle pub/** : écriture admin).
+  D.adminValidateFriendly = async (fid) => {
+    try { await F.updateDoc(friendlyDoc(fid), { status: 'done', confirmedAt: F.serverTimestamp(), validatedBy: 'admin' }); } catch (e) { throw await refused(e); }
+  };
+  D.adminCorrectFriendly = async (fid, f, sets) => {
+    const out = L.matchOutcome(sets, f.setsToWin);
+    if (!out.ok) throw new Error(out.error);
+    try {
+      await F.updateDoc(friendlyDoc(fid), { status: 'done', sets: sets.map((x) => ({ a: x.a, b: x.b })), winner: out.winnerSide === 'a' ? f.p1 : f.p2,
+        confirmedAt: F.serverTimestamp(), validatedBy: 'admin' });
+    } catch (e) { throw await refused(e); }
   };
   D.dropFriendly = async (fid) => {
     try { await F.deleteDoc(friendlyDoc(fid)); } catch (e) { throw await refused(e); }
@@ -2840,6 +2857,29 @@ try {
     const body = h('div', null, LOADING);
     wrap.append(seg, body);
     let ts = null, names = null, frs = null, cur = null, ms = null, stopM = null, curId = null, section = null, sectionId = null;
+    let fixForm = null;
+    let fixing = null; // amical en cours de correction (un seul formulaire ouvert à la fois)
+    // v1.9 : boutons admin sur un amical « À confirmer » : Valider, Corriger, Supprimer.
+    const friendlyAdminActions = (f, nm) => {
+      const err = h('div', { class: 'error', role: 'alert' });
+      const ok = h('button', { type: 'button', class: 'btn small ok', 'data-fvalidate': f.id }, '✓ Valider');
+      const fix = h('button', { type: 'button', class: 'btn ghost small', 'data-fcorrect': f.id, 'aria-expanded': String(fixing === f.id) }, '✎ Corriger');
+      const del = h('button', { type: 'button', class: 'btn small danger', 'data-fdelete': f.id, 'aria-label': 'Supprimer cet amical' }, '✕');
+      ok.addEventListener('click', guarded(ok, err, () => D.adminValidateFriendly(f.id)));
+      fix.addEventListener('click', () => { fixing = fixing === f.id ? null : f.id; fixForm = null; draw(); });
+      del.addEventListener('click', guarded(del, err, async () => {
+        if (!window.confirm('Supprimer cet amical (' + nm(f.p1) + ' – ' + nm(f.p2) + ') ?')) return;
+        await D.dropFriendly(f.id);
+      }));
+      const box = h('div', { class: 'fadmin' }, h('div', { class: 'row fbtns' }, ok, fix, del), err);
+      if (fixing === f.id) {
+        // Le formulaire est gardé d'un rafraîchissement à l'autre : une mise à jour en direct n'efface pas la saisie.
+        const ed = fixForm && fixForm.fid === f.id ? fixForm : (fixForm = setsEditor(() => f.setsToWin, () => nm(f.p1), () => nm(f.p2), async (sets) => { await D.adminCorrectFriendly(f.id, f, sets); fixing = null; }, 'Corriger et valider', 'gold'));
+        fixForm.fid = f.id;
+        box.append(ed);
+      }
+      return box;
+    };
     const draw = () => {
       seg.replaceChildren(...[['tournoi', 'Tournoi'], ['amicaux', 'Amicaux'], ['direct', 'En direct']].map(([id, l]) =>
         h('button', { type: 'button', class: tab === id ? 'on' : null, 'aria-pressed': String(tab === id), onclick: () => { tab = id; history.replaceState(null, '', '#matchs/' + id); draw(); } }, l)));
@@ -2858,7 +2898,8 @@ try {
           h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)),
             f.status === 'live' ? liveBadge() : h('span', { class: 'pill ' + (f.status === 'done' ? 'friendly' : 'pending') }, f.status === 'done' ? 'Confirmé' : 'À confirmer')),
           f.status === 'live' ? scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)
-            : scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: f.status, winner: f.winner, sets: f.sets || [] }, nm, f)))
+            : scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: f.status, winner: f.winner, sets: f.sets || [] }, nm, f),
+          f.status === 'pending' ? friendlyAdminActions(f, nm) : null))
           : [h('div', { class: 'card' }, 'Aucun match amical pour le moment.')]));
         return;
       }

@@ -417,6 +417,15 @@ test('friendly: a player creates, the opponent confirms; public reads', async ()
   await assertFails(as('ub').doc(F('f1')).delete());
 });
 
+test('friendly v1.9: the admin validates, corrects or deletes a pending friendly; a third player cannot', async () => {
+  await assertSucceeds(as('ua').doc(F('fa1')).set(friendly()));
+  await assertFails(as('uc').doc(F('fa1')).update({ status: 'done', confirmedAt: TS(), validatedBy: 'admin' }));
+  await assertSucceeds(as('test-admin').doc(F('fa1')).update({ status: 'done', confirmedAt: TS(), validatedBy: 'admin' }));
+  await assertSucceeds(as('ua').doc(F('fa2')).set(friendly()));
+  await assertSucceeds(as('test-admin').doc(F('fa2')).update({ status: 'done', sets: [{ a: 6, b: 11 }], winner: 'pb', confirmedAt: TS(), validatedBy: 'admin' }));
+  await assertSucceeds(as('test-admin').doc(F('fa2')).delete());
+});
+
 test('friendly refusals: not a participant, self match, unknown or inactive opponent, forged fields, anonymous', async () => {
   await assertFails(as('uc').doc(F('x1')).set(friendly()));
   await assertFails(as('ua').doc(F('x2')).set(friendly({ p2: 'pa' })));
