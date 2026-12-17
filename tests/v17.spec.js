@@ -99,6 +99,10 @@ test.describe('v1.7 parcours', () => {
     for (let i = 0; i < 11; i++) await halves.nth(0).click({ position: { x: 30, y: 60 } });
     await expect(page.locator('#side-change')).toContainText('Changez de côté !');
     await expect(page.locator('#side-why')).toHaveText('Fin du set 1');
+    await expect(page.locator('#side-detail')).toHaveText('Sets : 1 – 0');
+    await expect(page.locator('#side-note')).toHaveCount(0);
+    // v1.11 : le message tient dans l'écran à l'horizontale (bouton OK visible)
+    await expect(page.locator('#side-ok')).toBeInViewport({ ratio: 1 });
     await expect(page.locator('#halves')).toHaveAttribute('data-left', 'b');
     await expect(page.locator('[data-pts="a"]')).toHaveText('0');
     await expect.poll(async () => (await liveOf(page, tid)).log).toBe('a'.repeat(11));

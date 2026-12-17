@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.10 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.11 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -1150,7 +1150,10 @@ test.describe('espace joueur', () => {
     for (let i = 0; i < 8; i++) {
       await pt(n1).click();
       if (i === 1) { // v1.10 : match en 1 set = set décisif → message « Changez de côté » à 5 points, fermé par l'arbitre
-        await expect(ref.locator('#side-why')).toHaveText('Set décisif : 5 points atteints');
+        // v1.11 : qui arrive à 5, le score, et « une seule fois »
+        await expect(ref.locator('#side-why')).toHaveText(n1 + ' arrive à 5 points');
+        await expect(ref.locator('#side-detail')).toHaveText('Score : 5 – 0 · Set décisif');
+        await expect(ref.locator('#side-note')).toHaveText('Une seule fois dans ce set.Le service ne change pas.');
         await ref.locator('#side-ok').click();
       }
     }
