@@ -26,10 +26,12 @@ service cloud.firestore {
         && s.a >= 0 && s.a <= 99
         && s.b >= 0 && s.b <= 99;
     }
-    // Score en direct : journal des points ('a'/'b'), serveur initial, auteur, horodatage serveur.
+    // Score en direct : journal des points ('a'/'b'), serveur initial, auteur, horodatage serveur,
+    // et (v1.7, facultatif) le joueur à gauche de l'arbitre au 1er set.
     function validLive(l) {
       return l is map
-        && l.keys().hasOnly(['log', 'first', 'by', 'at'])
+        && l.keys().hasOnly(['log', 'first', 'by', 'at', 'left'])
+        && l.get('left', 'a') in ['a', 'b']
         && l.log is string && l.log.size() <= 400 && l.log.matches('[ab]*')
         && l.first in ['a', 'b']
         && l.by == myPid()

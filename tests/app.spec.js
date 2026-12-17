@@ -1,10 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const { openApp, routeFirebaseCdn } = require('./helpers');
+// v1.7 : lancement du direct « à la main » (sans tirage au sort) : p1 sert et est à gauche.
+async function handStart(page) {
+  await page.locator('#toss-hand').click();
+  await page.locator('#first-a').click();
+  await page.locator('#left-a').click();
+  await page.locator('#live-go').click();
+}
 
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.6 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.7 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -422,7 +429,15 @@ test.describe('espace admin', () => {
     await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(0);
     expect(messages).toEqual(Array(2).fill('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?'));
     await page.getByRole('link', { name: 'Tournois' }).click();
+    // v1.7 : filtre par statut, « En cours » par défaut
+    await expect(page.locator('[data-tfilter="live"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('link', { name: /Finale/ })).toHaveCount(0);
+    await expect(page.locator('#tournaments-list')).toHaveText('Aucun tournoi en cours.');
+    await page.locator('[data-tfilter="done"]').click();
+    await expect(page.locator('[data-tfilter="done"]')).toHaveText('Terminés · 1');
     await expect(page.getByRole('link', { name: /Finale/ })).toContainText('Terminé');
+    await page.locator('[data-tfilter="all"]').click();
+    await expect(page.locator('#tournaments-list .tcard')).toHaveCount(1);
   });
 
   test('rename player: uniqueness check and login-name note', async ({ page }) => {
@@ -1087,7 +1102,7 @@ test.describe('espace joueur', () => {
     const ref = await playerPage(browser, 'Joueur3');
     await goto(ref, 't/' + tid + '/m/' + target.id);
     await ref.locator('#start-live').click();
-    await ref.getByRole('button', { name: '🏓 ' + n1 + ' sert' }).click();
+    await handStart(ref); // v1.7 : choix à la main, p1 sert et est à gauche
     const pt = (n) => ref.getByRole('button', { name: 'Point pour ' + n });
     await pt(n1).click(); await pt(n1).click(); await pt(n2).click();
     await expect(ref.locator('[data-pts="a"]')).toHaveText('2');
@@ -1153,7 +1168,7 @@ test.describe('espace joueur', () => {
     await goto(pa, 'matchs/amicaux');
     await pa.locator('#friendly-opp').selectOption({ label: 'Joueur2' });
     await pa.locator('#friendly-live').click();
-    await pa.getByRole('button', { name: '🏓 Joueur1 sert' }).click();
+    await handStart(pa);
     await expect(pa).toHaveURL(/#matchs\/direct\/[A-Za-z0-9]+$/);
     const pt = (n) => pa.getByRole('button', { name: 'Point pour ' + n });
     for (let i = 0; i < 3; i++) await pt('Joueur1').click();

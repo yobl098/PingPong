@@ -509,3 +509,14 @@ test('third place: the confirmer puts the semi loser into p3 (right side only)',
   await assertSucceeds(b.commit());
   await assertFails(dbd.doc(M('p3')).update({ p1: 'pc' })); // déjà rempli
 });
+
+// ---- v1.7 : côté de départ dans le direct ----
+test('live left: optional, only a or b', async () => {
+  await makeReferee('pc');
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc', { left: 'b' })));
+  await assertSucceeds(as('uc').doc(M('g1')).update(live('pc', { left: 'a', log: 'aab' })));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc', { left: 'c' })));
+  await assertFails(as('uc').doc(M('g1')).update(live('pc', { left: 1 })));
+  await assertSucceeds(as('ua').doc(F('lt1')).set(fLive({ live: { log: '', first: 'a', by: 'pa', at: TS(), left: 'b' } })));
+  await assertFails(as('ua').doc(F('lt2')).set(fLive({ live: { log: '', first: 'a', by: 'pa', at: TS(), left: 'x' } })));
+});
