@@ -411,6 +411,30 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 #live-screen .half.serving .plus { background: var(--accent); color: #070b14; }
 #live-screen .plus:active { transform: scale(.98); }
 #live-screen .plus:disabled { opacity: .35; }
+/* v1.8 : écran Joueurs de l'admin */
+#players-section .ptools { display: flex; gap: 8px; margin: 4px 0 8px; }
+#players-section .ptools input { flex: 1; min-width: 0; min-height: 44px; }
+#players-section .ptools .btn { flex: none; width: auto; margin: 0; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.prow.off { opacity: .5; }
+.prow .pname { flex: 1; min-width: 0; line-height: 1.15; }
+.prow .pname b { font-size: 15px; }
+.prow .pname small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+.tag { display: inline-block; font-size: 10px; font-weight: 800; border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; text-transform: uppercase; }
+.tag.ref { background: #3a3010; color: var(--gold); } .tag.off { background: #2a2f40; color: var(--muted); }
+.prow .dots { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1b2740; color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer; }
+.sheet-bg { position: fixed; inset: 0; background: #000a; z-index: 30; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 85vh; overflow-y: auto; background: var(--card); border-top: 1px solid var(--line);
+  border-radius: 24px 24px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px #000a; max-width: 560px; margin: 0 auto; }
+.sheet .sh-grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+.sheet .sh-title { text-align: center; font-weight: 900; font-size: 18px; margin-bottom: 6px; }
+.sheet .sh-item { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; text-align: left; }
+.sheet .sh-item .toggle { margin: 0; }
+.sheet .chev { color: var(--muted); font-size: 20px; }
+.sheet .sh-form { padding: 8px 0; gap: 8px; }
+.sheet .sh-form input { flex: 1; min-width: 0; }
+.sheet #sheet-close { margin-top: 10px; }
 .live-actions { display: flex; gap: 8px; }
 #live-setup .coin { width: 96px; height: 96px; border-radius: 50%; margin: 8px auto; background: radial-gradient(circle at 35% 30%, #fff6b0, #e0b422 55%, #9a7410); display: flex; align-items: center; justify-content: center; font-size: 38px; animation: toss .7s ease-out; }
 @keyframes toss { from { transform: rotateY(720deg) scale(.6); } to { transform: none; } }
@@ -1064,7 +1088,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 const APP_DATE = '17/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -1860,16 +1884,20 @@ try {
       h('div', { class: 'links' }, h('a', { href: PP.RULES_URL, target: '_blank', rel: 'noopener' }, '🔗 Texte officiel')));
   };
 
+  // v1.8 : liste compacte (1 ligne par joueur), recherche, « ➕ Nouveau » qui ouvre le formulaire,
+  // et un menu « ⋯ » par joueur (Renommer, Nouveau code, Arbitre, Compte actif, Voir sa fiche).
   UI.adminPlayersSection = () => {
     const okBtn = () => h('button', { class: 'btn ghost small', type: 'button', id: 'once-ok', onclick: () => once.replaceChildren() }, 'OK, transmis');
-    const sec = h('section', { class: 'card', id: 'players-section' }, h('h2', null, 'Joueurs'));
     const err = errorBox();
     const once = h('div', { id: 'once' });
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Créer le compte');
-    const form = h('form', { id: 'create-player-form' },
+    const form = h('form', { id: 'create-player-form', hidden: true },
       field('new-name', 'Nom', { type: 'text', autocomplete: 'off', required: true }),
       field('new-pass', 'Code (4 ou 5 chiffres)', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 5, autocomplete: 'off' }),
       err, btn);
+    const newBtn = h('button', { type: 'button', class: 'btn small', id: 'new-player-btn', 'aria-expanded': 'false' }, '➕ Nouveau');
+    const showForm = (on) => { form.hidden = !on; newBtn.setAttribute('aria-expanded', String(on)); newBtn.textContent = on ? '✕ Fermer' : '➕ Nouveau'; if (on) form.querySelector('#new-name').focus(); };
+    newBtn.addEventListener('click', () => showForm(form.hidden));
     form.addEventListener('submit', guarded(btn, err, async () => {
       const name = form.querySelector('#new-name').value.trim();
       const pw = form.querySelector('#new-pass').value;
@@ -1878,47 +1906,96 @@ try {
         h('div', null, name + ' · code ' + pw), h('div', { class: 'muted' }, 'À transmettre au joueur : ce code ne sera plus affiché.'), okBtn()));
       form.reset();
     }));
-    const note = h('div', { id: 'rename-note' });
-    const list = h('div', { id: 'players-list' });
-    const renderList = (players) => {
-      players.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-      list.replaceChildren(...players.map((p) => {
-        const msg = errorBox();
-        const pw = h('input', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 5, 'aria-label': 'Nouveau code de ' + p.name, autocomplete: 'off' });
-        const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
-        const reset = h('form', { hidden: true, class: 'row' }, pw, ok);
-        reset.addEventListener('submit', guarded(ok, msg, async () => {
-          const v = pw.value;
-          await D.resetPlayerPassword(p.id, v);
-          once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau code de ' + p.name,
-            h('div', null, p.name + ' · code ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce code ne sera plus affiché.'), okBtn()));
-          reset.hidden = true; pw.value = '';
-        }));
-        const nn = h('input', { type: 'text', 'aria-label': 'Nouveau nom de ' + p.name, autocomplete: 'off' });
-        const nok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer le nom');
-        const rename = h('form', { hidden: true, class: 'row' }, nn, nok);
-        rename.addEventListener('submit', guarded(nok, msg, async () => {
-          const login = await D.renamePlayer(p.id, nn.value);
-          say(note, 'Le nom de connexion reste ' + (login || p.name), 'ok');
-          rename.hidden = true;
-        }));
-        const on = p.active !== false, ref = p.referee === true;
-        return h('div', null,
-          h('div', { class: 'row' + (on ? '' : ' off'), 'data-player': p.name },
-            avatar(p.id, p.name),
-            h('span', { class: 'name' }, p.name, ref ? h('span', { class: 'pill ref', style: 'margin-left:6px' }, '🧑‍⚖️ Arbitre') : null),
-            h('button', { class: 'toggle', type: 'button', 'aria-pressed': String(on), 'aria-label': (on ? 'Désactiver ' : 'Activer ') + p.name,
-              onclick: () => D.setPlayerActive(p.id, !on).catch((e) => say(msg, e.message)) }, h('i'), on ? 'Désactiver' : 'Activer'),
-            h('button', { class: 'toggle ref', type: 'button', 'aria-pressed': String(ref), 'aria-label': 'Rôle arbitre de ' + p.name,
-              onclick: () => D.setPlayerReferee(p.id, !ref).catch((e) => say(msg, e.message)) }, h('i'), 'Arbitre'),
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { rename.hidden = !rename.hidden; note.textContent = ''; note.className = ''; } }, 'Renommer'),
-            h('button', { class: 'btn ghost small', type: 'button', onclick: () => { reset.hidden = !reset.hidden; } }, '🔑 nouveau code')),
-          rename, reset, msg);
+    const search = h('input', { type: 'search', id: 'player-search', placeholder: '🔍 Chercher', 'aria-label': 'Chercher un joueur', autocomplete: 'off' });
+    const summary = h('div', { class: 'sub', id: 'players-count' });
+    const list = h('div', { id: 'players-list' }, LOADING);
+    const sheetBox = h('div', { id: 'player-sheet-box' });
+    const sec = h('section', { class: 'card', id: 'players-section' }, h('h2', null, 'Joueurs'),
+      h('div', { class: 'ptools' }, search, newBtn), form, once, summary, list, sheetBox);
+    let players = null, openPid = null, sheet = null;
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    const closeSheet = () => { openPid = null; sheet = null; sheetBox.replaceChildren(); };
+    const openSheet = (pid) => {
+      const p = players.find((x) => x.id === pid);
+      if (!p) return;
+      openPid = pid;
+      const msg = errorBox();
+      const note = h('div', { id: 'rename-note' });
+      const title = h('div', { class: 'sh-title' });
+      const nn = h('input', { type: 'text', autocomplete: 'off' });
+      const nok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer le nom');
+      const rename = h('form', { hidden: true, class: 'row sh-form' }, nn, nok);
+      rename.addEventListener('submit', guarded(nok, msg, async () => {
+        const cur = players.find((x) => x.id === pid) || p;
+        const login = await D.renamePlayer(pid, nn.value);
+        say(note, 'Le nom de connexion reste ' + (login || cur.name), 'ok');
+        rename.hidden = true;
       }));
+      const pw = h('input', { type: 'text', class: 'pin', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 5, autocomplete: 'off' });
+      const ok = h('button', { class: 'btn small', type: 'submit' }, 'Valider');
+      const reset = h('form', { hidden: true, class: 'row sh-form' }, pw, ok);
+      reset.addEventListener('submit', guarded(ok, msg, async () => {
+        const cur = players.find((x) => x.id === pid) || p;
+        const v = pw.value;
+        await D.resetPlayerPassword(pid, v);
+        once.replaceChildren(h('div', { class: 'once ok' }, 'Nouveau code de ' + cur.name,
+          h('div', null, cur.name + ' · code ' + v), h('div', { class: 'muted' }, 'À transmettre au joueur : ce code ne sera plus affiché.'), okBtn()));
+        closeSheet();
+        once.scrollIntoView({ block: 'center' });
+      }));
+      const refBtn = h('button', { class: 'toggle ref', type: 'button' }, h('i'));
+      const actBtn = h('button', { class: 'toggle', type: 'button' }, h('i'));
+      refBtn.addEventListener('click', () => { const cur = players.find((x) => x.id === pid); D.setPlayerReferee(pid, !(cur && cur.referee === true)).catch((e) => say(msg, e.message)); });
+      actBtn.addEventListener('click', () => { const cur = players.find((x) => x.id === pid); D.setPlayerActive(pid, !(cur && cur.active !== false)).catch((e) => say(msg, e.message)); });
+      const item = (icon, label, right, onclick, extra = {}) => h('button', { type: 'button', class: 'sh-item', onclick, ...extra }, h('span', null, icon + ' ' + label), right);
+      const renBtn = item('✏️', 'Renommer', h('span', { class: 'chev' }, '›'), () => { rename.hidden = !rename.hidden; reset.hidden = true; note.textContent = ''; note.className = ''; if (!rename.hidden) nn.focus(); });
+      const codeBtn = item('🔑', 'Nouveau code', h('span', { class: 'chev' }, '›'), () => { reset.hidden = !reset.hidden; rename.hidden = true; if (!reset.hidden) pw.focus(); });
+      const refRow = h('div', { class: 'sh-item' }, h('span', null, '🧑‍⚖️ Arbitre'), refBtn);
+      const actRow = h('div', { class: 'sh-item' }, h('span', null, '👤 Compte actif'), actBtn);
+      const fiche = h('a', { class: 'sh-item', href: '#j/' + pid }, h('span', null, '📊 Voir sa fiche'), h('span', { class: 'chev' }, '›'));
+      const update = () => {
+        const cur = players.find((x) => x.id === pid);
+        if (!cur) { closeSheet(); return; }
+        const on = cur.active !== false, ref = cur.referee === true;
+        title.textContent = cur.name;
+        nn.setAttribute('aria-label', 'Nouveau nom de ' + cur.name);
+        pw.setAttribute('aria-label', 'Nouveau code de ' + cur.name);
+        refBtn.setAttribute('aria-pressed', String(ref)); refBtn.setAttribute('aria-label', 'Rôle arbitre de ' + cur.name);
+        actBtn.setAttribute('aria-pressed', String(on)); actBtn.setAttribute('aria-label', (on ? 'Désactiver ' : 'Activer ') + cur.name);
+      };
+      const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Options de ' + p.name, id: 'player-sheet', 'data-sheet': p.name },
+        h('div', { class: 'sh-grab' }), title, renBtn, rename, note, codeBtn, reset, refRow, actRow, fiche, msg,
+        h('button', { type: 'button', class: 'btn ghost', id: 'sheet-close', onclick: closeSheet }, 'Fermer'));
+      sheet = { update };
+      update();
+      sheetBox.replaceChildren(h('div', { class: 'sheet-bg', onclick: closeSheet }), panel);
     };
-    list.textContent = LOADING;
-    track(D.watchPlayers(renderList, () => loadFail(list)));
-    sec.append(form, once, note, list);
+
+    const draw = () => {
+      if (!players) return;
+      const q = norm(search.value.trim());
+      const shown = players.filter((p) => !q || norm(p.name).includes(q));
+      const refs = players.filter((p) => p.referee === true && p.active !== false).length;
+      summary.textContent = players.length + ' joueur' + (players.length > 1 ? 's' : '') + (refs ? ' · ' + refs + ' arbitre' + (refs > 1 ? 's' : '') : '');
+      list.replaceChildren(...(shown.length ? shown.map((p) => {
+        const on = p.active !== false, ref = p.referee === true;
+        const [f1, rest] = splitName(p.name);
+        return h('div', { class: 'prow' + (on ? '' : ' off'), 'data-player': p.name },
+          avatar(p.id, p.name),
+          h('span', { class: 'pname' }, h('b', null, f1), ref ? h('span', { class: 'tag ref' }, '🧑‍⚖️ Arbitre') : null, on ? null : h('span', { class: 'tag off' }, 'Inactif'),
+            rest ? h('small', null, rest) : null),
+          h('button', { type: 'button', class: 'dots', 'aria-label': 'Options de ' + p.name, onclick: () => openSheet(p.id) }, '⋯'));
+      }) : [h('p', { class: 'muted' }, players.length ? 'Aucun joueur ne correspond.' : 'Aucun joueur : touche « ➕ Nouveau » pour créer le premier compte.')]));
+      if (sheet) sheet.update();
+    };
+    search.addEventListener('input', draw);
+    document.addEventListener('keydown', function esc(ev) { if (!sec.isConnected) { document.removeEventListener('keydown', esc); return; } if (ev.key === 'Escape' && openPid) closeSheet(); });
+    track(D.watchPlayers((ps) => {
+      players = ps.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      if (!players.length && form.hidden) showForm(true);
+      draw();
+    }, () => loadFail(list)));
     return sec;
   };
 

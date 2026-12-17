@@ -1,5 +1,10 @@
 const { test, expect } = require('@playwright/test');
 const { openApp, routeFirebaseCdn } = require('./helpers');
+// v1.8 : le formulaire de création de joueur s'ouvre avec « ➕ Nouveau » ; les actions d'un joueur sont dans son menu « ⋯ ».
+async function openCreate(page) {
+  if (await page.locator('#create-player-form').isHidden()) await page.locator('#new-player-btn').click();
+}
+const openSheet = (page, name) => page.getByRole('button', { name: 'Options de ' + name }).click();
 // v1.7 : lancement du direct « à la main » (sans tirage au sort) : p1 sert et est à gauche.
 async function handStart(page) {
   await page.locator('#toss-hand').click();
@@ -11,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.7 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v1\.8 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -50,6 +55,7 @@ test.describe('comptes et connexion', () => {
   }
 
   async function createPlayer(page, name, pw) {
+    await openCreate(page);
     await page.getByLabel('Nom', { exact: true }).fill(name);
     await page.getByLabel(/^Code/).fill(pw);
     await page.getByRole('button', { name: 'Créer le compte' }).click();
@@ -166,11 +172,12 @@ test.describe('comptes et connexion', () => {
   test('new password: old stops working, new works, player kept; deactivated cannot log in', async ({ page, browser }) => {
     await seed(browser);
     await adminLogin(page);
-    const row = page.locator('[data-player="Younès"]');
-    await row.getByRole('button', { name: '🔑 nouveau code' }).click();
+    await openSheet(page, 'Younès');
+    await page.locator('#player-sheet').getByRole('button', { name: /Nouveau code/ }).click();
     await page.getByLabel('Nouveau code de Younès').fill('2002');
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Nouveau code de Younès')).toBeVisible();
+    await expect(page.locator('#player-sheet')).toHaveCount(0); // le menu se ferme pour montrer le code
 
     const ctx = await browser.newContext();
     const pl = await ctx.newPage();
@@ -195,8 +202,11 @@ test.describe('comptes et connexion', () => {
     expect(u.fields.active.booleanValue).toBe(false);
 
     // Désactivation : connexion refusée.
-    await row.getByRole('button', { name: 'Désactiver' }).click();
-    await expect(row.getByRole('button', { name: 'Activer' })).toBeVisible();
+    await openSheet(page, 'Younès');
+    await page.getByRole('button', { name: 'Désactiver Younès' }).click();
+    await expect(page.getByRole('button', { name: 'Activer Younès' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-player="Younès"]')).toHaveClass(/off/);
+    await expect(page.locator('[data-player="Younès"]')).toContainText('Inactif');
     // L'interface se met à jour avant l'écriture serveur : on attend l'écriture réelle.
     await expect.poll(async () => {
       const d = await (await fetch('http://127.0.0.1:8080/v1/projects/demo-pingpong/databases/(default)/documents/pub/main/players',
@@ -232,6 +242,7 @@ test.describe('comptes et connexion', () => {
 
   test('v1.2 : code à 6 chiffres refusé', async ({ page }) => {
     await adminLogin(page);
+    await openCreate(page);
     await page.getByLabel('Nom', { exact: true }).fill('Six');
     await page.getByLabel(/^Code/).evaluate((e) => { e.removeAttribute('maxlength'); });
     await createPlayer(page, 'Six', '123456');
@@ -443,16 +454,19 @@ test.describe('espace admin', () => {
   test('rename player: uniqueness check and login-name note', async ({ page }) => {
     await adminIn(page);
     await seedPlayers(page, 2);
-    const row = (n) => page.locator('[data-player="' + n + '"]').locator('xpath=..');
-    await row('Joueur1').getByRole('button', { name: 'Renommer' }).click();
-    await row('Joueur1').getByLabel('Nouveau nom de Joueur1').fill('joueur 2');
-    await row('Joueur1').getByRole('button', { name: 'Enregistrer le nom' }).click();
-    await expect(row('Joueur1').getByText('Ce nom existe déjà')).toBeVisible();
-    await row('Joueur1').getByLabel('Nouveau nom de Joueur1').fill('Zoé');
-    await row('Joueur1').getByRole('button', { name: 'Enregistrer le nom' }).click();
+    const sheet = page.locator('#player-sheet');
+    await openSheet(page, 'Joueur1');
+    await sheet.getByRole('button', { name: /Renommer/ }).click();
+    await sheet.getByLabel('Nouveau nom de Joueur1').fill('joueur 2');
+    await sheet.getByRole('button', { name: 'Enregistrer le nom' }).click();
+    await expect(sheet.getByText('Ce nom existe déjà')).toBeVisible();
+    await sheet.getByLabel('Nouveau nom de Joueur1').fill('Zoé');
+    await sheet.getByRole('button', { name: 'Enregistrer le nom' }).click();
     await expect(page.locator('[data-player="Zoé"]')).toBeVisible();
     await expect(page.locator('#rename-note')).toHaveText('Le nom de connexion reste joueur1');
-    await row('Joueur2').getByRole('button', { name: 'Renommer' }).click();
+    await expect(sheet.locator('.sh-title')).toHaveText('Zoé');
+    await page.locator('#sheet-close').click();
+    await openSheet(page, 'Joueur2');
     await expect(page.locator('#rename-note')).toHaveText('');
   });
 
@@ -1070,6 +1084,7 @@ test.describe('espace joueur', () => {
     const ctx = await browser.newContext();
     const admin = await ctx.newPage();
     await adminLogin(admin);
+    await openSheet(admin, 'Joueur3');
     await admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' }).click();
     await expect(admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' })).toHaveAttribute('aria-pressed', 'true');
     const ref = await playerPage(browser, 'Joueur3');
@@ -1097,6 +1112,7 @@ test.describe('espace joueur', () => {
     const ctx = await browser.newContext();
     const admin = await ctx.newPage();
     await adminLogin(admin);
+    await openSheet(admin, 'Joueur3');
     await admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' }).click();
     await expect(admin.getByRole('button', { name: 'Rôle arbitre de Joueur3' })).toHaveAttribute('aria-pressed', 'true');
     const ref = await playerPage(browser, 'Joueur3');
