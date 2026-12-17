@@ -412,6 +412,29 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 #live-screen .plus:active { transform: scale(.98); }
 #live-screen .plus:disabled { opacity: .35; }
 .live-actions { display: flex; gap: 8px; }
+#live-setup .coin { width: 96px; height: 96px; border-radius: 50%; margin: 8px auto; background: radial-gradient(circle at 35% 30%, #fff6b0, #e0b422 55%, #9a7410); display: flex; align-items: center; justify-content: center; font-size: 38px; animation: toss .7s ease-out; }
+@keyframes toss { from { transform: rotateY(720deg) scale(.6); } to { transform: none; } }
+#live-setup .toss-res { font-size: 20px; font-weight: 800; margin: 6px 0; } #live-setup .toss-res b { color: var(--accent); }
+.toss-table { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
+.toss-table .side { flex: 1; min-height: 66px; border-radius: 10px; background: #1a5c9e; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+.toss-table .side b { font-size: 16px; text-transform: none; letter-spacing: 0; margin-top: 4px; }
+.toss-table .net { width: 4px; height: 80px; background: #fff; border-radius: 2px; }
+#live-setup .row2 { display: flex; gap: 8px; } #live-setup .row2 .btn { flex: 1; }
+.side-banner { background: #3a3010; color: var(--gold); border-radius: 14px; padding: 12px; text-align: center; font-weight: 900; margin-bottom: 10px; }
+/* v1.7 : téléphone à l'horizontale → gauche / droite comme sur la table */
+@media (orientation: landscape) and (max-height: 540px) {
+  #live-screen .halves { display: flex; gap: 10px; }
+  #live-screen .halves .half { flex: 1; margin: 0; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  #live-screen .halves .pts { font-size: 96px; margin: 2px 0 6px; }
+  #live-screen .halves .plus { display: none; }
+  #live-screen .halves .pm { justify-content: flex-end; }
+  #live-screen .halves .minus { min-height: 44px; width: 60px; }
+  #live-screen .chips, #live-screen > p.muted { display: none; }
+  #live-screen .live-actions { margin-top: 8px; }
+  #live-screen .side-banner { padding: 6px; margin-bottom: 6px; }
+  #live-screen .sets-line { margin-top: -4px; }
+  body:has(#live-screen .halves) > header, body:has(#live-screen .halves) nav.bottom, body:has(#live-screen .halves) .credit { display: none; }
+}
 .live-actions .btn { flex: 1; }
 .danger-t { color: var(--down) !important; }
 #live-over { border-color: var(--accent); }
@@ -605,6 +628,15 @@ PP.logic.liveState = function (log, setsToWin, first) {
   const swaps = n < 20 ? Math.floor(n / 2) : 10 + (n - 20);
   return { sets, cur, setsA: wa, setsB: wb, over, setStart, winnerSide: over ? (wa > wb ? 'a' : 'b') : null,
     server: over ? null : (swaps % 2 === 0 ? start : other(start)), setNo: sets.length + (over ? 0 : 1) };
+};
+// Côtés (v1.7, ITTF 2.14) : on change de côté après chaque set, et dans le set décisif dès qu'un joueur atteint 5 points.
+// left0 : joueur à gauche au 1er set. Renvoie { left, swaps } pour le journal donné.
+PP.logic.liveSides = function (log, setsToWin, first, left0) {
+  const s = PP.logic.liveState(log, setsToWin, first);
+  const decider = s.over ? s.sets.length === 2 * setsToWin - 1 : s.setNo === 2 * setsToWin - 1 && Math.max(s.cur.a, s.cur.b) >= 5;
+  const swaps = s.sets.length - (s.over ? 1 : 0) + (decider ? 1 : 0);
+  const l0 = left0 === 'b' ? 'b' : 'a';
+  return { left: swaps % 2 ? (l0 === 'a' ? 'b' : 'a') : l0, swaps };
 };
 PP.logic.isLive = (m) => !!(m && m.live && m.status === 'todo' && !m.bye);
 
@@ -1032,8 +1064,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.6';
-const APP_DATE = '16/12/2026';
+const APP_VERSION = '1.7';
+const APP_DATE = '17/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -1457,10 +1489,12 @@ try {
 
   // ---- Score en direct (arbitre ou admin) ----
   // live = { log, first, by, at } sur le match ; une écriture par point (journal complet, l'annulation retire le dernier).
-  D.liveWrite = async (tid, mid, log, first) => {
+  // left (v1.7) : joueur à gauche de l'arbitre au 1er set ('a' = p1, 'b' = p2), tiré au sort ou choisi au lancement.
+  const liveObj = (log, first, by, left) => ({ log, first, by, at: F.serverTimestamp(), ...(left === 'a' || left === 'b' ? { left } : {}) });
+  D.liveWrite = async (tid, mid, log, first, left) => {
     const by = session && session.role === 'admin' ? 'admin' : session && session.pid;
     try {
-      await F.updateDoc(matchDoc(tid, mid), { live: { log, first, by, at: F.serverTimestamp() } });
+      await F.updateDoc(matchDoc(tid, mid), { live: liveObj(log, first, by, left) });
     } catch (e) { throw await refused(e); }
   };
   // Arbitre du match : désigné par un des 2 joueurs (n'importe quel joueur actif hors du match), ou retiré (null).
@@ -1567,18 +1601,18 @@ try {
     } catch (e) { throw await refused(e); }
   };
   // Amical en direct : un des deux joueurs tient le score ; à la fin, l'adversaire confirme comme d'habitude.
-  D.startFriendlyLive = async (opponent, setsToWin, first) => {
+  D.startFriendlyLive = async (opponent, setsToWin, first, left) => {
     if (!session || session.role !== 'player') throw new Error('Connecte-toi pour jouer un amical');
     if (!opponent || opponent === session.pid) throw new Error('Choisis un adversaire');
     try {
       const ref = await F.addDoc(F.collection(db, 'pub', 'main', 'friendlies'), { p1: session.pid, p2: opponent, setsToWin, sets: [],
         status: 'live', enteredBy: session.pid, winner: null, createdAt: F.serverTimestamp(),
-        live: { log: '', first, by: session.pid, at: F.serverTimestamp() } });
+        live: liveObj('', first, session.pid, left) });
       return ref.id;
     } catch (e) { throw await refused(e); }
   };
-  D.friendlyLiveWrite = async (fid, log, first) => {
-    try { await F.updateDoc(friendlyDoc(fid), { live: { log, first, by: session.pid, at: F.serverTimestamp() } }); } catch (e) { throw await refused(e); }
+  D.friendlyLiveWrite = async (fid, log, first, left) => {
+    try { await F.updateDoc(friendlyDoc(fid), { live: liveObj(log, first, session.pid, left) }); } catch (e) { throw await refused(e); }
   };
   D.friendlyLiveEnd = async (fid, f, sets) => {
     const out = L.matchOutcome(sets, f.setsToWin);
@@ -2030,12 +2064,24 @@ try {
   UI.adminTournamentsSection = () => {
     const sec = h('section', { class: 'card', id: 'tournaments-section' }, h('h2', null, 'Tournois'));
     const list = h('div', { id: 'tournaments-list' }, LOADING);
-    track(D.watchTournaments((ts) => {
-      ts.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name), 'fr'));
+    // v1.7 : filtre par statut (En cours par défaut, mémorisé sur l'appareil).
+    let filter = localStorage.getItem('pp-tfilter') || 'live', all = null;
+    const seg = h('div', { class: 'seg', id: 'tournament-filter' });
+    const draw = () => {
+      if (!all) return;
+      const n = { live: all.filter((t) => t.status !== 'done').length, done: all.filter((t) => t.status === 'done').length, all: all.length };
+      seg.replaceChildren(...[['live', 'En cours'], ['done', 'Terminés'], ['all', 'Tous']].map(([id, label]) => h('button', { type: 'button', class: filter === id ? 'on' : null,
+        'aria-pressed': String(filter === id), 'data-tfilter': id, onclick: () => { filter = id; try { localStorage.setItem('pp-tfilter', id); } catch (e) { /* rien */ } draw(); } }, label + ' · ' + n[id])));
+      const ts = all.filter((t) => filter === 'all' || (filter === 'done' ? t.status === 'done' : t.status !== 'done'));
       list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
-        h('span', null, typeBadge(t), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t))) : ['Aucun tournoi pour le moment.']));
+        h('span', null, typeBadge(t), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t)))
+        : [all.length ? (filter === 'live' ? 'Aucun tournoi en cours.' : 'Aucun tournoi terminé.') : 'Aucun tournoi pour le moment.']));
+    };
+    track(D.watchTournaments((ts) => {
+      all = ts.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.name).localeCompare(String(b.name), 'fr'));
+      draw();
     }, () => loadFail(list)));
-    sec.append(list);
+    sec.append(seg, list);
     return sec;
   };
 
@@ -2936,29 +2982,56 @@ try {
   const liveCore = (src) => {
     const box = h('div', { id: 'live-screen' }, LOADING);
     const err = h('div', { class: 'error', role: 'alert' });
-    let log = null, first = 'a', g = null, names = {}, chain = Promise.resolve(), started = false;
+    let log = null, first = 'a', left = 'a', flip = false, g = null, names = {}, chain = Promise.resolve(), started = false;
+    let setup = null; // avant le lancement : { mode: 'toss' | 'hand', first, left } (tirage au sort par défaut)
     const nm = (pid) => (pid ? names[pid] || '?' : '?');
+    const landscape = () => window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
     const back = src.back;
-    const save = () => { const l = log, f = first; chain = chain.then(() => src.write(l, f)).catch((e) => say(err, e.message || 'Erreur')); return chain; };
+    const save = () => { const l = log, f = first, lf = left; chain = chain.then(() => src.write(l, f, lf)).catch((e) => say(err, e.message || 'Erreur')); return chain; };
     const draw = () => {
       if (!g) return;
       if (g.done) { box.replaceChildren(h('div', { class: 'card' }, '✅ ' + g.done), h('a', { class: 'btn', href: back }, '‹ Retour')); return; }
       if (log === null) {
-        const pick = (side) => {
-          const b = h('button', { type: 'button', class: 'btn' + (side === 'b' ? ' ghost' : '') }, '🏓 ' + splitName(nm(side === 'a' ? g.p1 : g.p2))[0] + ' sert');
-          b.addEventListener('click', guarded(b, err, async () => { first = side; await src.start(side); log = log === null ? '' : log; started = true; draw(); }));
-          return b;
-        };
+        const first1 = (pid) => splitName(nm(pid))[0];
+        const toss = () => ({ mode: 'toss', first: Math.random() < 0.5 ? 'a' : 'b', left: Math.random() < 0.5 ? 'a' : 'b' });
+        if (!setup) setup = toss();
+        const pidOf = (side) => (side === 'a' ? g.p1 : g.p2);
+        const other = (x) => (x === 'a' ? 'b' : 'a');
+        const go = h('button', { type: 'button', class: 'btn', id: 'live-go' }, '▶ Lancer le direct');
+        go.addEventListener('click', guarded(go, err, async () => {
+          first = setup.first; left = setup.left; await src.start(first, left); log = log === null ? '' : log; started = true; draw();
+        }));
+        const table = h('div', { class: 'toss-table', id: 'toss-sides' },
+          h('div', { class: 'side', 'data-left': setup.left }, '⬅️ Gauche', h('b', null, first1(pidOf(setup.left)) + (setup.first === setup.left ? ' 🏓' : ''))),
+          h('div', { class: 'net' }),
+          h('div', { class: 'side' }, 'Droite ➡️', h('b', null, first1(pidOf(other(setup.left))) + (setup.first !== setup.left ? ' 🏓' : ''))));
+        const choice = (label, on, fn, id) => h('button', { type: 'button', class: 'btn small' + (on ? '' : ' ghost'), id, 'aria-pressed': String(on), onclick: () => { fn(); draw(); } }, label);
+        const body = setup.mode === 'toss'
+          ? [h('div', { class: 'coin', 'aria-hidden': 'true' }, '🎲'),
+            h('div', { class: 'toss-res', id: 'toss-server', 'data-first': setup.first }, '🏓 ', h('b', null, first1(pidOf(setup.first))), ' sert en premier'),
+            table, h('p', { class: 'muted small center' }, 'Tirage au sort : service et côtés (vus depuis l’arbitre).'), go,
+            h('button', { type: 'button', class: 'btn ghost', id: 'toss-again', onclick: () => { setup = toss(); draw(); } }, '🎲 Refaire le tirage'),
+            h('button', { type: 'button', class: 'linkbtn', id: 'toss-hand', onclick: () => { setup = { ...setup, mode: 'hand' }; draw(); } }, 'Choisir à la main')]
+          : [h('div', { class: 'kicker' }, 'Qui sert ?'),
+            h('div', { class: 'row2' }, choice('🏓 ' + first1(g.p1), setup.first === 'a', () => { setup.first = 'a'; }, 'first-a'), choice('🏓 ' + first1(g.p2), setup.first === 'b', () => { setup.first = 'b'; }, 'first-b')),
+            h('div', { class: 'kicker', style: 'margin-top:12px' }, 'Qui est à gauche de l’arbitre ?'),
+            h('div', { class: 'row2' }, choice('⬅️ ' + first1(g.p1), setup.left === 'a', () => { setup.left = 'a'; }, 'left-a'), choice('⬅️ ' + first1(g.p2), setup.left === 'b', () => { setup.left = 'b'; }, 'left-b')),
+            table, go,
+            h('button', { type: 'button', class: 'linkbtn', id: 'toss-back', onclick: () => { setup = toss(); draw(); } }, '🎲 Revenir au tirage au sort')];
         box.replaceChildren(h('a', { class: 'back', href: back }, '‹ Retour'),
-          h('div', { class: 'card' }, h('div', { class: 'kicker' }, src.kicker || 'Lancer le direct'), h('div', { class: 'title' }, 'Qui ', h('b', null, 'sert ?')),
-            h('p', { class: 'muted' }, nm(g.p1) + ' contre ' + nm(g.p2) + ' · ' + setsLabel(g.setsToWin)), pick('a'), pick('b')), err);
+          h('div', { class: 'card center', id: 'live-setup' }, h('div', { class: 'kicker' }, src.kicker || 'Lancer le direct'),
+            h('div', { class: 'title' }, setup.mode === 'toss' ? h('b', null, '🎲 Tirage au sort') : 'Choix ', setup.mode === 'toss' ? null : h('b', null, 'à la main')),
+            h('p', { class: 'muted' }, nm(g.p1) + ' contre ' + nm(g.p2) + ' · ' + setsLabel(g.setsToWin)), ...body), err);
         return;
       }
       const s = L.liveState(log, g.setsToWin, first);
       const half = (side) => {
         const pid = side === 'a' ? g.p1 : g.p2;
         const [f1, rest] = splitName(nm(pid));
-        return h('div', { class: 'half' + (s.server === side ? ' serving' : '') },
+        const addPoint = () => { if (s.over) return; log += side; if (navigator.vibrate) navigator.vibrate(12); save(); draw(); };
+        // À l'horizontale, toute la moitié du joueur est une grande touche « +1 ».
+        return h('div', { class: 'half' + (s.server === side ? ' serving' : ''), 'data-half': side,
+          onclick: (ev) => { if (!ev.target.closest('button') && landscape()) addPoint(); } },
           s.server === side ? h('span', { class: 'sv' }, '🏓 SERT') : null,
           h('div', { class: 'nm' }, f1, rest ? h('small', null, rest) : null),
           h('div', { class: 'pts', 'data-pts': side }, String(s.cur[side])),
@@ -2967,7 +3040,7 @@ try {
               // −1 : retire le dernier point de ce joueur dans le set en cours (erreur de saisie)
               onclick: () => { const k = log.lastIndexOf(side); if (k >= s.setStart) { log = log.slice(0, k) + log.slice(k + 1); save(); draw(); } } }, '−1'),
             h('button', { type: 'button', class: 'plus', disabled: s.over, 'aria-label': 'Point pour ' + nm(pid),
-              onclick: () => { log += side; if (navigator.vibrate) navigator.vibrate(12); save(); draw(); } }, '+1 point')));
+              onclick: addPoint }, '+1 point')));
       };
       const undo = h('button', { type: 'button', class: 'btn ghost small', disabled: !log.length, onclick: () => { log = log.slice(0, -1); save(); draw(); } }, '↶ Annuler');
       const stop = h('button', { type: 'button', class: 'btn ghost small danger-t' }, '⏹ Arrêter');
@@ -2987,14 +3060,21 @@ try {
           h('div', { class: 'title' }, '🏆 ', h('b', null, splitName(nm(win))[0])), h('p', { class: 'muted' }, 'gagne ' + Math.max(s.setsA, s.setsB) + ' – ' + Math.min(s.setsA, s.setsB)
             + (src.overNote ? ' · ' + src.overNote : '')), ok));
       }
-      parts.push(half('a'), half('b'), h('div', { class: 'live-actions' }, undo, stop), err,
+      // Côtés vus depuis l'arbitre : changement après chaque set et à 5 points du set décisif (+ inversion manuelle ⇄).
+      const sides = L.liveSides(log, g.setsToWin, first, left);
+      const swapped = log.length > 0 && !s.over && L.liveSides(log.slice(0, -1), g.setsToWin, first, left).swaps !== sides.swaps;
+      const lft = flip ? (sides.left === 'a' ? 'b' : 'a') : sides.left;
+      const flipBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'live-flip', 'aria-label': 'Inverser gauche et droite', onclick: () => { flip = !flip; draw(); } }, '⇄ Côtés');
+      if (swapped) parts.push(h('div', { class: 'side-banner', id: 'side-change', role: 'status' }, '🔄 Changez de côté !'));
+      parts.push(h('div', { class: 'halves', id: 'halves', 'data-left': lft }, half(lft), half(lft === 'a' ? 'b' : 'a')),
+        h('div', { class: 'live-actions' }, flipBtn, undo, stop), err,
         h('p', { class: 'muted small center' }, 'Set à 11 points (2 d’écart) · service changé tous les 2 points, à chaque point dès 10-10'));
       box.replaceChildren(...parts);
     };
     box.stop = src.subscribe(({ g: gg, names: nn }) => {
       g = gg; names = nn;
       if (!g) { box.replaceChildren(h('div', { class: 'card' }, 'Match introuvable'), h('a', { href: back }, '‹ Retour')); return; }
-      if (!started && log === null && g.live && !g.done) { log = g.live.log || ''; first = g.live.first || 'a'; started = true; }
+      if (!started && log === null && g.live && !g.done) { log = g.live.log || ''; first = g.live.first || 'a'; left = g.live.left === 'b' ? 'b' : 'a'; started = true; }
       draw();
     }, () => loadFail(box));
     return box;
@@ -3006,8 +3086,8 @@ try {
       const m = t && ms.find((x) => x.id === mid);
       cb({ g: m ? { setsToWin: t.setsToWin, p1: m.p1, p2: m.p2, live: L.isLive(m) ? m.live : null, done: m.status === 'done' ? 'Match validé.' : null } : null, names });
     }, fail),
-    start: (first) => D.liveWrite(tid, mid, '', first),
-    write: (log, first) => D.liveWrite(tid, mid, log, first),
+    start: (first, left) => D.liveWrite(tid, mid, '', first, left),
+    write: (log, first, left) => D.liveWrite(tid, mid, log, first, left),
     stop: () => D.liveStop(tid, mid),
     validate: (sets) => (session.role === 'admin' ? D.adminSetScore(tid, mid, sets, true) : D.refereeScore(tid, mid, sets, true)),
     validateLabel: '✓ Valider le résultat',
@@ -3021,7 +3101,7 @@ try {
       const opp = parts[3], stw = Number(parts[4]) || 1;
       return liveCore({ back, kicker: '🤝 Amical en direct',
         subscribe: (cb, fail) => D.watchPlayers((ps) => cb({ g: { setsToWin: stw, p1: session.pid, p2: opp, live: null }, names: Object.fromEntries(ps.map((p) => [p.id, p.name])) }), fail),
-        start: async (first) => { const fid = await D.startFriendlyLive(opp, stw, first); history.replaceState(null, '', '#matchs/direct/' + fid); lastKey = null; UI.render(); },
+        start: async (first, left) => { const fid = await D.startFriendlyLive(opp, stw, first, left); history.replaceState(null, '', '#matchs/direct/' + fid); lastKey = null; UI.render(); },
         write: () => {}, stop: () => {}, validate: () => {}, validateLabel: '', stopText: '' });
     }
     const fid = parts[2];
@@ -3035,8 +3115,8 @@ try {
         const s1 = D.watchPlayers((x) => { ps = x; go(); }, fail), s2 = D.watchFriendlies((x) => { fr = x; go(); }, fail);
         return () => { s1(); s2(); };
       },
-      start: (first) => D.friendlyLiveWrite(fid, '', first),
-      write: (log, first) => D.friendlyLiveWrite(fid, log, first),
+      start: (first, left) => D.friendlyLiveWrite(fid, '', first, left),
+      write: (log, first, left) => D.friendlyLiveWrite(fid, log, first, left),
       stop: () => D.dropFriendly(fid),
       validate: (sets) => D.friendlyLiveEnd(fid, f, sets),
       validateLabel: '✓ Envoyer le résultat',
