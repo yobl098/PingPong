@@ -200,9 +200,42 @@ service cloud.firestore {
           && (isThirdOn('p1', 0) || isThirdOn('p2', 1));
       }
 
-      // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**).
+      // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**)...
       allow update: if isActivePlayer() && tournamentLive()
         && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isSetRef() || isAdvance() || isThirdAdvance());
+
+      // ... sauf (v1.12) l'organisateur d'un tournoi entre amis : il crée les matchs au lancement et à la phase finale,
+      // tous « à jouer » (ou exempts, déjà gagnés, sans score). Les scores suivent ensuite les règles ci-dessus.
+      function friendsOrganizerAfter() {
+        let t = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)).data;
+        return t.get('friends', false) == true && t.get('createdBy', null) == myPid() && t.status == 'live';
+      }
+      allow create: if isActivePlayer() && friendsOrganizerAfter()
+        && request.resource.data.keys().hasOnly(['pool', 'round', 'slot', 'third', 'from', 'p1', 'p2', 'bye', 'status', 'winner', 'sets', 'enteredBy'])
+        && request.resource.data.sets == []
+        && request.resource.data.enteredBy == null
+        && ((request.resource.data.status == 'todo' && request.resource.data.winner == null)
+          || (request.resource.data.status == 'done' && request.resource.data.bye == true));
+    }
+
+    // ---- v1.12 : tournoi entre amis, créé par un joueur actif (hors classement officiel) ----
+    match /pub/main/tournaments/{tid} {
+      function isFriendsOrganizer(d) { return d.get('friends', false) == true && d.get('createdBy', null) == myPid(); }
+      allow create: if isActivePlayer()
+        && request.resource.data.keys().hasOnly(['name', 'date', 'format', 'setsToWin', 'playerIds', 'status', 'createdAt', 'pools', 'thirdPlace', 'qualifiers', 'friends', 'createdBy'])
+        && request.resource.data.friends == true
+        && request.resource.data.createdBy == myPid()
+        && request.resource.data.status == 'live'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.format in ['pools', 'elim', 'poolsko']
+        && request.resource.data.setsToWin in [1, 2, 3]
+        && request.resource.data.playerIds is list && request.resource.data.playerIds.size() >= 2 && request.resource.data.playerIds.size() <= 64;
+      // L'organisateur lance la phase finale (finalsAt) et clôture son tournoi ; rien d'autre.
+      allow update: if isActivePlayer() && isFriendsOrganizer(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'finalsAt'])
+        && request.resource.data.status in ['live', 'done']
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['finalsAt']) || request.resource.data.finalsAt == request.time);
     }
 
     // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----

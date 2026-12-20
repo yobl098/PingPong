@@ -455,6 +455,9 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .toss-table .side b { font-size: 16px; text-transform: none; letter-spacing: 0; margin-top: 4px; }
 .toss-table .net { width: 4px; height: 80px; background: #fff; border-radius: 2px; }
 #live-setup .row2 { display: flex; gap: 8px; } #live-setup .row2 .btn { flex: 1; }
+.fbadge { display: inline-block; margin: 4px 6px 4px 0; padding: 3px 10px; border-radius: 999px; background: #14304a; color: #5ab4ff; font-size: 12px; font-weight: 800; }
+.org-panel { margin-top: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; display: grid; gap: 8px; }
+#new-tournament #friends-note { margin: 6px 0 4px; }
 .side-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 15, .82); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .side-box { background: #2a2410; border: 2px solid var(--gold); border-radius: 22px; padding: 22px 20px; text-align: center; width: 100%; max-width: 380px; box-shadow: 0 0 40px #f5c54255; }
 .side-ico { font-size: 44px; color: var(--gold); line-height: 1; }
@@ -860,6 +863,7 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
   const all = [];
   let idx = 0;
   for (const t of tournaments || []) {
+    if (t && t.friends) continue; // v1.12 : tournoi entre amis, hors classement officiel
     for (const m of (matchesByTournament || {})[t.id] || []) {
       if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
       if (m.winner !== m.p1 && m.winner !== m.p2) continue;
@@ -892,6 +896,7 @@ PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
   const all = [];
   let idx = 0;
   for (const t of tournaments || []) {
+    if (t && t.friends) continue; // v1.12 : tournoi entre amis, hors classement officiel
     for (const m of (matchesByTournament || {})[t.id] || []) {
       if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
       if (m.winner !== m.p1 && m.winner !== m.p2) continue;
@@ -980,6 +985,7 @@ PP.logic.badges = function (tournaments, matchesByTournament, friendlies, pid, i
   for (const x of hist) { run = x.won ? run + 1 : 0; best = Math.max(best, run); }
   let unbeaten = false, podium = false, champion = false, remontada = false;
   for (const t of tournaments || []) {
+    if (t && t.friends) continue; // v1.12 : badges officiels seulement
     const ms = (matchesByTournament || {})[t.id] || [];
     const mine = ms.filter((m) => m.pool && !m.bye && (m.p1 === pid || m.p2 === pid));
     if (mine.length >= 2 && mine.every((m) => m.status === 'done' && m.winner === pid)) unbeaten = true;
@@ -1109,8 +1115,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.11';
-const APP_DATE = '17/12/2026';
+const APP_VERSION = '1.12';
+const APP_DATE = '20/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -1410,7 +1416,7 @@ try {
   const matchesCol = (tid) => F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches');
   const matchDoc = (tid, mid) => doc('pub', 'main', 'tournaments', tid, 'matches', mid);
 
-  D.launchTournament = async ({ name, date, format, setsToWin, playerIds, poolCount, qualifiers, thirdPlace }) => {
+  D.launchTournament = async ({ name, date, format, setsToWin, playerIds, poolCount, qualifiers, thirdPlace, friends }) => {
     const clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (!clean) throw new Error('Donne un nom au tournoi');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Date invalide');
@@ -1422,6 +1428,15 @@ try {
     const b = F.writeBatch(db);
     let nbMatches = 0;
     const base = { name: clean, date, format, setsToWin, playerIds: pids, status: 'live', createdAt: F.serverTimestamp() };
+    // v1.12 : tournoi entre amis, créé par un joueur ; un seul tournoi en cours à la fois.
+    if (friends) {
+      if (!session || session.role !== 'player') throw new Error('Connecte-toi pour créer un tournoi');
+      if (clean.length > 60) throw new Error('Nom trop long (60 caractères max)');
+      const live = await F.getDocs(F.query(F.collection(db, 'pub', 'main', 'tournaments'), F.where('status', '==', 'live')));
+      if (!live.empty) throw new Error('Un tournoi est déjà en cours : attends qu’il soit terminé');
+      base.friends = true;
+      base.createdBy = session.pid;
+    }
     if (format !== 'pools') base.thirdPlace = thirdPlace === true;
     if (format === 'poolsko') {
       base.qualifiers = qualifiers === 1 ? 1 : 2;
@@ -1445,8 +1460,43 @@ try {
       for (const { id, ...m } of L.buildBracket(pids, Math.random, { third: base.thirdPlace })) { nbMatches++; b.set(F.doc(matchesCol(tref.id), id), m); }
     }
     if (nbMatches + 1 > 500) throw new Error('Trop de matchs pour un seul tournoi (max 499)');
-    await b.commit();
+    try { await b.commit(); } catch (e) { throw await refused(e); }
     return tref.id;
+  };
+
+  // v1.12 (admin) : supprimer tout un tournoi (ses matchs puis lui-même).
+  D.deleteTournament = async (tid) => {
+    const all = await F.getDocs(matchesCol(tid));
+    let b = F.writeBatch(db), n = 0;
+    for (const d of all.docs) { b.delete(d.ref); if (++n === 450) { await b.commit(); b = F.writeBatch(db); n = 0; } }
+    b.delete(doc('pub', 'main', 'tournaments', tid));
+    await b.commit();
+  };
+  // v1.12 (admin) : supprimer un match de poule ; en élimination directe, le match est remis à jouer
+  // (son vainqueur quitte la case suivante), pour ne pas casser le tableau. Renvoie 'deleted' ou 'reset'.
+  D.deleteMatch = async (tid, mid) => {
+    const all = snapList(await F.getDocs(matchesCol(tid)));
+    const byId = Object.fromEntries(all.map((m) => [m.id, m]));
+    const m = byId[mid];
+    if (!m) throw new Error('Match introuvable');
+    if (m.pool) { await F.deleteDoc(matchDoc(tid, mid)); return 'deleted'; }
+    if (m.bye) throw new Error('Un exempt ne se supprime pas');
+    const b = F.writeBatch(db);
+    if (m.status === 'done' && m.winner && !m.third) {
+      const nx = L.nextSlot(m.round, m.slot), next = byId[nx.id];
+      if (next && next[nx.side] === m.winner) {
+        if (next.status !== 'todo' || L.isLive(next)) throw new Error('Remets d’abord à jouer le match suivant');
+        b.update(matchDoc(tid, nx.id), { [nx.side]: null });
+      }
+      const th = L.thirdSlot(m, all), loser = L.loserOf(m);
+      if (th && byId.p3 && byId.p3[th.side] === loser) {
+        if (byId.p3.status !== 'todo' || L.isLive(byId.p3)) throw new Error('Remets d’abord à jouer le match pour la 3e place');
+        b.update(matchDoc(tid, 'p3'), { [th.side]: null });
+      }
+    }
+    b.update(matchDoc(tid, mid), { ...RESET(), live: F.deleteField() });
+    await b.commit();
+    return 'reset';
   };
 
   // Phase finale (format « Poules + finale ») : l'admin la lance quand toutes les poules sont jouées.
@@ -2051,9 +2101,11 @@ try {
     return h('div', { class: 'field' }, h('span', null, label), box);
   };
 
-  UI.adminNewSection = () => {
+  // opts.friends (v1.12) : même formulaire pour un joueur, qui crée un tournoi entre amis (hors classement officiel).
+  UI.adminNewSection = (opts = {}) => {
     const sec = h('section', { class: 'card', id: 'new-tournament' },
-      h('div', { class: 'kicker' }, 'Tournois'), h('div', { class: 'title' }, 'Nouveau ', h('b', null, 'tournoi')));
+      h('div', { class: 'kicker' }, opts.friends ? 'Tournoi entre amis' : 'Tournois'), h('div', { class: 'title' }, 'Nouveau ', h('b', null, 'tournoi')),
+      opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Hors classement officiel. Un seul tournoi en cours à la fois.') : null);
     const err = errorBox();
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
@@ -2149,8 +2201,8 @@ try {
           format: format(), setsToWin: sets(),
           playerIds: actives.filter((p) => selected.has(p.id)).map((p) => p.id), poolCount: format() !== 'elim' ? pools : undefined,
           qualifiers: format() === 'poolsko' ? Number(qual.querySelector('input:checked').value) : undefined,
-          thirdPlace: format() !== 'pools' ? third : undefined });
-        location.hash = 'admin/t/' + tid;
+          thirdPlace: format() !== 'pools' ? third : undefined, friends: !!opts.friends });
+        location.hash = opts.friends ? 't/' + tid : 'admin/t/' + tid;
       } catch (e) { say(err, e.message || 'Erreur'); } finally { refresh(); }
     });
     sec.append(form);
@@ -2169,6 +2221,9 @@ try {
   };
   const typeBadge = (t) => h('span', { class: 'ttype ' + (t.format || 'pools'), 'data-type': t.format || 'pools' }, FORMAT_ICON[t.format] || '🔵', ' ', FORMAT_LABEL[t.format] || 'Poules');
   const setsLabel = (n) => (n === 1 ? '1 set' : n + ' sets gagnants');
+  // v1.12 : badge « 🤝 Entre amis · créé par X » d'un tournoi créé par un joueur.
+  const friendsBadge = (t, names) => (t && t.friends ? h('span', { class: 'fbadge', 'data-friends': t.id },
+    '🤝 Entre amis' + (t.createdBy && names && names[t.createdBy] ? ' · créé par ' + splitName(names[t.createdBy])[0] : '')) : null);
   const tStatusPill = (t, ms) => { const fin = ms ? isFinished(t, ms) : t.status === 'done'; return h('span', { class: 'pill ' + (fin ? 'done' : 'live') }, fin ? 'Terminé' : 'En cours'); };
 
   UI.adminTournamentsSection = () => {
@@ -2184,7 +2239,7 @@ try {
         'aria-pressed': String(filter === id), 'data-tfilter': id, onclick: () => { filter = id; try { localStorage.setItem('pp-tfilter', id); } catch (e) { /* rien */ } draw(); } }, label + ' · ' + n[id])));
       const ts = all.filter((t) => filter === 'all' || (filter === 'done' ? t.status === 'done' : t.status !== 'done'));
       list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
-        h('span', null, typeBadge(t), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t)))
+        h('span', null, typeBadge(t), friendsBadge(t, null), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t)))
         : [all.length ? (filter === 'live' ? 'Aucun tournoi en cours.' : 'Aucun tournoi terminé.') : 'Aucun tournoi pour le moment.']));
     };
     track(D.watchTournaments((ts) => {
@@ -2271,7 +2326,16 @@ try {
       const wa = canEdit && m.status === 'todo' && t.status === 'live' && !L.isLive(m)
         ? h('a', { class: 'btn wa small', href: waUrl('🏓 ' + nm(m.p1) + ' vs ' + nm(m.p2) + ' : votre match' + (m.pool ? ' de la Poule ' + m.pool : m.third ? ' pour la 3e place' : '') + ' est prêt !\n' + t.name + '\n👉 ' + appLink('#t/' + tid + '/m/' + m.id)),
           target: '_blank', rel: 'noopener', 'aria-label': 'Prévenir sur WhatsApp', 'data-notify': m.id }, '📲') : null;
-      const row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), wa, liveBtn, btn], '', t);
+      // v1.12 : supprimer un match de poule ; en élimination directe, « remettre à jouer » (le tableau reste intact).
+      const ko = !m.pool;
+      const del = m.bye || (ko && m.status === 'todo' && !L.isLive(m)) ? null
+        : h('button', { class: 'btn small danger', type: 'button', 'data-delmatch': m.id, 'aria-label': (ko ? 'Remettre à jouer ' : 'Supprimer ') + nm(m.p1) + ' – ' + nm(m.p2) }, ko ? '↺' : '✕');
+      if (del) del.addEventListener('click', guarded(del, err, async () => {
+        if (!window.confirm(ko ? 'Remettre ce match à jouer (' + nm(m.p1) + ' – ' + nm(m.p2) + ') ? Son score est effacé.'
+          : 'Supprimer ce match (' + nm(m.p1) + ' – ' + nm(m.p2) + ') ? Impossible d’annuler.')) return;
+        await D.deleteMatch(tid, m.id);
+      }));
+      const row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), wa, liveBtn, btn, del], '', t);
       if (canEdit && open.has(m.id)) row.append(scoreForm(m));
       return row;
     };
@@ -2308,6 +2372,13 @@ try {
           && !window.confirm('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?')) return;
         await D.closeTournament(tid);
       }));
+      // v1.12 : l'admin supprime tout le tournoi (matchs compris), après confirmation.
+      const delAll = h('button', { class: 'btn danger', type: 'button', id: 'delete-tournament' }, '✕ Supprimer tout le tournoi');
+      delAll.addEventListener('click', guarded(delAll, err, async () => {
+        if (!window.confirm('Supprimer le tournoi « ' + t.name + ' » et tous ses matchs ? Le classement est recalculé. Impossible d’annuler.')) return;
+        await D.deleteTournament(tid);
+        location.hash = 'admin/tournaments';
+      }));
       const real = matches.filter((m) => !m.bye);
       const played = real.filter((m) => m.status === 'done').length;
       const fin = isFinished(t, matches);
@@ -2317,11 +2388,11 @@ try {
         h('div', { class: 'kicker' }, h('a', { href: '#admin/tournaments', class: 'back', 'aria-label': 'Retour à la liste' }, '‹ Tournois'), ' ', h('span', { class: 'tag-admin' }, 'Admin')),
         h('h2', { class: 'title' }, t.name),
         h('div', { class: 'meta' }, h('span', { class: 'chip-m ' + (fin ? 'fin' : 'live') }, fin ? '✓ Terminé' : '● En cours'),
-          typeBadge(t), h('span', { class: 'chip-m' }, typeDetail(t)), h('span', { class: 'chip-m' }, setsLabel(t.setsToWin)),
+          typeBadge(t), friendsBadge(t, names), h('span', { class: 'chip-m' }, typeDetail(t)), h('span', { class: 'chip-m' }, setsLabel(t.setsToWin)),
           h('span', { class: 'chip-m' }, String(t.date).split('-').reverse().slice(0, 2).join('/'))),
         progressBar(played, real.length), h('div', { class: 'muted small', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length),
         h('div', { class: 'seg', id: 'match-filter' }, segBtn('all', 'Tous · ' + real.length), segBtn('todo', 'À jouer · ' + (real.length - played)), segBtn('done', 'Joués · ' + played)),
-        ...(t.status === 'live' ? [closeBtn] : []));
+        ...(t.status === 'live' ? [closeBtn] : []), delAll);
       const keep = (m) => filter === 'all' || (filter === 'done' ? m.status === 'done' && !m.bye : m.status !== 'done' && !m.bye);
       const groups = [];
       const ko = matches.filter(L.isKO);
@@ -2545,6 +2616,26 @@ try {
   };
 
   // Vue d'un tournoi : onglets (joueur) ou sections empilées (affichage public, stacked).
+  // v1.12 : l'organisateur d'un tournoi entre amis lance la phase finale et clôture son tournoi.
+  const organizerPanel = (t, ms, names) => {
+    if (!t.friends || !session || session.role !== 'player' || t.createdBy !== session.pid || t.status !== 'live') return null;
+    const err = errorBox();
+    const box = h('div', { class: 'org-panel', id: 'organizer-panel' }, h('div', { class: 'kicker' }, '🛠 Tu organises ce tournoi'));
+    if (t.format === 'poolsko' && !ms.some(L.isKO)) {
+      const seeds = L.finalsSeeds(t, ms);
+      const go = h('button', { class: 'btn', type: 'button', id: 'start-finals', disabled: !seeds }, '🏆 Lancer la phase finale');
+      go.addEventListener('click', guarded(go, err, () => D.startFinals(t.id)));
+      box.append(go, h('div', { class: 'muted small' }, seeds ? 'Qualifiés : ' + seeds.map((p) => names[p] || '?').join(', ') : 'Disponible quand tous les matchs de poule sont joués.'));
+    }
+    const close = h('button', { class: 'btn ghost', type: 'button', id: 'close-tournament' }, '🏁 Clôturer le tournoi');
+    close.addEventListener('click', guarded(close, err, async () => {
+      if (ms.some((m) => !m.bye && m.status !== 'done') && !window.confirm('Des matchs ne sont pas terminés. Clôturer quand même ?')) return;
+      await D.closeTournament(t.id);
+    }));
+    box.append(close, err);
+    return box;
+  };
+
   UI.tournamentView = (tid, me, stacked) => {
     const box = h('div', { id: 'tournament-view' }, LOADING);
     let tab = null;
@@ -2559,10 +2650,12 @@ try {
       const head = h('div', { class: 'hero' },
         h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
           h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
-        typeBadge(t), h('h2', null, t.name),
+        typeBadge(t), friendsBadge(t, names), h('h2', null, t.name),
         h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' '),
         progressBar(real.filter((m) => m.status === 'done').length, real.length));
       const referee = !!(me && refs && refs[me]);
+      const org = organizerPanel(t, ms, names);
+      if (org) head.append(org);
       if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...(hasKO ? bracketView(ms, names, tid) : []), ...(elim ? [] : [].concat(rank('standings'))), matchesList(t, ms, names, me, false)); return; }
       const draw = () => {
         const c = tab || first;
@@ -2733,6 +2826,7 @@ try {
       if (!ts || !names) return;
       if (!cur) {
         body.replaceChildren(...[liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
+          h('a', { class: 'btn', href: '#t/new', id: 'create-friends-t' }, '➕ Créer un tournoi entre amis'),
           h('a', { class: 'btn blue', href: '#matchs/amicaux' }, '🤝 Jouer un match amical'), past()].filter(Boolean));
         return;
       }
@@ -3359,6 +3453,7 @@ try {
   };
 
   UI.tournamentOrMatch = (parts) => {
+    if (parts[1] === 'new' && session.role === 'player') return h('div', null, h('a', { class: 'back', href: '#home' }, '‹ Retour'), UI.adminNewSection({ friends: true }));
     const v = parts[2] === 'live' && parts[3] ? UI.liveScreen(parts[1], parts[3], '#t/' + parts[1] + '/m/' + parts[3])
       : parts[2] === 'm' && parts[3] ? UI.matchScreen(parts[1], parts[3]) : UI.tournamentView(parts[1], session.pid, false);
     track(v.stop);

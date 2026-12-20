@@ -529,3 +529,45 @@ test('live left: optional, only a or b', async () => {
   await assertSucceeds(as('ua').doc(F('lt1')).set(fLive({ live: { log: '', first: 'a', by: 'pa', at: TS(), left: 'b' } })));
   await assertFails(as('ua').doc(F('lt2')).set(fLive({ live: { log: '', first: 'a', by: 'pa', at: TS(), left: 'x' } })));
 });
+
+// ---- v1.12 : tournoi entre amis créé par un joueur ----
+const FT = (over) => ({ name: 'Vendredi', date: '2026-12-20', format: 'pools', setsToWin: 1, playerIds: ['pa', 'pb'], status: 'live',
+  createdAt: TS(), pools: { A: ['pa', 'pb'] }, friends: true, createdBy: 'pa', ...over });
+const FM = { pool: 'A', p1: 'pa', p2: 'pb', sets: [], status: 'todo', enteredBy: null, winner: null, bye: false };
+
+test('friends tournament: an active player creates it with its matches in one batch', async () => {
+  const db = as('ua');
+  const b = db.batch();
+  b.set(db.doc('pub/main/tournaments/f1'), FT());
+  b.set(db.doc('pub/main/tournaments/f1/matches/A1'), FM);
+  await assertSucceeds(b.commit());
+  // un bye déjà gagné est permis à la création, un score non
+  await assertSucceeds(db.doc('pub/main/tournaments/f1/matches/r1s0').set({ round: 1, slot: 0, p1: 'pa', p2: null, bye: true, status: 'done', winner: 'pa', sets: [], enteredBy: null }));
+  await assertFails(db.doc('pub/main/tournaments/f1/matches/A2').set({ ...FM, status: 'done', winner: 'pa' }));
+  await assertFails(db.doc('pub/main/tournaments/f1/matches/A3').set({ ...FM, sets: [{ a: 11, b: 2 }] }));
+  // un autre joueur ne peut pas ajouter de match au tournoi de pa
+  await assertFails(as('ub').doc('pub/main/tournaments/f1/matches/A4').set(FM));
+});
+
+test('friends tournament refusals: not friends, someone else as creator, done, inactive, anonymous, no match on an official tournament', async () => {
+  await assertFails(as('ua').doc('pub/main/tournaments/x1').set(FT({ friends: false })));
+  await assertFails(as('ua').doc('pub/main/tournaments/x2').set(FT({ createdBy: 'pb' })));
+  await assertFails(as('ua').doc('pub/main/tournaments/x3').set(FT({ status: 'done' })));
+  await assertFails(as('ua').doc('pub/main/tournaments/x4').set(FT({ extra: 1 })));
+  await assertFails(anon().doc('pub/main/tournaments/x5').set(FT()));
+  await assertFails(as('ua').doc(M('zz')).set(FM)); // t1 = tournoi officiel de l'admin
+  await env.withSecurityRulesDisabled((c) => c.firestore().doc('pub/main/players/pa').update({ active: false }));
+  await assertFails(as('ua').doc('pub/main/tournaments/x6').set(FT()));
+});
+
+test('friends tournament: the organizer closes it or starts finals, nothing else; others cannot; the admin deletes', async () => {
+  await assertSucceeds(as('ua').doc('pub/main/tournaments/f2').set(FT()));
+  await assertFails(as('ub').doc('pub/main/tournaments/f2').update({ status: 'done' }));
+  await assertFails(as('ua').doc('pub/main/tournaments/f2').update({ friends: false }));
+  await assertFails(as('ua').doc('pub/main/tournaments/f2').update({ name: 'Autre' }));
+  await assertSucceeds(as('ua').doc('pub/main/tournaments/f2').update({ finalsAt: TS() }));
+  await assertSucceeds(as('ua').doc('pub/main/tournaments/f2').update({ status: 'done' }));
+  await assertFails(as('ua').doc('pub/main/tournaments/f2').delete());
+  await assertSucceeds(as('test-admin').doc('pub/main/tournaments/f2').delete());
+  await assertSucceeds(as('test-admin').doc(M('g1')).delete());
+});
