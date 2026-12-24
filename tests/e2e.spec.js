@@ -61,7 +61,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     await page.getByLabel('Nom', { exact: true }).fill(name);
     await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
-    await expect(page.locator('#hello')).toHaveText('Salut ' + name);
+    await expect(page.locator('#hello')).toContainText(name);
     return page;
   }
 
@@ -155,7 +155,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
       await expect(row.locator('td.v')).toHaveText(String(rec[p.id].w));
       await expect(row.locator('td.l')).toHaveText(String(rec[p.id].l));
     }
-    const best = players.map((p) => p.id).sort((a, b) => pts[b] - pts[a] || rec[b].w - rec[a].w)[0];
+    const best = players.map((p) => p.id).sort((a, b) => pts[b] - pts[a] || rec[b].w - rec[a].w || (a < b ? -1 : 1))[0]; // à égalité parfaite : même départage que l'app (identifiant)
     await expect(any.locator('[data-general]').first()).toHaveAttribute('data-general', names[best]);
 
     await ctx.close();

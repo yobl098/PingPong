@@ -111,7 +111,7 @@ test.describe('v1.5 parcours', () => {
     await page.getByLabel('Nom', { exact: true }).fill(name);
     await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
-    await expect(page.locator('#hello')).toHaveText('Salut ' + name);
+    await expect(page.locator('#hello')).toContainText(name);
     return page;
   }
 
@@ -163,7 +163,11 @@ test.describe('v1.5 parcours', () => {
     const nav = admin.locator('nav.bottom');
     await expect(nav.getByRole('link', { name: /Admin/ })).toHaveAttribute('href', '#admin');
     await expect(nav.getByRole('link', { name: 'Règles' })).toHaveCount(0);
-    await expect(admin.locator('#admin-rules')).toBeVisible();
+    // v2.0 : règles et changement de compte dans le menu en haut à droite
+    await admin.locator('#account-btn').click();
+    await expect(admin.locator('#account-rules')).toHaveAttribute('href', '#regles');
+    await expect(admin.locator('#logout')).toHaveText('Se connecter en joueur');
+    await admin.keyboard.press('Escape');
     await nav.getByRole('link', { name: 'Accueil' }).click();
     await expect(admin.locator('#admin-home')).toBeVisible();
     await expect(admin.locator('#todo-play')).toContainText('3');

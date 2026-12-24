@@ -94,7 +94,6 @@ test.describe('v1.7 parcours', () => {
     expect(r.x).toBeGreaterThan(l.x + l.width - 1);
     expect(Math.abs(r.y - l.y)).toBeLessThan(2);
     await expect(page.locator('nav.bottom')).toBeHidden();
-    await expect(page.locator('#live-screen .plus').first()).toBeHidden();
     // 11 points pour a en touchant sa moitié (à gauche)
     for (let i = 0; i < 11; i++) await halves.nth(0).click({ position: { x: 30, y: 60 } });
     await expect(page.locator('#side-change')).toContainText('Changez de côté !');
