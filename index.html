@@ -15,7 +15,7 @@
   --card: #0e1526;
   --line: #1f2a44;
   --text: #eef2ff;
-  --muted: #7d89a8;
+  --muted: #93a0c0;
   --accent: #c6ff3d;
   --live: #ff2d55;
   --up: #2fe38a;
@@ -36,37 +36,39 @@ body {
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
-header { display: flex; align-items: center; gap: 10px; padding: 16px 0 6px; }
-h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.5px; text-transform: uppercase; }
+header { display: flex; align-items: center; gap: 8px; padding: 12px 4px 6px 0; }
+h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -.5px; text-transform: uppercase; }
 h1 b { color: var(--accent); font-weight: 900; }
-.version-pill { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; }
+.version-pill { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 7px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .logo { border-radius: 9px; flex: none; box-shadow: 0 0 18px #c6ff3d33; }
+#account-btn { margin-left: auto; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; padding: 0; font-weight: 900; font-size: 15px; color: #070b14; cursor: pointer; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #33405f; }
 .offline-banner { background: var(--live); color: #fff; font-weight: 800; text-align: center; padding: 8px 14px; margin: 0 -16px; }
 .offline-banner[hidden] { display: none; }
 .update-banner { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; background: var(--accent); color: #000; font-weight: 800; padding: 8px 14px; margin: 0 -16px; }
 .update-banner .btn { min-height: 44px; width: auto; padding: 0 16px; background: #000; color: var(--accent); }
 main { padding: 6px 0 24px; }
 footer { padding: 16px 0; text-align: center; }
-.credit { color: #3e4a66; font-size: 11px; }
+.credit { color: var(--muted); font-size: 12px; }
 .muted a { color: var(--accent); }
-.muted { color: var(--muted); font-size: 12px; }
+.muted { color: var(--muted); font-size: 13px; }
 .banner { background: var(--live); color: #fff; font-weight: 700; padding: 12px 14px; border-radius: 14px; margin: 8px 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin: 12px 0; }
-.card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; letter-spacing: -.2px; text-transform: uppercase; }
-.kicker { font-size: 10px; letter-spacing: 2.5px; color: var(--muted); font-weight: 800; text-transform: uppercase; }
-.title { font-size: 28px; font-weight: 900; letter-spacing: -.6px; line-height: 1.05; text-transform: uppercase; margin: 4px 0 10px; }
+.card h2 { margin: 0 0 12px; font-size: 18px; font-weight: 900; letter-spacing: -.2px; }
+.kicker { font-size: 14px; color: var(--muted); font-weight: 700; }
+.title { font-size: 28px; font-weight: 900; letter-spacing: -.6px; line-height: 1.05; margin: 4px 0 10px; }
 .title b { color: var(--accent); }
 .field { display: block; margin: 0 0 12px; }
-.field span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; font-weight: 800; margin-bottom: 6px; }
+.field span { display: block; color: var(--muted); font-size: 14px; font-weight: 700; margin-bottom: 6px; }
 input { width: 100%; min-height: 50px; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-size: 16px; }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-spacing: 18px; text-align: center; padding-left: 18px; height: 64px; border-color: #c6ff3d66; }
-.btn { display: block; width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: #070b14; font-size: 15px; font-weight: 900; letter-spacing: .3px; cursor: pointer; box-shadow: 0 8px 24px #c6ff3d2e; }
+.btn { display: block; width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: #070b14; font-size: 15px; font-weight: 900; cursor: pointer; }
+button, input, select { font-family: inherit; }
 .btn:disabled { opacity: .5; }
 .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 700; box-shadow: none; }
 .btn.danger { background: transparent; color: var(--down); border: 1px solid #ff2d5566; box-shadow: none; }
-.btn.blue { background: var(--friendly); box-shadow: 0 8px 24px #5cc8ff2e; }
-.btn.wa { background: #25d366; color: #05200e; box-shadow: 0 8px 24px #25d3662e; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.btn.blue { background: var(--friendly); }
+.btn.wa { background: transparent; color: #5fe08f; border: 1px solid #25d36677; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .btn.gold { background: transparent; color: var(--gold); border: 1px solid var(--gold); box-shadow: none; }
 .btn.small { display: inline-block; width: auto; min-height: 44px; padding: 0 14px; font-size: 13px; }
 .btn.ok { background: var(--up); color: #06120c; box-shadow: none; }
@@ -78,17 +80,17 @@ input.pin { font-family: var(--mono); font-size: 30px; font-weight: 800; letter-
 .links a { color: var(--muted); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 .error { color: var(--down); font-weight: 600; margin: 8px 0; }
 .ok { color: var(--up); font-weight: 600; margin: 8px 0; }
-.admin-bar { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; letter-spacing: 2.5px; font-weight: 800; text-transform: uppercase; margin: 6px 0; }
-.admin-bar::after { content: 'ADMIN'; background: var(--live); color: #fff; border-radius: 6px; padding: 2px 7px; letter-spacing: 1px; font-size: 9px; }
-.hello { font-size: 28px; font-weight: 900; letter-spacing: -.6px; text-transform: uppercase; margin: 10px 0 4px; }
+.hello { font-size: 28px; font-weight: 900; letter-spacing: -.6px; margin: 10px 0 4px; }
 .hello b { color: var(--accent); }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
 .row .name { flex: 1; font-weight: 800; min-width: 120px; }
 .row.off .name { color: var(--muted); text-decoration: line-through; }
 .once { border: 1px dashed var(--accent); border-radius: 14px; padding: 12px; margin: 8px 0; }
-.tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
-.tabs a, .tabs button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: transparent; text-decoration: none; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.tabs a.on, .tabs button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* v2.0 : un seul modèle d'onglets dans toute l'app */
+.tabs, .seg { display: flex; gap: 2px; background: #0a1020; border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin: 12px 0; }
+.tabs a, .tabs button, .seg button { flex: 1 1 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; border: 0; border-radius: 10px;
+  color: var(--muted); background: transparent; text-decoration: none; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+.tabs a.on, .tabs button.on, .seg button.on { background: var(--text); color: var(--bg); }
 select.psel { appearance: none; -webkit-appearance: none; border: 2px solid var(--line); font-weight: 700; background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 36px; }
 select.psel.blue { border-color: #5cc8ff88; background-image: linear-gradient(45deg, transparent 50%, var(--friendly) 50%), linear-gradient(135deg, var(--friendly) 50%, transparent 50%); }
 select.psel:not(.set) { color: var(--muted); }
@@ -101,25 +103,40 @@ select.psel:not(.set) { color: var(--muted); }
 select { width: 100%; min-height: 50px; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0 14px; font-size: 16px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; }
 .check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--accent); }
-.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; background: #263049; color: #c9d2e8; white-space: nowrap; }
+.pill { display: inline-block; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 900; background: #263049; color: #c9d2e8; white-space: nowrap; }
 .pill.live { background: #ff2d5522; color: var(--down); }
 .pill.pending { background: #ff9f4322; color: #ff9f43; }
 .pill.done { background: #2fe38a22; color: var(--up); }
 .pill.ref { background: #ffcc4d22; color: var(--gold); }
 .pill.friendly { background: #5cc8ff22; color: var(--friendly); }
-.live-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--live); color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; padding: 4px 10px; border-radius: 999px; box-shadow: 0 0 18px #ff2d5588; }
+.live-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--live); color: #fff; font-size: 12px; font-weight: 900; padding: 4px 10px; border-radius: 999px; box-shadow: 0 0 18px #ff2d5588; }
 .live-badge i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { opacity: .2; } }
 .match { padding: 12px 0; border-top: 1px solid var(--line); }
 .match .vs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .match .names { flex: 1; font-weight: 800; min-width: 150px; }
 .match .score, .score { font-family: var(--mono); font-weight: 800; color: var(--accent); }
-.setrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
-.setrow input { width: 76px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 22px; }
-.ttype { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; border-radius: 8px; padding: 4px 9px; margin: 2px 0 6px; }
+.setrow, .sethead { display: grid; grid-template-columns: 1fr 58px 1fr; align-items: center; gap: 8px; margin-bottom: 10px; text-align: center; }
+.sethead { margin: 6px 0; font-weight: 800; font-size: 15px; }
+.sethead span { min-width: 0; overflow-wrap: anywhere; }
+.setrow span { color: var(--muted); font-size: 14px; font-weight: 700; }
+.setrow input { width: 100%; min-width: 0; min-height: 60px; padding: 0; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 30px; border-color: #33405f; }
+.setrow input.w { color: var(--accent); border-color: #5d7d1f; }
+.setrow input.x { color: var(--muted); }
+.sethint { background: #111a2e; border-radius: 12px; padding: 10px 12px; margin: 2px 0 12px; font-size: 14px; line-height: 1.4; color: #c4cde4; }
+.sethint b { color: var(--text); }
+.score-res { text-align: center; font-weight: 800; font-size: 16px; margin: 8px 0 10px; }
+.score-res b { color: var(--accent); } .score-res.lost b { color: var(--down); }
+.sendbar .error { margin: 0 0 8px; text-align: center; } .sendbar .error:empty { display: none; }
+.sendbar.fix { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: #0b1120; border-top: 1px solid var(--line); padding: 10px 16px max(14px, env(safe-area-inset-bottom)); }
+.sendbar.fix .score-res { margin-top: 0; }
+.sendbar.fix .btn { font-size: 17px; }
+body.has-nav:has(.sendbar.fix) { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body:has(.sendbar.fix) nav.bottom { display: none; }
+.ttype { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 8px; padding: 4px 9px; margin: 2px 0 6px; }
 .ttype.pools { background: #13304f; color: #6cc4ff; } .ttype.poolsko { background: #3a3010; color: #ffcf4a; } .ttype.elim { background: #3d1420; color: #ff6b88; }
 .sub.tour-head.cur { color: var(--accent); }
-.sub { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 4px; font-weight: 800; }
+.sub { color: var(--muted); font-size: 14px; margin: 18px 0 6px; font-weight: 700; }
 a.rcard { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 12px 14px; margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--text); text-decoration: none; }
 a.rcard .rnames { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
 a.rcard .rnames b { font-size: 16px; font-weight: 900; overflow-wrap: anywhere; }
@@ -130,10 +147,10 @@ a.tcard { display: flex; justify-content: space-between; align-items: center; ga
 .btn + .btn { margin-top: 8px; }
 a.btn { text-align: center; text-decoration: none; line-height: 50px; }
 a.btn.small { display: inline-block; line-height: 44px; }
-a.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+a.back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; font-weight: 800; font-size: 16px; }
 a.tcard.hl { border-left: 3px solid var(--accent); padding-left: 10px; }
 .tbl { width: 100%; border-collapse: collapse; }
-.tbl th { color: #56627f; font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; text-align: left; padding: 6px 4px; font-weight: 800; }
+.tbl th { color: #56627f; font-size: 12px; text-align: left; padding: 6px 4px; font-weight: 800; }
 .tbl td { padding: 11px 4px; border-top: 1px solid #141c2e; font-weight: 700; }
 .tbl td.num, .tbl th.num { text-align: center; font-family: var(--mono); }
 .tbl td.v { color: var(--up); } .tbl td.l { color: var(--down); }
@@ -143,24 +160,22 @@ a.tcard.hl { border-left: 3px solid var(--accent); padding-left: 10px; }
 .tbl a { color: inherit; text-decoration: none; }
 .up { color: var(--up); font-weight: 800; }
 .down { color: var(--down); font-weight: 800; }
-.delta { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+.delta { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
 .delta.up { background: #2fe38a22; } .delta.down { background: #ff2d5522; }
 a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-weight: 800; }
-.big { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.big .pn { flex: 1; font-weight: 900; text-transform: uppercase; font-size: 15px; text-align: center; }
-.big .sc { font-family: var(--mono); font-size: 46px; font-weight: 800; letter-spacing: -2px; color: var(--text); }
-.big .sc.dim { color: var(--muted); font-size: 20px; letter-spacing: 2px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 8px; }
 .chip { font-family: var(--mono); background: #0a101d; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 700; font-size: 13px; }
 .chip.w { border-color: var(--accent); color: var(--accent); }
 .slot { background: #0a1020; border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px; margin: 8px 0; }
 .bracket .steps { display: flex; gap: 4px; margin-bottom: 10px; }
-.bracket .steps span { flex: 1; text-align: center; font-size: 10px; font-weight: 900; padding: 7px 2px; border-radius: 9px; background: #1c2740; color: var(--muted); text-transform: uppercase; }
+.bracket .steps span { flex: 1; text-align: center; font-size: 12px; font-weight: 900; padding: 7px 2px; border-radius: 9px; background: #1c2740; color: var(--muted); }
 .bracket .steps span.d { background: #2fe38a22; color: var(--up); } .bracket .steps span.on { background: var(--accent); color: #070b14; }
 .tree-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px 6px; }
+.tree-scroll.more { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.bracket { padding: 14px 10px; }
 .tree { display: flex; min-width: min-content; }
-.tree .rd { display: flex; flex-direction: column; min-width: 112px; flex: 1; }
-.tree .rd-t, .third-box .rd-t { font-size: 9px; font-weight: 900; letter-spacing: 1.2px; color: var(--muted); text-align: center; text-transform: uppercase; margin-bottom: 6px; }
+.tree .rd { display: flex; flex-direction: column; min-width: 104px; flex: 1; }
+.tree .rd-t, .third-box .rd-t { font-size: 12px; font-weight: 900; color: var(--muted); text-align: center; margin-bottom: 6px; }
 .tree .rd.last .rd-t { color: var(--gold); } .rd-t.bronze { color: var(--bronze) !important; }
 .tree .rd-b { flex: 1; display: flex; flex-direction: column; }
 .tree .pr { flex: 1; display: flex; flex-direction: column; position: relative; }
@@ -177,24 +192,80 @@ a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(
 .slot.final { border-color: #6b5418; background: linear-gradient(150deg, #2a2208, #0a1020); }
 .slot.third { border-color: #5a3a1e; background: linear-gradient(150deg, #2a1708, #0a1020); }
 .slot.bye { opacity: .5; }
-.slot .lv { font-size: 9px; font-weight: 900; color: var(--live); letter-spacing: 1px; }
+.slot .lv { font-size: 12px; font-weight: 900; color: var(--live); }
 .third-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #5a3a1e; }
 .slot.live { border-color: var(--live); box-shadow: 0 0 16px #ff2d5533; }
 .bl { display: flex; justify-content: space-between; min-height: 34px; align-items: center; font-weight: 700; color: #56627f; }
 .bl + .bl { border-top: 1px solid #1a2336; }
 .bl.w { color: var(--text); font-weight: 900; } .bl.w .score { color: var(--accent); }
-nav.bottom { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; background: rgba(14, 20, 36, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid #263049; border-radius: 24px; z-index: 10; box-shadow: 0 10px 30px #000a; }
-nav.bottom a { flex: 1; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #6b7896; text-decoration: none; font-weight: 700; font-size: 10px; }
-nav.bottom a i { font-style: normal; font-size: 19px; line-height: 1; }
+nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #0b1120; border-top: 1px solid var(--line); z-index: 10; padding: 4px 6px max(8px, env(safe-area-inset-bottom)); }
+nav.bottom a { flex: 1; min-width: 0; min-height: 56px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: 12px; }
+nav.bottom svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 nav.bottom a.on { color: var(--accent); }
-nav.bottom a.on i { text-shadow: 0 0 12px var(--accent); }
-body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.has-nav { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+/* v2.0 : la table vue de dessus (prochain match, saisie, écran de match) */
+.ttable { position: relative; display: flex; border: 2px solid #e9f0dc; border-radius: 10px; background: linear-gradient(90deg, #1f3a0d 0 50%, #16290a 50%); margin: 18px 0 16px; }
+.ttable::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid #e9f0dc40; }
+.ttable::after { content: ''; position: absolute; left: 50%; top: -9px; bottom: -9px; width: 4px; margin-left: -2px; border-radius: 3px; background: #f4f8ea; }
+.tt-half { flex: 1; min-width: 0; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 10px; }
+.tt-half .av { width: 50px; height: 50px; font-size: 17px; margin-bottom: 7px; }
+.tt-half b { max-width: 100%; font-size: 18px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
+.tt-half small { max-width: 100%; font-size: 13px; font-weight: 600; color: #c5d6a8; overflow-wrap: anywhere; }
+.tt-half b, .tt-half small { background: #1a310b; padding: 0 5px; }
+.tt-cup { position: absolute; top: 8px; right: 10px; font-size: 20px; }
+.tt-n { font-family: var(--mono); font-size: 46px; font-weight: 800; line-height: 1.05; margin-top: 4px; }
+.tt-half.win .tt-n { color: var(--accent); } .tt-half.lose .tt-n { color: #a9b98e; }
+.mline { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bk { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.dots { flex: none; width: 44px; height: 44px; border: 1px solid #33405f; border-radius: 12px; background: transparent; color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer; }
+.lrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); text-decoration: none; font: inherit; font-size: 16px; font-weight: 800; text-align: left; cursor: pointer; }
+.lrow small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 1px; }
+.lrow > span:first-of-type { min-width: 0; }
+.lrow .end { margin-left: auto; flex: none; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
+.lrow .live-sc { font-size: 20px; color: var(--text); gap: 2px; } .lrow .live-sc span { font-size: 18px; }
+.chev { color: var(--muted); font-size: 20px; line-height: 1; }
+.rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--live); box-shadow: 0 0 10px var(--live); flex: none; }
+.conf { background: var(--card); border: 1px solid #33405f; border-radius: 18px; padding: 12px 14px; margin: 12px 0; }
+.conf .error:empty { display: none; }
+.conf .t { display: flex; align-items: center; gap: 11px; font-weight: 800; font-size: 16px; line-height: 1.3; }
+.conf .t small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+.conf .t .av { width: 38px; height: 38px; font-size: 13px; }
+.conf .b { display: flex; gap: 8px; margin-top: 11px; } .conf .b .btn { flex: 1; margin: 0; min-height: 46px; }
+.btn.line { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+#next-match { margin-top: 16px; }
+#next-match .ttable { margin: 14px 0; }
+/* Match à jouer : les 2 noms à gauche, les actions à droite */
+.match.trow { padding: 10px 0; border: 0; border-top: 1px solid var(--line); }
+.match.trow .tr-line { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+.match.trow .tr-n { flex: 1; min-width: 0; }
+.match.trow .tr-n > .tn { display: block; line-height: 1.45; font-size: 14px; color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match.trow .tr-n b { font-size: 16px; font-weight: 800; color: var(--text); }
+.match.trow.mine .tr-n { border-left: 3px solid var(--accent); padding-left: 9px; }
+.match.trow .tr-sc { font-family: var(--mono); font-weight: 800; font-size: 17px; line-height: 1.35; text-align: right; }
+.match.trow .tr-b { flex: none; display: flex; gap: 6px; align-items: center; }
+.match.trow .tr-b .btn { margin: 0; min-height: 46px; line-height: 1; display: inline-flex; align-items: center; padding: 0 14px; font-size: 14px; }
+.match.trow.is-live { background: #2a0d1a; border: 1px solid #7a1f3a; border-radius: 16px; padding: 12px; margin: 0 0 8px; }
+.match.trow.is-live .live-pill { margin-bottom: 4px; }
+.match.trow form { margin-top: 10px; }
+.mlist h2 { font-size: 20px; font-weight: 900; margin: 16px 0 4px; }
+.fpills { display: flex; gap: 8px; margin: 12px 0 4px; }
+.fpills button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+.fpills button.on { border-color: var(--accent); color: var(--accent); }
+.fpills + .mlist > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.btn.soft { background: #1e2a10; color: var(--accent); border: 1px solid #5d7d1f; }
+.btn.red { background: var(--live); color: #fff; }
+.mextra { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.mextra .btn { margin: 0; flex: 1 1 auto; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.fmt-note { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+#t-format-field .pills { flex-direction: column; }
+#t-format-field .pill-opt span { flex-direction: column; align-items: flex-start; padding: 8px 14px; min-height: 54px; }
+body:has(#match-screen) > header, body:has(#admin-detail) > header { display: none; }
 /* Composants v1.1 */
 .hero { position: relative; overflow: hidden; border-radius: 24px; padding: 16px; margin: 12px 0; background: linear-gradient(160deg, #16260a 0%, #0c1424 55%, #0a0f1c 100%); border: 1px solid #33481a; }
 .hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(#c6ff3d33, transparent 70%); pointer-events: none; }
 .hero > * { position: relative; z-index: 1; }
 .hero .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hero h2 { margin: 10px 0 2px; font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: -.3px; }
+.hero h2 { margin: 10px 0 2px; font-size: 22px; font-weight: 900; letter-spacing: -.3px; }
 .prog { display: flex; gap: 3px; margin-top: 10px; }
 .prog i { flex: 1; min-width: 0; height: 5px; border-radius: 3px; background: #1c2740; }
 .prog i.d { background: var(--accent); }
@@ -214,10 +285,10 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .mcard.alert { border-color: #ff9f4366; }
 .mcard.ref { border-color: #ffcc4d55; }
 .mcard.friendly { border-color: #5cc8ff55; }
-.vsx { color: #56627f; font-weight: 900; font-size: 11px; letter-spacing: 1px; }
+.vsx { color: #56627f; font-weight: 900; font-size: 12px; }
 .stats { display: flex; justify-content: space-around; text-align: center; }
 .stats .n { font-size: 22px; font-weight: 900; font-family: var(--mono); }
-.stats .k { font-size: 10px; color: var(--muted); }
+.stats .k { font-size: 12px; color: var(--muted); }
 .champ { position: relative; overflow: hidden; border-radius: 24px; padding: 18px 16px 16px; margin: 12px 0; background: linear-gradient(150deg, #2a2208 0%, #120f06 45%, #070b14 100%); border: 1px solid #6b5418; }
 .champ::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(#ffe27a, #b8860b); }
 .champ .ghost-n { position: absolute; right: -6px; top: -30px; font-size: 150px; font-weight: 900; color: #ffcc4d10; line-height: 1; }
@@ -229,9 +300,6 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .place .bar { height: 3px; border-radius: 2px; margin-bottom: 10px; }
 .place .n { position: absolute; right: 8px; top: -8px; font-size: 64px; font-weight: 900; line-height: 1; opacity: .1; }
 .place b { display: block; font-size: 16px; margin-top: 6px; }
-.seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 3px; margin: 10px 0; }
-.seg button { flex: 1; min-height: 40px; border: 0; background: transparent; color: var(--muted); font-weight: 800; font-size: 12px; border-radius: 11px; cursor: pointer; }
-.seg button.on { background: var(--accent); color: #070b14; }
 .opts { display: flex; gap: 6px; }
 .opts button { flex: 1; min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer; }
 .opts button.on { border: 2px solid var(--accent); color: var(--accent); background: #c6ff3d14; }
@@ -251,7 +319,7 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .demo { width: 100%; height: auto; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .demo .dt { fill: var(--text); font-weight: 900; font-style: italic; text-anchor: middle; font-size: 14px; }
 .demo .t-big { font-size: 34px; fill: var(--accent); }
-.demo .t-sm { font-size: 11px; fill: var(--muted); font-weight: 700; font-style: normal; }
+.demo .t-sm { font-size: 12px; fill: var(--muted); font-weight: 700; font-style: normal; }
 .demo .t-ok { fill: var(--accent); font-size: 12px; }
 .demo .ball { fill: #fff; }
 .demo .tab { fill: var(--accent); }
@@ -362,7 +430,7 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .sb-row .av { width: 30px; height: 30px; font-size: 11px; flex: none; }
 .av.tbd { background: #1b2740 !important; color: var(--muted) !important; display: grid; place-items: center; border-radius: 50%; font-weight: 900; }
 .sb-n { flex: 1; min-width: 0; font-weight: 800; font-size: 15px; line-height: 1.15; overflow-wrap: anywhere; }
-.sb-n small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); }
+.sb-n small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
 .sb-row.l .sb-n { color: var(--muted); font-weight: 700; }
 .sb-row.w .sb-n { color: var(--text); font-weight: 900; }
 .sb-row.w .sb-n small { color: #c9d2e8; }
@@ -378,14 +446,13 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .chip-m { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .chip-m.live { color: var(--live); border-color: #ff2d5555; }
 .chip-m.fin { color: var(--up); border-color: #2fe38a55; }
-.tag-admin { background: var(--live); color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 9px; letter-spacing: 1px; }
+.tag-admin { background: var(--live); color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 12px; }
 .kicker .back { color: var(--muted); text-decoration: none; }
 #progress-text { font-size: 12px; margin: 4px 0 10px; }
 #tournament-section .prog { margin-top: 8px; }
 #tournament-section .prog i { height: 6px; }
-#tournament-section #close-tournament { margin-bottom: 14px; color: var(--down); border-color: #ff5c7a55; }
 /* v1.4 : score en direct */
-.live-pill { display: inline-flex; align-items: center; gap: 6px; background: #ff2d5522; color: var(--live); font-weight: 900; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.live-pill { display: inline-flex; align-items: center; gap: 6px; background: #ff2d5522; color: var(--live); font-weight: 900; font-size: 12px; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 .live-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); animation: livepulse 1.2s infinite; }
 @keyframes livepulse { 0% { box-shadow: 0 0 0 0 #ff2d5588; } 70% { box-shadow: 0 0 0 7px #ff2d5500; } 100% { box-shadow: 0 0 0 0 #ff2d5500; } }
 @media (prefers-reduced-motion: reduce) { .live-pill i { animation: none; } }
@@ -402,26 +469,8 @@ body.has-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .center { text-align: center; }
 .small { font-size: 12px; }
 a.plain { display: block; color: inherit; text-decoration: none; }
-#live-screen .top-live { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-#live-screen .sets-line { font-weight: 800; color: var(--muted); }
-#live-screen .sets-line b { color: var(--text); font-family: var(--mono); font-size: 18px; }
-#live-screen .chips { margin: 8px 0 12px; }
 .chip.cur { color: var(--live); border-color: #ff2d5566; }
 .chip.w { color: var(--accent); }
-#live-screen .half { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 14px; text-align: center; margin-bottom: 10px; }
-#live-screen .half.serving { border: 2px solid var(--accent); background: linear-gradient(160deg, #1d2b0c, var(--card)); }
-#live-screen .half .sv { position: absolute; top: 12px; right: 14px; font-size: 11px; font-weight: 900; color: var(--gold); }
-#live-screen .half .nm { font-weight: 900; font-size: 17px; }
-#live-screen .half .nm small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; }
-#live-screen .pts { font-family: var(--mono); font-size: 80px; font-weight: 900; line-height: 1; margin: 6px 0 10px; }
-#live-screen .half.serving .pts { color: var(--accent); }
-#live-screen .pm { display: flex; gap: 8px; }
-#live-screen .minus { flex: none; width: 72px; min-height: 64px; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--down); font-size: 20px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
-#live-screen .minus:disabled { opacity: .3; }
-#live-screen .plus { flex: 1; min-width: 0; min-height: 64px; border: 0; border-radius: 16px; background: #1b2740; color: var(--text); font-size: 18px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
-#live-screen .half.serving .plus { background: var(--accent); color: #070b14; }
-#live-screen .plus:active { transform: scale(.98); }
-#live-screen .plus:disabled { opacity: .35; }
 /* v1.8 : écran Joueurs de l'admin */
 #players-section .ptools { display: flex; gap: 8px; margin: 4px 0 8px; }
 #players-section .ptools input { flex: 1; min-width: 0; min-height: 44px; }
@@ -430,10 +479,9 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .prow.off { opacity: .5; }
 .prow .pname { flex: 1; min-width: 0; line-height: 1.15; }
 .prow .pname b { font-size: 15px; }
-.prow .pname small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
-.tag { display: inline-block; font-size: 10px; font-weight: 800; border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; text-transform: uppercase; }
+.prow .pname small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; }
+.tag { display: inline-block; font-size: 12px; font-weight: 800; border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
 .tag.ref { background: #3a3010; color: var(--gold); } .tag.off { background: #2a2f40; color: var(--muted); }
-.prow .dots { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1b2740; color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer; }
 .sheet-bg { position: fixed; inset: 0; background: #000a; z-index: 30; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 85vh; overflow-y: auto; background: var(--card); border-top: 1px solid var(--line);
   border-radius: 24px 24px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px #000a; max-width: 560px; margin: 0 auto; }
@@ -451,8 +499,8 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 @keyframes toss { from { transform: rotateY(720deg) scale(.6); } to { transform: none; } }
 #live-setup .toss-res { font-size: 20px; font-weight: 800; margin: 6px 0; } #live-setup .toss-res b { color: var(--accent); }
 .toss-table { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
-.toss-table .side { flex: 1; min-height: 66px; border-radius: 10px; background: #1a5c9e; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
-.toss-table .side b { font-size: 16px; text-transform: none; letter-spacing: 0; margin-top: 4px; }
+.toss-table .side { flex: 1; min-height: 66px; border-radius: 10px; background: #1a5c9e; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; }
+.toss-table .side b { font-size: 16px; letter-spacing: 0; margin-top: 4px; }
 .toss-table .net { width: 4px; height: 80px; background: #fff; border-radius: 2px; }
 #live-setup .row2 { display: flex; gap: 8px; } #live-setup .row2 .btn { flex: 1; }
 .fbadge { display: inline-block; margin: 4px 6px 4px 0; padding: 3px 10px; border-radius: 999px; background: #14304a; color: #5ab4ff; font-size: 12px; font-weight: 800; }
@@ -461,7 +509,7 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .side-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 15, .82); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .side-box { background: #2a2410; border: 2px solid var(--gold); border-radius: 22px; padding: 22px 20px; text-align: center; width: 100%; max-width: 380px; box-shadow: 0 0 40px #f5c54255; }
 .side-ico { font-size: 44px; color: var(--gold); line-height: 1; }
-.side-title { font-size: 26px; font-weight: 900; color: var(--gold); text-transform: uppercase; margin: 8px 0 4px; }
+.side-title { font-size: 26px; font-weight: 900; color: var(--gold); margin: 8px 0 4px; }
 .side-box p { color: var(--text); margin: 0 0 6px; }
 .side-box .side-why { font-weight: 900; font-size: 18px; }
 .side-box .side-note { color: var(--gold); font-size: 14px; margin-top: 8px; }
@@ -469,19 +517,49 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .btn.gold-fill { background: var(--gold); color: #1a1400; border: 0; box-shadow: none; min-height: 52px; font-size: 17px; }
 @media (orientation: landscape) and (max-height: 540px) { .side-box { padding: 14px 18px; } .side-ico { font-size: 30px; } .side-title { font-size: 22px; } .side-box p { margin-bottom: 2px; } .side-box .side-note { font-size: 12px; margin-top: 4px; } .side-box .btn { margin-top: 6px; min-height: 44px; } }
 .side-banner { background: #3a3010; color: var(--gold); border-radius: 14px; padding: 12px; text-align: center; font-weight: 900; margin-bottom: 10px; }
-/* v1.7 : téléphone à l'horizontale → gauche / droite comme sur la table */
-@media (orientation: landscape) and (max-height: 540px) {
-  #live-screen .halves { display: flex; gap: 10px; }
-  #live-screen .halves .half { flex: 1; margin: 0; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-  #live-screen .halves .pts { font-size: 96px; margin: 2px 0 6px; }
-  #live-screen .halves .plus { display: none; }
-  #live-screen .halves .pm { justify-content: flex-end; }
-  #live-screen .halves .minus { min-height: 44px; width: 60px; }
-  #live-screen .chips, #live-screen > p.muted { display: none; }
-  #live-screen .live-actions { margin-top: 8px; }
-  #live-screen .side-banner { padding: 6px; margin-bottom: 6px; }
-  #live-screen .sets-line { margin-top: -4px; }
-  body:has(#live-screen .halves) > header, body:has(#live-screen .halves) nav.bottom, body:has(#live-screen .halves) .credit { display: none; }
+/* v2.0 : direct en plein écran. La table occupe l'écran, une moitié par joueur ; toucher une moitié = +1.
+   .ls = à l'horizontale (téléphone tourné, ou bouton « Tourner » : .rot fait pivoter l'écran sans dépendre du verrou de rotation). */
+#live-screen.full { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; gap: 14px; background: var(--bg);
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); overflow: hidden; }
+body:has(#live-screen.full) { overflow: hidden; }
+body:has(#live-screen.full) > header, body:has(#live-screen.full) nav.bottom, body:has(#live-screen.full) .credit { display: none; }
+#live-screen .top-live { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+#live-screen .top-live .btn, .live-actions .btn { margin: 0; padding: 0 12px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+#live-screen .top-live .btn:first-child { justify-self: start; } #live-screen #live-rot { justify-self: end; }
+#live-screen .sets-line { text-align: center; font-weight: 900; font-size: 18px; line-height: 1.15; }
+#live-screen .sets-line small { display: block; font-size: 13px; font-weight: 700; color: var(--muted); }
+#live-screen .halves { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border: 2px solid #e9f0dc; border-radius: 12px; }
+#live-screen .halves::after { content: ''; position: absolute; left: -9px; right: -9px; top: 50%; height: 5px; margin-top: -2px; border-radius: 3px; background: #f4f8ea; }
+#live-screen .half { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #132208; border-radius: 9px; user-select: none; -webkit-user-select: none; }
+#live-screen .half.serving { background: #27480f; }
+#live-screen .half .nm { font-weight: 900; font-size: 24px; line-height: 1.1; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#live-screen .pts { font-family: var(--mono); font-size: min(42vw, 22vh); font-weight: 800; line-height: 1; letter-spacing: -4px; padding-right: 4px; }
+#live-screen .half.serving .pts { color: var(--accent); }
+#live-screen .half .nm, #live-screen .pts, #live-screen .sv { position: relative; z-index: 1; pointer-events: none; }
+#live-screen .half .sv { position: absolute; left: 12px; top: 12px; font-size: 14px; font-weight: 900; color: #0a0f1c; background: var(--gold); border-radius: 999px; padding: 4px 11px; }
+#live-screen .plus { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 9px; background: transparent; color: #d5e3bd; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#live-screen .plus span { position: absolute; left: 14px; bottom: 14px; font-size: 13px; font-weight: 700; }
+#live-screen .plus:active { background: #ffffff1c; }
+#live-screen .plus:disabled span { visibility: hidden; }
+#live-screen .plus:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; }
+#live-screen .minus { position: absolute; right: 12px; bottom: 12px; z-index: 2; width: 60px; height: 50px; border: 1px solid #ffffff3d; border-radius: 13px; background: #0006; color: var(--text); font-size: 20px; font-weight: 900; cursor: pointer; touch-action: manipulation; }
+#live-screen .minus:disabled { opacity: .3; }
+#live-screen .live-actions .btn { min-height: 52px; font-size: 15px; }
+#live-screen #live-over { margin: 0; } #live-screen.full .error { margin: 0; } #live-screen .error:empty { display: none; }
+/* match terminé : le vainqueur prend la place de la table */
+#live-screen.over .halves, #live-screen.over #live-flip { display: none; }
+#live-screen.over #live-over { margin: auto 0; }
+#live-screen.ls { gap: 10px; padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+#live-screen.ls .halves { flex-direction: row; }
+#live-screen.ls .half .sv { top: auto; bottom: 14px; } #live-screen.ls .half.serving .plus span { visibility: hidden; }
+#live-screen.ls .halves::after { left: 50%; right: auto; top: -7px; bottom: -7px; width: 5px; height: auto; margin: 0 0 0 -2px; }
+#live-screen.ls .pts { font-size: min(24vw, 44vh); }
+#live-screen.ls .live-actions .btn { min-height: 44px; }
+@media (orientation: landscape) { #live-screen #live-rot { visibility: hidden; } }
+@media (orientation: portrait) {
+  #live-screen.full.rot { inset: auto; top: 0; left: 100vw; width: 100vh; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0;
+    padding: 8px calc(16px + env(safe-area-inset-bottom)) 8px calc(16px + env(safe-area-inset-top)); }
+  #live-screen.full.rot .pts { font-size: min(24vh, 44vw); }
 }
 .live-actions .btn { flex: 1; }
 .danger-t { color: var(--down) !important; }
@@ -491,28 +569,30 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .tbl.fit { table-layout: fixed; }
 .tbl.fit th:first-child, .tbl.fit td:first-child { width: 30px; padding-left: 0; padding-right: 0; }
 .tbl.fit th.num:not(:first-child), .tbl.fit td.num:not(:first-child) { width: 30px; padding-left: 2px; padding-right: 2px; }
-.tbl.gen th:nth-child(5), .tbl.gen td:nth-child(5) { width: 44px; }
-.tbl.gen th:nth-child(6), .tbl.gen td:nth-child(6) { width: 46px; }
+.tbl.fit.gen th:nth-child(3), .tbl.fit.gen td:nth-child(3), .tbl.fit.gen th:nth-child(4), .tbl.fit.gen td:nth-child(4) { width: 22px; }
+.tbl.fit.gen th:nth-child(5), .tbl.fit.gen td:nth-child(5) { width: 38px; }
+.tbl.fit.gen th:nth-child(6), .tbl.fit.gen td:nth-child(6) { width: 45px; padding-left: 4px; text-align: right; }
+.tbl.gen .who { font-size: 15px; }
 .tbl.fit .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tbl.fit .who .av { width: 32px; height: 32px; font-size: 11px; flex: none; }
 .nm2 { display: block; min-width: 0; line-height: 1.15; }
 .nm2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .form { display: flex; gap: 3px; margin-top: 3px; }
-.form i { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; font-weight: 900; }
+.form i { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; font-weight: 900; }
 .form i.v { background: #2fe38a26; color: var(--up); } .form i.d { background: #ff5c7a26; color: var(--down); }
 .form.sm i { width: 9px; height: 9px; border-radius: 2px; } .form.sm i.v { background: var(--up); } .form.sm i.d { background: var(--down); }
-.notif { position: fixed; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 50; display: flex; gap: 10px; align-items: center;
+.notif { position: fixed; left: 10px; right: 10px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 50; display: flex; gap: 10px; align-items: center;
   background: rgba(40, 46, 66, .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid #39425f; border-radius: 20px; padding: 10px 8px 10px 12px;
   box-shadow: 0 10px 30px #000a; color: var(--text); text-decoration: none; animation: drop .25s ease-out; max-width: 520px; margin: 0 auto; }
 .notif .ic { width: 38px; height: 38px; border-radius: 10px; background: #1a2a0a; border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; }
 .notif .tx { flex: 1; min-width: 0; } .notif .tx b { display: block; font-size: 14px; } .notif .tx small { display: block; color: #c9d2e8; font-size: 12px; }
 .notif .x { width: 44px; height: 44px; border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; flex: none; }
-@keyframes drop { from { transform: translateY(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes drop { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .notif { animation: none; } }
-.todo-tiles { display: flex; gap: 8px; } .todo-t { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 6px; text-align: center; color: var(--text); text-decoration: none; min-height: 44px; }
-.todo-t b { display: block; font-size: 26px; font-weight: 900; } .todo-t span { font-size: 10px; color: var(--muted); font-weight: 700; }
+.todo-tiles { display: flex; gap: 8px; margin-bottom: 12px; } .todo-t { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 6px; text-align: center; color: var(--text); text-decoration: none; min-height: 44px; }
+.todo-t b { display: block; font-size: 26px; font-weight: 900; } .todo-t span { font-size: 12px; color: var(--muted); font-weight: 700; }
 .st-row, .st-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; gap: 8px; }
-.st-head { border: 0; padding: 0 0 2px; font-size: 11px; color: var(--muted); }
+.st-head { border: 0; padding: 0 0 2px; font-size: 12px; color: var(--muted); }
 .dual { display: flex; align-items: center; gap: 8px; width: 170px; flex: none; } .dual .h2h-bar { flex: 1; width: auto; }
 .dual b { width: 42px; text-align: center; font-family: var(--mono); font-size: 12px; } .st-head .dual b { font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .moment { background: #ffcc4d10; border: 1px solid #ffcc4d44; border-radius: 14px; padding: 10px 12px; margin: 10px 0 6px; font-size: 14px; }
@@ -526,12 +606,12 @@ a.plain { display: block; color: inherit; text-decoration: none; }
 .h2h-row .nm { flex: 1; min-width: 0; } .h2h-row .rec { font-family: var(--mono); }
 .badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
 .bd { background: #0a1020; border: 1px solid var(--line); border-radius: 14px; text-align: center; padding: 8px 2px; }
-.bd b { display: block; font-size: 22px; } .bd span { font-size: 9px; font-weight: 800; color: var(--muted); }
+.bd b { display: block; font-size: 22px; } .bd span { font-size: 12px; font-weight: 800; color: var(--muted); }
 .bd.on { border-color: #ffcc4d66; background: #ffcc4d10; } .bd.on span { color: var(--gold); }
 .bd.off { opacity: .35; filter: grayscale(1); }
-.nm2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--muted); }
+.nm2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--muted); }
 .tbl.fit td.rk { font-size: 16px; }
-.tbl.gen .delta { font-size: 11px; padding: 2px 4px; white-space: nowrap; }
+.tbl.gen .delta { font-size: 12px; padding: 2px 4px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1115,8 +1195,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '1.12';
-const APP_DATE = '20/12/2026';
+const APP_VERSION = '2.0';
+const APP_DATE = '24/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -1791,6 +1871,42 @@ try {
       lv ? h('span', { class: 'sr-only live-score' }, 'En direct ' + lv.cur.a + '-' + lv.cur.b) : null);
   };
   const liveBadge = () => h('span', { class: 'live-pill' }, h('i'), 'En direct');
+  // v2.0 : « 24 déc. » (l'année seulement si ce n'est pas l'année en cours).
+  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const frDate = (iso) => {
+    const [y, m, d] = String(iso || '').split('-').map(Number);
+    if (!y || !MOIS[m - 1] || !d) return String(iso || '');
+    return (d === 1 ? '1er' : d) + '\u00a0' + MOIS[m - 1] + (y === new Date().getFullYear() ? '' : '\u00a0' + y);
+  };
+  // La table vue de dessus : un joueur par moitié, filet au milieu. x : { pid, name, me, n (sets), win, lose }
+  const tableTop = (l, r) => h('div', { class: 'ttable' }, ...[l, r].map((x) => {
+    const [f, rest] = x.pid ? splitName(x.name) : ['À déterminer', ''];
+    return h('div', { class: 'tt-half' + (x.win ? ' win' : '') + (x.lose ? ' lose' : '') },
+      x.pid ? avatar(x.pid, x.name) : h('span', { class: 'av tbd', 'aria-hidden': 'true' }, '?'),
+      h('b', null, x.me ? 'Toi' : f), x.win ? h('span', { class: 'tt-cup', role: 'img', 'aria-label': 'Gagnant' }, '🏆') : null, x.me || rest ? h('small', null, x.me ? f : rest) : null,
+      x.n == null ? null : h('span', { class: 'tt-n' }, String(x.n)));
+  }));
+  // Match à jouer : les 2 noms à gauche (prénom en gros), ce qu'on peut faire à droite.
+  const todoRow = (m, nm, right, extra, before, after) => {
+    const name = (pid) => { const [f, rest] = pid ? splitName(nm(pid)) : ['À déterminer', '']; return h('span', { class: 'tn' }, h('b', null, f), rest ? ' ' + rest : ''); };
+    return h('div', { class: 'match trow' + (extra || ''), 'data-match': m.id },
+      h('div', { class: 'tr-line' }, h('div', { class: 'tr-n' }, before || null, name(m.p1), name(m.p2), after || null), ...[].concat(right).filter(Boolean)));
+  };
+  const chev = () => h('span', { class: 'chev', 'aria-hidden': 'true' }, '›');
+  // Menu en bas de l'écran (compte, options d'un tournoi) : se ferme en touchant le fond, avec Échap ou en changeant d'écran.
+  let closeMenu = () => {};
+  const openMenu = (id, title, items) => {
+    closeMenu();
+    const esc = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+    const box = h('div', null, h('div', { class: 'sheet-bg', onclick: () => closeMenu() }),
+      h('div', { class: 'sheet', id, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sh-grab' }), h('div', { class: 'sh-title' }, title), ...items.filter(Boolean),
+        h('button', { type: 'button', class: 'btn ghost', style: 'margin-top:10px', onclick: () => closeMenu() }, 'Fermer')));
+    closeMenu = () => { box.remove(); document.removeEventListener('keydown', esc); closeMenu = () => {}; };
+    document.addEventListener('keydown', esc);
+    document.body.append(box);
+  };
+  const menuLink = (label, href, id) => h('a', { class: 'sh-item', href, id, onclick: () => closeMenu() }, h('span', null, label), chev());
+  const menuButton = (label, id, danger) => h('button', { type: 'button', class: 'sh-item' + (danger ? ' danger-t' : ''), id }, label);
   const matchCard = (m, nm, foot, extra, t) => {
     const live = L.isLive(m);
     return h('div', { class: 'match mx' + (m.status === 'done' && !m.bye ? ' done' : '') + (live ? ' is-live' : '') + (extra || ''), 'data-match': m.id },
@@ -1864,7 +1980,6 @@ try {
     sel.addEventListener('change', () => onPick(sel.value));
     return sel;
   };
-  const titleH = (kicker, a, b) => [h('div', { class: 'kicker' }, kicker), h('div', { class: 'title' }, a + ' ', h('b', null, b))];
   const progressBar = (done, total) => h('div', { class: 'prog', 'aria-label': done + ' matchs joués sur ' + total },
     Array.from({ length: Math.min(total, 40) }, (_, i) => h('i', { class: i < Math.round(done * Math.min(total, 40) / Math.max(total, 1)) ? 'd' : null })));
 
@@ -1900,7 +2015,7 @@ try {
       autocomplete: 'current-password', required: true });
     const [wrap, hint, keys] = UI.pinPad(pin);
     const form = h('form', { class: 'card', id: 'login-form' },
-      h('div', { class: 'kicker' }, 'Espace joueur'), h('div', { class: 'title' }, 'Connexion ', h('b', null, 'joueur')),
+      h('div', { class: 'title' }, 'Connexion joueur'),
       field('login-name', 'Nom', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true }),
       h('label', { class: 'field', for: 'login-pass' }, h('span', null, 'Code (4 ou 5 chiffres)'), wrap),
       hint, keys, err, btn,
@@ -1916,7 +2031,7 @@ try {
     const err = errorBox();
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Connexion admin');
     const form = h('form', { class: 'card', id: 'admin-login-form' },
-      h('div', { class: 'admin-bar' }, '👑 Admin'),
+      h('div', { class: 'title' }, 'Connexion admin'),
       field('admin-email', 'E-mail', { type: 'email', autocomplete: 'username', required: true }),
       field('admin-pass', 'Mot de passe', { type: 'password', autocomplete: 'current-password', required: true }),
       err, btn,
@@ -2096,21 +2211,23 @@ try {
   // Groupe de boutons-pastilles (radios natifs masqués : accessibles, cochables au doigt).
   const pills = (name, label, options, value) => {
     const box = h('div', { class: 'opts pills', role: 'radiogroup', 'aria-label': label },
-      options.map(([v, t]) => h('label', { class: 'pill-opt' },
-        h('input', { type: 'radio', name, value: v, checked: v === value }), h('span', null, t))));
+      options.map(([v, t, note]) => h('label', { class: 'pill-opt' },
+        h('input', { type: 'radio', name, value: v, checked: v === value }), h('span', null, t, note ? h('small', { class: 'fmt-note' }, note) : null))));
     return h('div', { class: 'field' }, h('span', null, label), box);
   };
 
   // opts.friends (v1.12) : même formulaire pour un joueur, qui crée un tournoi entre amis (hors classement officiel).
   UI.adminNewSection = (opts = {}) => {
     const sec = h('section', { class: 'card', id: 'new-tournament' },
-      h('div', { class: 'kicker' }, opts.friends ? 'Tournoi entre amis' : 'Tournois'), h('div', { class: 'title' }, 'Nouveau ', h('b', null, 'tournoi')),
+      h('div', { class: 'title' }, opts.friends ? 'Tournoi entre amis' : 'Nouveau tournoi'),
       opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Hors classement officiel. Un seul tournoi en cours à la fois.') : null);
     const err = errorBox();
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
     const dateIn = field('t-date', 'Date', { type: 'date', required: true, value: todayStr() });
-    const fmt = pills('t-format', 'Format', [['pools', '🔵 Poules'], ['poolsko', '🏆 Poules + finale'], ['elim', '⚔️ Élimination directe']], 'pools');
+    const fmt = pills('t-format', 'Format', [['pools', '🔵 Poules', 'Chacun rencontre toute sa poule'], ['poolsko', '🏆 Poules + finale', 'Les meilleurs de chaque poule jouent le tableau final'],
+      ['elim', '⚔️ Élimination directe', 'Une défaite et c’est fini']], 'pools');
+    fmt.id = 't-format-field';
     const qual = pills('t-qual', 'Qualifiés par poule', [['1', '1er seulement'], ['2', '2 premiers']], '2');
     qual.id = 'qual-field';
     let third = true;
@@ -2122,7 +2239,7 @@ try {
     const poolOut = h('output', { id: 't-pools', 'aria-live': 'polite' }, '1');
     const minus = h('button', { type: 'button', class: 'step', 'aria-label': 'Moins de poules' }, '−');
     const plus = h('button', { type: 'button', class: 'step', 'aria-label': 'Plus de poules' }, '+');
-    const poolMax = h('div', { class: 'muted small', id: 't-pools-max', style: 'text-transform:none;letter-spacing:0;font-weight:400;margin-top:6px' });
+    const poolMax = h('div', { class: 'muted small', id: 't-pools-max', style: 'font-weight:400;margin-top:6px' });
     const poolField = h('div', { class: 'field', id: 'pool-field' }, h('span', null, 'Nombre de poules'),
       h('div', { class: 'stepper' }, minus, poolOut, plus), poolMax);
     const preview = h('div', { class: 'muted', id: 'preview' });
@@ -2239,7 +2356,7 @@ try {
         'aria-pressed': String(filter === id), 'data-tfilter': id, onclick: () => { filter = id; try { localStorage.setItem('pp-tfilter', id); } catch (e) { /* rien */ } draw(); } }, label + ' · ' + n[id])));
       const ts = all.filter((t) => filter === 'all' || (filter === 'done' ? t.status === 'done' : t.status !== 'done'));
       list.replaceChildren(...(ts.length ? ts.map((t) => h('a', { class: 'tcard', href: '#admin/t/' + t.id },
-        h('span', null, typeBadge(t), friendsBadge(t, null), h('div', null, t.name), h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t))), tStatusPill(t)))
+        h('span', null, typeBadge(t), friendsBadge(t, null), h('div', null, t.name), h('div', { class: 'muted' }, frDate(t.date) + ' · ' + typeDetail(t))), tStatusPill(t)))
         : [all.length ? (filter === 'live' ? 'Aucun tournoi en cours.' : 'Aucun tournoi terminé.') : 'Aucun tournoi pour le moment.']));
     };
     track(D.watchTournaments((ts) => {
@@ -2253,8 +2370,9 @@ try {
   const roundLabel = (r, max) => (r === max ? 'Finale' : r === max - 1 ? 'Demi-finales' : r === max - 2 ? 'Quarts de finale' : 'Tour ' + r);
   const matchNum = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
 
-  UI.adminTournamentSection = (tid) => {
-    const sec = h('section', { class: 'card', id: 'tournament-section' });
+  // opts.embedded : affiché dans l'onglet Matchs de l'admin (pas de lien de retour).
+  UI.adminTournamentSection = (tid, opts = {}) => {
+    const sec = h('section', { id: 'tournament-section' });
     const head = h('div', null, LOADING);
     const body = h('div', { id: 'matches-list' });
     const err = errorBox();
@@ -2270,25 +2388,14 @@ try {
       const ferr = errorBox();
       const draft = drafts[m.id] || (drafts[m.id] = Array.from({ length: n }, (_, i) =>
         m.sets[i] ? [String(m.sets[i].a), String(m.sets[i].b)] : ['', '']));
-      const rows = draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
-        ...[0, 1].map((k) => h('input', { type: 'number', inputmode: 'numeric', min: 0, value: d[k], 'data-set': i + 1, 'data-side': k ? 'b' : 'a',
-          'aria-label': 'Set ' + (i + 1) + ', score de ' + nm(k ? m.p2 : m.p1),
-          oninput: (ev) => { d[k] = ev.target.value; } })),
-        ));
+      const rows = draft.map((d, i) => setRow(d, i, nm(m.p1), nm(m.p2), () => {}));
       const ok = h('button', { class: 'btn small', type: 'submit' }, 'Enregistrer');
       const cancel = h('button', { class: 'btn ghost small', type: 'button', onclick: () => { open.delete(m.id); delete drafts[m.id]; render(); } }, 'Annuler');
-      const form = h('form', null, h('div', { class: 'muted' }, nm(m.p1) + ' (gauche) · ' + nm(m.p2) + ' (droite)'), ...rows, ferr, ok, cancel);
+      const form = h('form', null, setHead(nm(m.p1), nm(m.p2)), ...rows, ferr, h('div', { class: 'mextra' }, ok, cancel));
       form.addEventListener('submit', guarded(ok, ferr, async () => {
-        const sets = [];
-        let gap = false;
-        draft.forEach((d, i) => {
-          const empty = d[0] === '' && d[1] === '';
-          if (empty) { gap = true; return; }
-          if (d[0] === '' || d[1] === '') throw new Error('Set ' + (i + 1) + ' incomplet');
-          if (gap) throw new Error('Remplis les sets dans l’ordre');
-          sets.push({ a: Number(d[0]), b: Number(d[1]) });
-        });
+        const sets = parseSets(draft);
         await D.adminSetScore(tid, m.id, sets);
+        saved = filter === 'todo' ? splitName(nm(m.p1))[0] + ' – ' + splitName(nm(m.p2))[0] + ' : ' + setsText({ sets }) + ' enregistré' : '';
         open.delete(m.id); delete drafts[m.id];
         render();
       }));
@@ -2314,33 +2421,51 @@ try {
       return labelCache.get(label);
     };
 
-    const matchRow = (m) => {
-      const st = m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending'] : ['À jouer', ''];
-      const canEdit = m.p1 && m.p2 && !m.bye;
-      const toggle = () => { if (open.has(m.id)) { open.delete(m.id); delete drafts[m.id]; } else open.add(m.id); render(); };
-      const btn = !canEdit ? null : m.status === 'done' || m.status === 'pending'
-        ? h('button', { class: 'linkbtn', type: 'button', onclick: toggle }, 'Corriger')
-        : h('button', { class: 'btn small', type: 'button', onclick: toggle }, 'Saisir le score');
-      const liveBtn = canEdit && m.status === 'todo' && t.status === 'live'
-        ? h('a', { class: 'btn gold small', href: '#admin/live/' + tid + '/' + m.id }, L.isLive(m) ? '📡 Reprendre' : '▶ Direct') : null;
-      const wa = canEdit && m.status === 'todo' && t.status === 'live' && !L.isLive(m)
+    // v2.0 : sous le formulaire ouvert, les actions plus rares (prévenir, supprimer) : elles ne sont plus sous le doigt.
+    const matchExtras = (m) => {
+      const wa = m.status === 'todo' && t.status === 'live'
         ? h('a', { class: 'btn wa small', href: waUrl('🏓 ' + nm(m.p1) + ' vs ' + nm(m.p2) + ' : votre match' + (m.pool ? ' de la Poule ' + m.pool : m.third ? ' pour la 3e place' : '') + ' est prêt !\n' + t.name + '\n👉 ' + appLink('#t/' + tid + '/m/' + m.id)),
-          target: '_blank', rel: 'noopener', 'aria-label': 'Prévenir sur WhatsApp', 'data-notify': m.id }, '📲') : null;
+          target: '_blank', rel: 'noopener', 'data-notify': m.id }, 'Prévenir sur WhatsApp') : null;
       // v1.12 : supprimer un match de poule ; en élimination directe, « remettre à jouer » (le tableau reste intact).
       const ko = !m.pool;
-      const del = m.bye || (ko && m.status === 'todo' && !L.isLive(m)) ? null
-        : h('button', { class: 'btn small danger', type: 'button', 'data-delmatch': m.id, 'aria-label': (ko ? 'Remettre à jouer ' : 'Supprimer ') + nm(m.p1) + ' – ' + nm(m.p2) }, ko ? '↺' : '✕');
+      const del = ko && m.status === 'todo' ? null
+        : h('button', { class: 'btn small danger', type: 'button', 'data-delmatch': m.id }, ko ? '↺ Remettre à jouer' : '✕ Supprimer le match');
       if (del) del.addEventListener('click', guarded(del, err, async () => {
         if (!window.confirm(ko ? 'Remettre ce match à jouer (' + nm(m.p1) + ' – ' + nm(m.p2) + ') ? Son score est effacé.'
           : 'Supprimer ce match (' + nm(m.p1) + ' – ' + nm(m.p2) + ') ? Impossible d’annuler.')) return;
         await D.deleteMatch(tid, m.id);
+        open.delete(m.id); delete drafts[m.id];
+        render();
       }));
-      const row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), wa, liveBtn, btn, del], '', t);
-      if (canEdit && open.has(m.id)) row.append(scoreForm(m));
+      return wa || del ? h('div', { class: 'mextra' }, wa, del) : null;
+    };
+
+    const matchRow = (m) => {
+      const canEdit = m.p1 && m.p2 && !m.bye;
+      const live = L.isLive(m), isOpen = canEdit && open.has(m.id);
+      const toggle = () => { if (open.has(m.id)) { open.delete(m.id); delete drafts[m.id]; } else open.add(m.id); render(); };
+      let row;
+      if (live) {
+        const s = L.liveState(m.live.log, t.setsToWin, m.live.first);
+        row = todoRow(m, nm, [h('div', { class: 'tr-sc' }, h('div', null, s.cur.a), h('div', null, s.cur.b)),
+          h('div', { class: 'tr-b' }, h('a', { class: 'btn red', href: '#admin/live/' + tid + '/' + m.id }, 'Ouvrir'))], ' is-live', liveBadge());
+      } else if (m.status === 'todo') {
+        row = todoRow(m, nm, canEdit ? h('div', { class: 'tr-b' },
+          h('button', { class: 'btn soft', type: 'button', 'aria-expanded': String(isOpen), onclick: toggle }, 'Saisir'),
+          t.status === 'live' ? h('a', { class: 'btn ghost', href: '#admin/live/' + tid + '/' + m.id }, 'Direct') : null) : null);
+      } else {
+        const st = mState(m);
+        const ok = m.status === 'pending' ? h('button', { class: 'btn small ok', type: 'button', 'data-validate': m.id }, '✓ Valider') : null;
+        if (ok) ok.addEventListener('click', guarded(ok, err, () => D.adminSetScore(tid, m.id, m.sets)));
+        row = matchCard(m, nm, [h('span', { class: 'pill ' + st[1] }, st[0]), ok,
+          h('button', { class: 'linkbtn', type: 'button', 'aria-expanded': String(isOpen), onclick: toggle }, 'Corriger')], '', t);
+      }
+      if (isOpen && !live) row.append(...[scoreForm(m), matchExtras(m)].filter(Boolean));
       return row;
     };
 
-    let filter = 'all';
+    let saved = ''; // « Yassine – Karim : 11-6 · 11-9 enregistré » : le match vient de passer dans « Joués »
+    let filter = null; // 'todo' | 'done' | 'rank' ; au premier affichage : les matchs à jouer d'abord
     // Format « Poules + finale » : bouton de lancement de la phase finale, puis « Prévenir le groupe ».
     let finalsBox = null, finalsSig = '';
     const finalsNode = () => {
@@ -2366,36 +2491,42 @@ try {
     };
     const render = () => {
       if (!t || !matches || !names) return;
-      const closeBtn = h('button', { class: 'btn ghost', type: 'button', id: 'close-tournament' }, 'Clôturer le tournoi');
+      const closeBtn = menuButton('Clôturer le tournoi', 'close-tournament');
       closeBtn.addEventListener('click', guarded(closeBtn, err, async () => {
         if (matches.some((m) => !m.bye && m.status !== 'done')
           && !window.confirm('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?')) return;
+        closeMenu();
         await D.closeTournament(tid);
       }));
       // v1.12 : l'admin supprime tout le tournoi (matchs compris), après confirmation.
-      const delAll = h('button', { class: 'btn danger', type: 'button', id: 'delete-tournament' }, '✕ Supprimer tout le tournoi');
+      const delAll = menuButton('Supprimer tout le tournoi', 'delete-tournament', true);
       delAll.addEventListener('click', guarded(delAll, err, async () => {
         if (!window.confirm('Supprimer le tournoi « ' + t.name + ' » et tous ses matchs ? Le classement est recalculé. Impossible d’annuler.')) return;
+        closeMenu();
         await D.deleteTournament(tid);
         location.hash = 'admin/tournaments';
       }));
       const real = matches.filter((m) => !m.bye);
       const played = real.filter((m) => m.status === 'done').length;
-      const fin = isFinished(t, matches);
-      const segBtn = (id, label) => h('button', { type: 'button', class: filter === id ? 'on' : null, 'aria-pressed': String(filter === id),
-        onclick: () => { filter = id; render(); } }, label);
-      head.replaceChildren(
-        h('div', { class: 'kicker' }, h('a', { href: '#admin/tournaments', class: 'back', 'aria-label': 'Retour à la liste' }, '‹ Tournois'), ' ', h('span', { class: 'tag-admin' }, 'Admin')),
-        h('h2', { class: 'title' }, t.name),
-        h('div', { class: 'meta' }, h('span', { class: 'chip-m ' + (fin ? 'fin' : 'live') }, fin ? '✓ Terminé' : '● En cours'),
-          typeBadge(t), friendsBadge(t, names), h('span', { class: 'chip-m' }, typeDetail(t)), h('span', { class: 'chip-m' }, setsLabel(t.setsToWin)),
-          h('span', { class: 'chip-m' }, String(t.date).split('-').reverse().slice(0, 2).join('/'))),
-        progressBar(played, real.length), h('div', { class: 'muted small', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length),
-        h('div', { class: 'seg', id: 'match-filter' }, segBtn('all', 'Tous · ' + real.length), segBtn('todo', 'À jouer · ' + (real.length - played)), segBtn('done', 'Joués · ' + played)),
-        ...(t.status === 'live' ? [closeBtn] : []), delAll);
-      const keep = (m) => filter === 'all' || (filter === 'done' ? m.status === 'done' && !m.bye : m.status !== 'done' && !m.bye);
+      const segBtn = (id, label) => h('button', { type: 'button', class: filter === id ? 'on' : null, 'aria-pressed': String(filter === id), 'data-mfilter': id,
+        onclick: () => { filter = id; saved = ''; render(); } }, label);
+      const hasKO = matches.some(L.isKO);
+      if (!filter) filter = played < real.length || !real.length ? 'todo' : 'done';
+      // v2.0 : Clôturer et Supprimer sont rangés dans « ⋯ ».
+      const dots = h('button', { type: 'button', class: 'dots', id: 'tournament-menu', 'aria-label': 'Options du tournoi',
+        onclick: () => openMenu('tournament-sheet', t.name, [t.status === 'live' ? closeBtn : null, delAll]) }, '⋯');
+      head.replaceChildren(...[
+        opts.embedded ? null : h('div', { class: 'bk' }, h('a', { href: '#admin/tournaments', class: 'back' }, '‹ Tournois'), dots),
+        h('div', { class: 'mline' }, h('h2', { class: 'title' }, t.name), opts.embedded ? dots : null),
+        h('div', null, typeBadge(t), ' ', friendsBadge(t, names), isFinished(t, matches) ? tStatusPill(t, matches) : null),
+        h('div', { class: 'muted' }, typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' · ' + frDate(t.date)),
+        progressBar(played, real.length), h('div', { class: 'muted', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length),
+        h('div', { class: 'seg', id: 'match-filter' }, segBtn('todo', 'À jouer ' + (real.length - played)), segBtn('done', 'Joués ' + played), segBtn('rank', hasKO ? 'Tableau' : t.format === 'pools' ? 'Classement' : 'Poules')),
+        saved ? h('div', { class: 'ok', id: 'saved-note', role: 'status' }, '✓ ' + saved) : null].filter(Boolean));
+      const keep = (m) => !m.bye && (filter === 'done' ? m.status === 'done' : m.status !== 'done' && !L.isLive(m));
       const groups = [];
       const ko = matches.filter(L.isKO);
+      if (filter === 'todo') groups.push(['', matches.filter(L.isLive)]);
       if (ko.length) {
         const max = Math.max(1, ...ko.map((m) => m.round));
         for (let r = 1; r <= max; r++) groups.push([roundLabel(r, max), ko.filter((m) => m.round === r && !m.third && keep(m)).sort((a, b) => a.slot - b.slot)]);
@@ -2409,8 +2540,13 @@ try {
         if (tours.some((x) => x == null)) { groups.push(['Poule ' + l, pm]); continue; }
         for (const k of tours) groups.push(['Poule ' + l + ' · Tour ' + k + (k === cur ? ' · en cours' : ''), pm.filter((m) => L.poolTour(m, t) === k)]);
       }
-      const want = [finalsNode(), ...groups.filter(([, ms]) => ms.length).flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)])].filter(Boolean);
-      if (want.length === 1) want.push(labelNode(filter === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'));
+      // Lancer la phase finale : en haut dès que c'est possible, sinon rappelé sous les matchs à jouer.
+      const fNode = finalsNode();
+      const fTop = !!fNode && (ko.length ? !ko.some((m) => m.status === 'done' && !m.bye) : !!L.finalsSeeds(t, matches));
+      const rows = filter === 'rank' ? [...(ko.length ? bracketView(matches, names, tid) : []), ...(t.format === 'elim' ? [] : standingsTable(t, matches.filter((m) => m.pool), names))]
+        : groups.filter(([, ms]) => ms.length).flatMap(([label, ms]) => [label ? labelNode(label) : null, ...ms.map(cachedRow)]).filter(Boolean);
+      if (!rows.length) rows.push(labelNode(filter === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'));
+      const want = [fTop && filter !== 'rank' ? fNode : null, ...rows, !fTop && filter === 'todo' ? fNode : null].filter(Boolean);
       // Mise à jour en place : on ne déplace que ce qui n'est pas déjà à sa place (un champ en saisie garde le focus).
       want.forEach((node, i) => { if (body.childNodes[i] !== node) body.insertBefore(node, body.childNodes[i] || null); });
       while (body.childNodes.length > want.length) body.lastChild.remove();
@@ -2432,12 +2568,11 @@ try {
       : sub[0] === 't' && sub[1] ? UI.adminTournamentSection(sub[1])
       : tab === 'new' ? UI.adminNewSection() : tab === 'tournaments' ? UI.adminTournamentsSection() : UI.adminPlayersSection();
     const link = (id, href, text) => h('a', { href, class: tab === id ? 'on' : null, 'aria-current': tab === id ? 'page' : null }, text);
+    if ((sub[0] === 't' && sub[1]) || (sub[0] === 'live' && sub[2])) return h('div', { id: 'admin-detail' }, view); // un écran, un sujet : pas d'onglets
     return h('div', null,
-      h('div', { class: 'admin-bar' }, '👑 Espace admin'),
+      h('div', { class: 'title' }, 'Espace admin'),
       h('nav', { class: 'tabs' }, link('players', '#admin', 'Joueurs'), link('new', '#admin/new', 'Nouveau tournoi'), link('tournaments', '#admin/tournaments', 'Tournois')),
-      view,
-      h('a', { class: 'btn ghost', href: '#regles', id: 'admin-rules', style: 'margin-top:12px' }, '📖 Règles du jeu'),
-      h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se connecter en joueur'));
+      view);
   };
 
   // ---- Espace joueur et affichage public ----
@@ -2464,12 +2599,25 @@ try {
     return () => subs.forEach((u) => u());
   };
 
+  // v2.0 : icônes dessinées (les mêmes sur iPhone et Android). Règles et déconnexion : bouton rond en haut à droite.
+  const ICONS = { home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    matchs: '<circle cx="10" cy="9.5" r="7"/><path d="M4 13h12.2"/><path d="M15.2 15.2l4.6 5" stroke-width="4"/>',
+    tournoi: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 20h8"/>',
+    general: '<path d="M4 20v-7h5v7M9 20V5h6v15M15 20v-10h5v10M3 20h18"/>', admin: '<path d="M4 18L3 7l6 4 3-7 3 7 6-4-1 11z"/>' };
+  const accountButton = () => {
+    const player = session.role === 'player';
+    const out = menuButton(player ? 'Se déconnecter' : 'Se connecter en joueur', 'logout', player);
+    out.addEventListener('click', () => { closeMenu(); location.hash = 'home'; D.logout(); }); // depuis n'importe quel écran : retour à la connexion
+    return h('button', { type: 'button', id: 'account-btn', 'aria-label': 'Mon compte', style: 'background:' + (player ? colorOf(session.pid) : 'var(--gold)'),
+      onclick: () => openMenu('account-sheet', player ? session.name : 'Admin', [player ? menuLink('Ma fiche', '#j/' + session.pid) : null, menuLink('Règles du jeu', '#regles', 'account-rules'), out]) },
+    player ? initials(session.name) : '👑');
+  };
   UI.playerNav = (active) => {
-    const link = (id, href, icon, text) => h('a', { href, class: active === id ? 'on' : null, 'aria-current': active === id ? 'page' : null },
-      h('i', { 'aria-hidden': 'true' }, icon), text);
+    const icon = (id) => { const i = h('i', { 'aria-hidden': 'true' }); i.innerHTML = '<svg viewBox="0 0 24 24">' + ICONS[id] + '</svg>'; return i; };
+    const link = (id, href, text) => h('a', { href, class: active === id ? 'on' : null, 'aria-current': active === id ? 'page' : null }, icon(id), text);
     const nav = h('nav', { class: 'bottom', 'aria-label': 'Navigation' },
-      link('home', '#home', '🏠', 'Accueil'), link('matchs', '#matchs', '🏓', 'Matchs'), link('tournoi', '#home', '🏆', 'Tournoi'),
-      link('general', '#general', '🏅', 'Classement'), session && session.role === 'admin' ? link('admin', '#admin', '👑', 'Admin') : link('regles', '#regles', '📖', 'Règles'));
+      link('home', '#home', 'Accueil'), link('matchs', '#matchs', 'Matchs'), link('tournoi', '#home', 'Tournoi'),
+      link('general', '#general', 'Classement'), session && session.role === 'admin' ? link('admin', '#admin', 'Admin') : null);
     const tlink = nav.children[2];
     track(D.watchTournaments((ts) => {
       const cur = currentTournament(ts) || ts.sort(byRecent)[0];
@@ -2505,7 +2653,7 @@ try {
   const bracketView = (ms, names, tid) => {
     const ko = ms.filter(L.isKO);
     const max = Math.max(1, ...ko.map((m) => m.round || 1));
-    const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
+    const nm = (pid) => { if (!pid) return 'À déterminer'; const [f, rest] = splitName(names[pid] || '?'); return f + (rest ? ' ' + rest[0].toUpperCase() + '.' : ''); };
     const box = (m) => {
       const c = L._counts(m), shown = m.status !== 'todo' && !m.bye, live = L.isLive(m);
       const line = (pid, n) => h('div', { class: 'bl' + (m.status === 'done' && m.winner === pid ? ' w' : m.status === 'done' && pid ? ' l' : '') + (pid ? '' : ' tbd') },
@@ -2529,9 +2677,13 @@ try {
         h('div', { class: 'rd-b' }, pairs.map((pr) => h('div', { class: 'pr' + (pr.length === 2 ? ' two' : '') }, pr.map((m) => h('div', { class: 'tm' }, box(m)))))));
     });
     const p3 = ko.find((m) => m.third);
+    const tree = h('div', { class: 'tree-scroll' }, h('div', { class: 'tree' }, cols));
+    const curR = steps.findIndex((x) => x.className === 'on');
+    const edge = () => tree.classList.toggle('more', tree.scrollLeft + tree.clientWidth < tree.scrollWidth - 4);
+    tree.addEventListener('scroll', edge, { passive: true });
+    requestAnimationFrame(() => { if (curR > 0) tree.scrollLeft = cols[curR].offsetLeft - 12; edge(); });
     return [h('div', { class: 'card bracket', id: 'bracket' },
-      h('div', { class: 'steps' }, steps),
-      h('div', { class: 'tree-scroll' }, h('div', { class: 'tree' }, cols)),
+      h('div', { class: 'steps' }, steps), tree,
       p3 ? h('div', { class: 'third-box' }, h('div', { class: 'rd-t bronze' }, '🥉 Match pour la 3e place'), box(p3),
         h('div', { class: 'muted small' }, 'Les perdants des demi-finales')) : null)];
   };
@@ -2539,7 +2691,8 @@ try {
   const refChip = (m, names) => (m.refereeBy ? h('span', { class: 'pill ref', title: 'Validé par l’arbitre ' + (names[m.refereeBy] || '') }, '🧑‍⚖️ Arbitre')
     : m.ref && m.status !== 'done' ? h('span', { class: 'pill ref', 'data-assigned-ref': m.ref }, '🧑‍⚖️ ' + String(names[m.ref] || '?').split(' ')[0]) : null);
 
-  const matchesList = (t, ms, names, me, referee) => {
+  // v2.0 : show = 'todo' | 'done' pour n'afficher que les matchs à jouer ou joués (rien = tous).
+  const matchesList = (t, ms, names, me, referee, show) => {
     const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
     const num = (id) => Number(String(id).replace(/\D+/g, '')) || 0;
     const sorted = ms.slice().sort((a, b) => (a.round || 0) - (b.round || 0) || String(a.pool || '').localeCompare(String(b.pool || '')) || (a.slot || 0) - (b.slot || 0) || num(a.id) - num(b.id));
@@ -2551,7 +2704,8 @@ try {
       return 'Poule ' + m.pool + (k ? ' · Tour ' + k + (k === cur ? ' · en cours' : '') : '');
     };
     let prevGroup = null;
-    return h('div', { class: 'card' }, h('h2', null, 'Matchs'), sorted.flatMap((m) => {
+    const shown = sorted.filter((m) => !show || (!m.bye && (show === 'done') === (m.status === 'done')));
+    return h('div', { class: 'mlist' }, h('h2', null, 'Matchs'), shown.length ? null : h('p', { class: 'muted' }, show === 'done' ? 'Aucun match joué pour l’instant.' : 'Tous les matchs sont joués 🎉'), shown.flatMap((m) => {
       const g = groupOf(m);
       const head = g && g !== prevGroup ? h('div', { class: 'sub tour-head' + (/en cours$/.test(g) ? ' cur' : ''), 'data-group': g }, g) : null;
       prevGroup = g;
@@ -2569,6 +2723,7 @@ try {
         action = h('a', { class: 'btn gold small', href: '#t/' + t.id + '/m/' + m.id }, '🧑‍⚖️ Arbitrer');
       }
       if (L.isLive(m) && mine && m.status === 'todo') action = null;
+      if (m.status === 'todo' && !L.isLive(m) && !m.bye) return todoRow(m, nm, action ? h('div', { class: 'tr-b' }, action) : null, mine ? ' mine' : '', null, refChip(m, names));
       return matchCard(m, nm, [h('span', { class: 'pill ' + cls }, label), refChip(m, names), action], mine ? ' mine' : '', t);
     }
   };
@@ -2638,7 +2793,7 @@ try {
 
   UI.tournamentView = (tid, me, stacked) => {
     const box = h('div', { id: 'tournament-view' }, LOADING);
-    let tab = null;
+    let tab = null, show = null;
     const stop = watchTournamentData(tid, ({ t, ms, names, refs }) => {
       if (!t) { box.textContent = 'Tournoi introuvable'; return; }
       const elim = t.format === 'elim';
@@ -2648,20 +2803,26 @@ try {
       const real = ms.filter((m) => !m.bye);
       const rank = (c) => (c === 'bracket' ? bracketView(ms, names, tid) : standingsTable(t, ms.filter((m) => m.pool), names));
       const head = h('div', { class: 'hero' },
-        h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
-          h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
+        h('div', { class: 'top' }, done ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'En cours'),
+          h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' joués sur ' + real.length)),
         typeBadge(t), friendsBadge(t, names), h('h2', null, t.name),
-        h('div', { class: 'muted' }, t.date + ' · ' + typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' '),
+        h('div', { class: 'muted' }, typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' · ' + frDate(t.date)),
         progressBar(real.filter((m) => m.status === 'done').length, real.length));
       const referee = !!(me && refs && refs[me]);
       const org = organizerPanel(t, ms, names);
       if (org) head.append(org);
       if (stacked) { box.replaceChildren(head, ...(done ? resultsView(t, ms, names) : []), ...(hasKO ? bracketView(ms, names, tid) : []), ...(elim ? [] : [].concat(rank('standings'))), matchesList(t, ms, names, me, false)); return; }
+      const nDone = real.filter((m) => m.status === 'done').length;
+      const matchesPane = () => {
+        const cur = show || (nDone < real.length ? 'todo' : 'done');
+        const sb = (id, label) => h('button', { type: 'button', class: cur === id ? 'on' : null, 'aria-pressed': String(cur === id), 'data-mfilter': id, onclick: () => { show = id; draw(); } }, label);
+        return [h('div', { class: 'fpills', id: 'match-filter' }, sb('todo', 'À jouer ' + (real.length - nDone)), sb('done', 'Joués ' + nDone)), matchesList(t, ms, names, me, referee, cur)];
+      };
       const draw = () => {
         const c = tab || first;
         const tb = (id, label) => h('button', { type: 'button', class: c === id ? 'on' : null, 'aria-pressed': String(c === id), onclick: () => { tab = id; draw(); } }, label);
         box.replaceChildren(head, h('nav', { class: 'tabs' }, hasKO ? tb('bracket', 'Tableau') : null, elim ? null : tb('standings', t.format === 'pools' ? 'Classement' : 'Poules'), tb('matches', 'Matchs'), done ? tb('results', '🏆 Résultats') : null),
-          ...(c === 'matches' ? [matchesList(t, ms, names, me, referee)] : c === 'results' && done ? resultsView(t, ms, names) : [].concat(rank(c))));
+          ...(c === 'matches' ? matchesPane() : c === 'results' && done ? resultsView(t, ms, names) : [].concat(rank(c))));
       };
       draw();
     }, () => loadFail(box));
@@ -2715,7 +2876,7 @@ try {
       // Médaille seulement pour un joueur qui a déjà joué (pas de podium à 0 match).
       const medal = (rk, r) => (r.wins + r.losses ? { 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk : rk);
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      box.replaceChildren(h('div', { class: 'kicker' }, 'Tous tournois · points FFTT'), h('h2', { class: 'title' }, 'Classement ', h('b', null, 'joueurs')),
+      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tous les tournois officiels, points FFTT'),
         rows.length ? h('table', { class: 'tbl fit gen' },
           h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
             h('th', { class: 'num' }, 'Pts'), h('th', { class: 'num' }, '+/−'))),
@@ -2787,7 +2948,7 @@ try {
       box.replaceChildren(h('a', { class: 'back', href: '#general' }, '‹ Classement'),
         h('div', { class: 'hero', style: 'text-align:center' }, avatar(pid, p.name, 'xl'),
           h('div', { class: 'title', style: 'margin:8px 0 2px' }, p.name),
-          h('div', { class: 'muted' }, (i >= 0 ? (i + 1) + 'e · ' : '') + frNum(r.points) + ' pts ', r.lastDelta ? delta(r.lastDelta) : null,
+          h('div', { class: 'muted' }, (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' · ' : '') + frNum(r.points) + ' pts ', r.lastDelta ? delta(r.lastDelta) : null,
             p.referee ? h('span', { class: 'pill ref', style: 'margin-left:6px' }, '🧑‍⚖️ Arbitre') : null),
           spark, h('div', { class: 'muted' }, 'Évolution des points · ' + Math.min(hist.length, 10) + ' derniers matchs')),
         h('div', { class: 'card stats' },
@@ -2815,19 +2976,38 @@ try {
   // ---- Accueil joueur ----
   UI.homeScreen = () => {
     const me = session.pid;
-    const wrap = h('div', null, h('div', { class: 'kicker' }, 'Espace joueur'), h('div', { class: 'hello', id: 'hello' }, 'Salut ' + session.name));
+    const firstName = splitName(session.name)[0];
+    const hello = h('div', { class: 'hello', id: 'hello' }, 'Salut ' + firstName);
+    const wrap = h('div', null, hello);
     const body = h('div', null, LOADING);
     let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, referee = false, frs = [];
     const liveFriendlies = () => { const lf = frs.filter((f) => f.status === 'live' && f.live);
       return lf.length ? h('div', { id: 'live-friendlies' }, h('div', { class: 'sub' }, '🤝 Amicaux en direct'), ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id },
         h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)), liveBadge()),
         scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, (pid) => names[pid] || '?', f)))) : null; };
+    // v2.0 : un score à confirmer se règle ici, sans changer d'écran.
+    const confirmCard = (m, what, onOk, onNo, noText) => {
+      const o = m.p1 === me ? m.p2 : m.p1, n = names[o] || '?', c = L._counts(m), flip = m.p2 === me;
+      const [a, b] = m.sets.length === 1 ? [m.sets[0].a, m.sets[0].b] : [c.sa, c.sb];
+      const err = h('div', { class: 'error', role: 'alert' });
+      const ok = h('button', { type: 'button', class: 'btn line' }, 'Confirmer'), no = h('button', { type: 'button', class: 'btn ghost' }, 'Contester');
+      ok.addEventListener('click', guarded(ok, err, onOk));
+      no.addEventListener('click', guarded(no, err, async () => { if (window.confirm(noText)) await onNo(); }));
+      return h('div', { class: 'conf', 'data-confirm': m.id }, h('div', { class: 't' }, avatar(o, n),
+        h('span', null, 'Toi ' + (flip ? b + '-' + a : a + '-' + b) + ' ' + splitName(n)[0],
+          h('small', null, what + ', noté par ' + splitName(names[m.enteredBy] || '?')[0]), m.sets.length > 1 ? h('small', null, m.sets.map((x) => (flip ? x.b + '-' + x.a : x.a + '-' + x.b)).join(' · ')) : null)),
+      h('div', { class: 'b' }, ok, no), err);
+    };
+    const friendlyBtn = () => h('a', { class: 'btn ghost', href: '#matchs/amicaux', style: 'margin:14px 0' }, 'Jouer un match amical');
     const draw = () => {
       if (!ts || !names) return;
+      const pendF = frs.filter((f) => f.status === 'pending' && f.enteredBy !== me && (f.p1 === me || f.p2 === me)).map((f) => confirmCard(f, 'Match amical',
+        () => D.confirmFriendly(f.id), () => D.dropFriendly(f.id), 'Contester ce score ? Le match amical sera effacé.'));
+      const greet = (busy) => { hello.textContent = (busy ? 'À toi de jouer, ' : 'Salut ') + firstName; };
       if (!cur) {
-        body.replaceChildren(...[liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
-          h('a', { class: 'btn', href: '#t/new', id: 'create-friends-t' }, '➕ Créer un tournoi entre amis'),
-          h('a', { class: 'btn blue', href: '#matchs/amicaux' }, '🤝 Jouer un match amical'), past()].filter(Boolean));
+        greet(pendF.length);
+        body.replaceChildren(...[...pendF, liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
+          h('a', { class: 'btn', href: '#t/new', id: 'create-friends-t' }, '➕ Créer un tournoi entre amis'), friendlyBtn(), past()].filter(Boolean));
         return;
       }
       if (!ms) return;
@@ -2835,12 +3015,11 @@ try {
       const real = ms.filter((m) => !m.bye);
       const mine = ms.filter((m) => !m.bye && m.p1 && m.p2 && (m.p1 === me || m.p2 === me));
       const toConfirm = mine.filter((m) => m.status === 'pending' && m.enteredBy !== me);
-      const toPlay = mine.filter((m) => m.status === 'todo');
+      const order = (m) => (L.isKO(m) ? 1000 + m.round : L.poolTour(m, cur) || 0);
+      const toPlay = mine.filter((m) => m.status === 'todo').sort((a, b) => L.isLive(b) - L.isLive(a) || order(a) - order(b) || matchNum(a.id) - matchNum(b.id));
       const waiting = mine.filter((m) => m.status === 'pending' && m.enteredBy === me);
-      const done = mine.filter((m) => m.status === 'done');
-      const line = (m, hl) => h('a', { class: 'tcard' + (hl ? ' hl' : ''), href: '#t/' + cur.id + '/m/' + m.id, 'data-mine': m.id },
-        h('span', null, nm(m.p1) + ' vs ' + nm(m.p2), setsText(m) ? h('div', { class: 'muted' }, setsText(m)) : null),
-        h('span', { class: 'pill ' + mState(m)[1] }, mState(m)[0]));
+      const busy = cur.status === 'live' && (toConfirm.length || toPlay.length) || pendF.length;
+      greet(busy);
       const fin = isFinished(cur, ms);
       const last = real.filter((m) => m.status === 'done').sort((a, b) => L._millis(b.confirmedAt) - L._millis(a.confirmedAt))[0];
       const lc = last ? L._counts(last) : null;
@@ -2849,47 +3028,46 @@ try {
         h('div', { class: 'sc' }, lc.sa, h('span', null, ':'), lc.sb),
         h('div', { class: 'pl' }, avatar(last.p2, nm(last.p2), 'lg'), h('div', { class: 'nm' }, nm(last.p2)))) : null;
       const lives = cur.status === 'live' ? real.filter(L.isLive).sort((a, b) => L._millis(b.live.at) - L._millis(a.live.at)) : [];
-      const liveBlock = lives.length ? h('div', { id: 'live-now' }, liveHero(cur, lives[0], nm, '#t/' + cur.id + '/m/' + lives[0].id),
-        ...(lives.length > 1 ? [h('div', { class: 'sub' }, 'Autres matchs en direct'),
-          ...lives.slice(1).map((m) => h('a', { href: '#t/' + cur.id + '/m/' + m.id, class: 'plain' }, matchCard(m, nm, [null], '', cur)))] : [])) : null;
-      const hero = h('div', { class: 'hero', id: 'home-hero' },
-        h('div', { class: 'top' }, fin ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'EN COURS'),
+      // Rien à faire pour toi : le match en direct en grand. Sinon, une ligne par match, sous ce que tu as à faire.
+      const liveBlock = lives.length ? h('div', { id: 'live-now' }, ...(busy ? [] : [liveHero(cur, lives[0], nm, '#t/' + cur.id + '/m/' + lives[0].id)]),
+        ...lives.slice(busy ? 0 : 1).map((m) => liveRow(cur, m, nm, '#t/' + cur.id + '/m/' + m.id))) : null;
+      const played = real.filter((m) => m.status === 'done').length;
+      const hero = busy ? h('a', { class: 'lrow', id: 'home-hero', href: '#t/' + cur.id },
+        h('span', null, cur.name, h('small', null, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length)), h('span', { class: 'end' }, fin ? 'Terminé' : 'En cours', chev()))
+        : h('div', { class: 'hero', id: 'home-hero' },
+        h('div', { class: 'top' }, fin ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'En cours'),
           h('span', { class: 'kicker' }, last ? 'Dernier résultat' : setsLabel(cur.setsToWin))),
         typeBadge(cur), h('h2', null, cur.name),
-        h('div', { class: 'muted' }, cur.date + ' · ' + typeDetail(cur) + ' · ' + setsLabel(cur.setsToWin)),
+        h('div', { class: 'muted' }, typeDetail(cur) + ' · ' + setsLabel(cur.setsToWin) + ' · ' + frDate(cur.date)),
         duel, last && last.sets ? h('div', { class: 'chips', style: 'margin-top:10px' }, last.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null,
         h('div', { class: 'kicker', style: 'margin-top:12px;display:flex;justify-content:space-between' }, h('span', null, 'Progression du tournoi'),
-          h('span', { style: 'color:var(--accent)' }, real.filter((m) => m.status === 'done').length + ' / ' + real.length)),
-        progressBar(real.filter((m) => m.status === 'done').length, real.length),
+          h('span', { style: 'color:var(--accent)' }, played + ' sur ' + real.length)),
+        progressBar(played, real.length),
         h('a', { class: 'btn ghost', href: '#t/' + cur.id, style: 'margin-top:12px' }, 'Voir le tournoi'));
-      const next = toPlay[0];
-      const nextCard = next && cur.status === 'live' ? h('a', { class: 'mcard', href: '#t/' + cur.id + '/m/' + next.id, id: 'next-match' },
-        h('div', { class: 'kicker' }, 'Ton prochain match'),
-        h('div', { class: 'line', style: 'margin-top:8px' }, h('span', { class: 'who', style: 'flex-shrink:0' }, avatar(me, session.name), h('b', { style: 'overflow:visible' }, 'Toi')), h('span', { class: 'vsx' }, 'VS'),
-          h('span', { class: 'who' }, h('b', null, nm(next.p1 === me ? next.p2 : next.p1)), avatar(next.p1 === me ? next.p2 : next.p1, nm(next.p1 === me ? next.p2 : next.p1))),
-          L.isLive(next) ? liveBadge() : h('span', { class: 'btn small' }, 'Saisir'))) : null;
-      const alerts = cur.status === 'live' ? toConfirm.map((m) => h('a', { class: 'mcard alert', href: '#t/' + cur.id + '/m/' + m.id },
-        h('div', { class: 'line' }, h('span', null, '⏳ ', h('b', null, nm(m.enteredBy) + ' a saisi ' + setsText(m))), h('span', { class: 'pill pending' }, 'À confirmer')))) : [];
+      const next = cur.status === 'live' ? toPlay[0] : null;
+      const nextOpp = next && (next.p1 === me ? next.p2 : next.p1);
+      const nextCard = next ? h('div', { id: 'next-match', 'data-next': next.id },
+        h('div', { class: 'kicker' }, (L.isLive(next) ? 'Ton match est en direct' : 'Prochain match') + (next.pool ? ', poule ' + next.pool : next.third ? ', 3e place' : ', tableau')),
+        tableTop({ pid: me, name: session.name, me: true }, { pid: nextOpp, name: nm(nextOpp) }),
+        h('a', { class: 'btn', href: '#t/' + cur.id + '/m/' + next.id }, L.isLive(next) ? 'Suivre le direct' : 'Saisir le score'),
+        toPlay.length > 1 ? h('a', { class: 'lrow', href: '#matchs', style: 'border:0;min-height:48px' }, h('span', null, (toPlay.length - 1) + ' autre' + (toPlay.length > 2 ? 's' : '') + ' match' + (toPlay.length > 2 ? 's' : '') + ' à jouer'), h('span', { class: 'end' }, chev())) : null) : null;
+      const confirms = cur.status === 'live' ? toConfirm.map((m) => confirmCard(m, cur.name, () => D.confirmScore(cur.id, m.id), () => D.contestScore(cur.id, m.id),
+        'Contester ce score ? Le match redevient « à jouer ».')) : [];
+      const waitRows = waiting.map((m) => h('a', { class: 'lrow', href: '#t/' + cur.id + '/m/' + m.id, 'data-mine': m.id },
+        h('span', null, splitName(nm(m.p1 === me ? m.p2 : m.p1))[0] + ' doit confirmer votre score', h('small', null, setsText(m))), h('span', { class: 'end' }, chev())));
       const toRef = cur.status === 'live' ? real.filter((m) => (referee || m.ref === me) && m.p1 && m.p2 && m.p1 !== me && m.p2 !== me && m.status !== 'done')
         .sort((a, b) => (b.ref === me) - (a.ref === me)) : [];
       const refBlock = toRef.length ? h('div', { id: 'to-referee' }, h('div', { class: 'sub' }, '🧑‍⚖️ À arbitrer'),
         toRef.slice(0, 5).map((m) => h('a', { class: 'mcard ref', href: '#t/' + cur.id + '/m/' + m.id, 'data-ref': m.id },
           h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
             h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
-      body.replaceChildren(...[liveBlock, liveFriendlies(), hero, nextCard, ...alerts, refBlock,
-        h('div', { class: 'card', id: 'my-matches' }, h('h2', null, 'Mes matchs'),
-          mine.length ? null : h('p', { class: 'muted' }, 'Tu ne joues pas dans ce tournoi.'),
-          toConfirm.length ? h('div', { class: 'sub' }, 'À confirmer') : null, toConfirm.map((m) => line(m, true)),
-          toPlay.length ? h('div', { class: 'sub' }, 'À jouer') : null, toPlay.map((m) => line(m, false)),
-          waiting.length ? h('div', { class: 'sub' }, 'En attente de l’adversaire') : null, waiting.map((m) => line(m, false)),
-          done.length ? h('div', { class: 'sub' }, 'Confirmés') : null, done.map((m) => line(m, false))),
-        h('a', { class: 'btn blue', href: '#matchs/amicaux' }, '🤝 Jouer un match amical'),
-        past()].filter(Boolean));
+      body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), hero,
+        mine.length ? null : h('p', { class: 'muted' }, 'Tu ne joues pas dans ce tournoi.'), friendlyBtn(), past()].filter(Boolean));
     };
     const past = () => {
       const olds = ts.filter((t) => t !== cur).sort(byRecent);
       return olds.length ? h('div', { class: 'card', id: 'past' }, h('h2', null, 'Tournois passés'),
-        olds.map((t) => h('a', { class: 'tcard', href: '#t/' + t.id }, h('span', null, t.name, h('div', { class: 'muted' }, t.date)), tStatusPill(t)))) : h('div');
+        olds.map((t) => h('a', { class: 'tcard', href: '#t/' + t.id }, h('span', null, t.name, h('div', { class: 'muted' }, frDate(t.date))), tStatusPill(t)))) : null;
     };
     track(() => stopM && stopM());
     track(D.watchPlayers((ps) => {
@@ -2909,13 +3087,13 @@ try {
       draw();
     }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => {}));
-    wrap.append(body, h('button', { class: 'btn ghost', id: 'logout', onclick: () => D.logout() }, 'Se déconnecter'));
+    wrap.append(body);
     return wrap;
   };
 
   // ---- Accueil et Matchs de l'admin (v1.5) : mêmes écrans que les joueurs, plus ce qu'il a à faire ----
   UI.adminHomeScreen = () => {
-    const wrap = h('div', { id: 'admin-home' }, h('div', { class: 'kicker' }, 'Accueil · Admin'), h('div', { class: 'hello', id: 'hello' }, 'Salut ', h('b', null, 'admin')));
+    const wrap = h('div', { id: 'admin-home' }, h('div', { class: 'hello', id: 'hello' }, 'Salut admin'));
     const body = h('div', null, LOADING);
     let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, frs = [];
     const draw = () => {
@@ -2964,7 +3142,7 @@ try {
   // Matchs de l'admin : tournoi en cours (gestion complète), amicaux de tous les joueurs, matchs en direct.
   UI.adminMatchsScreen = (tab0) => {
     let tab = ['amicaux', 'direct'].includes(tab0) ? tab0 : 'tournoi';
-    const wrap = h('div', { id: 'admin-matchs' }, ...titleH('Tous les matchs', 'Mat', 'chs'));
+    const wrap = h('div', { id: 'admin-matchs' }, h('div', { class: 'title' }, 'Matchs'));
     const seg = h('div', { class: 'seg', id: 'admin-matchs-tabs' });
     const body = h('div', null, LOADING);
     wrap.append(seg, body);
@@ -2999,7 +3177,7 @@ try {
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
       if (tab === 'tournoi') {
         if (!cur) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours.')); return; }
-        if (sectionId !== cur.id) { if (section && section.stop) section.stop(); section = UI.adminTournamentSection(cur.id); sectionId = cur.id; }
+        if (sectionId !== cur.id) { if (section && section.stop) section.stop(); section = UI.adminTournamentSection(cur.id, { embedded: true }); sectionId = cur.id; }
         if (body.firstChild !== section) body.replaceChildren(section);
         return;
       }
@@ -3036,37 +3214,73 @@ try {
     return wrap;
   };
 
+  // Une ligne de saisie (d = [a, b] en texte). On tape les points du perdant et l'app complète l'autre case :
+  // 6 → 11-6, 10 → 12-10. La case complétée reste modifiable, et une case déjà tapée n'est jamais remplacée.
+  const setRow = (d, i, nmA, nmB, onChange, flip) => {
+    const inp = [], auto = [false, false];
+    const num = (x) => (/^\d{1,2}$/.test(x.trim()) ? Number(x) : null);
+    const paint = () => { const [a, b] = d.map(num); inp.forEach((el, k) => { const me = k ? b : a, ot = k ? a : b, both = a !== null && b !== null;
+      el.classList.toggle('w', both && me > ot); el.classList.toggle('x', both && me < ot); }); };
+    [0, 1].forEach((k) => {
+      inp[k] = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2, value: d[k], autocomplete: 'off',
+        'data-set': i + 1, 'data-side': k ? 'b' : 'a', 'aria-label': 'Set ' + (i + 1) + ', score de ' + (k ? nmB : nmA),
+        oninput: (ev) => {
+          const o = 1 - k;
+          d[k] = ev.target.value; auto[k] = false;
+          if (d[o].trim() === '' || auto[o]) {
+            const v = num(d[k]);
+            d[o] = v === null || v > 10 ? '' : v === 10 ? '12' : '11';
+            auto[o] = d[o] !== ''; inp[o].value = d[o];
+          }
+          paint(); onChange();
+        } });
+    });
+    paint();
+    const row = h('div', { class: 'setrow' }, inp[flip ? 1 : 0], h('span', null, 'Set ' + (i + 1)), inp[flip ? 0 : 1]);
+    return row;
+  };
+  const setHead = (l, r) => h('div', { class: 'sethead' }, h('span', null, l), h('span'), h('span', null, r));
+  const parseSets = (draft) => {
+    const sets = [];
+    let gap = false;
+    draft.forEach((d, i) => {
+      if (d[0].trim() === '' && d[1].trim() === '') { gap = true; return; }
+      if (d[0].trim() === '' || d[1].trim() === '') throw new Error('Set ' + (i + 1) + ' incomplet');
+      if (gap) throw new Error('Remplis les sets dans l’ordre');
+      if (!/^\d{1,2}$/.test(d[0].trim()) || !/^\d{1,2}$/.test(d[1].trim())) throw new Error('Set ' + (i + 1) + ' : des nombres entiers sont attendus');
+      sets.push({ a: Number(d[0]), b: Number(d[1]) });
+    });
+    return sets;
+  };
+
   // Saisie de sets réutilisable (tournoi, arbitre, amical). onSubmit(sets) ; setsToWin() lu à chaque validation.
-  const setsEditor = (setsToWin, nmA, nmB, onSubmit, label, btnClass) => {
-    let draft = Array.from({ length: setsToWin() }, () => ['', '']);
+  // opts : me = 'a' | 'b' (côté du joueur connecté, affiché à gauche), heads = noms au-dessus des cases, fix = bouton toujours visible en bas.
+  const setsEditor = (setsToWin, nmA, nmB, onSubmit, label, btnClass, opts = {}) => {
+    const fresh = () => Array.from({ length: setsToWin() }, () => ['', '']);
+    let draft = fresh();
+    const flip = opts.me === 'b';
     const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
     const rowsBox = h('div', null);
-    const add = h('button', { class: 'btn ghost small', type: 'button', id: 'add-set' }, '+ set');
-    const parse = () => {
-      const sets = [];
-      let gap = false;
-      draft.forEach((d, i) => {
-        if (d[0].trim() === '' && d[1].trim() === '') { gap = true; return; }
-        if (d[0].trim() === '' || d[1].trim() === '') throw new Error('Set ' + (i + 1) + ' incomplet');
-        if (gap) throw new Error('Remplis les sets dans l’ordre');
-        if (!/^\d{1,2}$/.test(d[0].trim()) || !/^\d{1,2}$/.test(d[1].trim())) throw new Error('Set ' + (i + 1) + ' : des nombres entiers sont attendus');
-        sets.push({ a: Number(d[0]), b: Number(d[1]) });
-      });
-      return sets;
-    };
-    const refreshAdd = () => {
-      let won = false;
-      try { won = L.matchOutcome(parse(), setsToWin()).ok; } catch (e) { won = false; }
-      add.hidden = won || draft.length >= setsToWin() * 2 - 1;
-    };
-    const drawRows = () => {
-      rowsBox.replaceChildren(...draft.map((d, i) => h('div', { class: 'setrow' }, 'Set ' + (i + 1),
-        ...[0, 1].map((k) => h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 2, value: d[k],
-          'data-set': i + 1, 'data-side': k ? 'b' : 'a', 'aria-label': 'Set ' + (i + 1) + ', score de ' + (k ? nmB() : nmA()),
-          oninput: (ev) => { d[k] = ev.target.value; refreshAdd(); } })))));
-      refreshAdd();
-    };
-    add.addEventListener('click', () => { draft.push(['', '']); drawRows(); });
+    const res = h('div', { class: 'score-res', id: 'score-res', role: 'status', hidden: true });
+    const newRow = (d, i) => setRow(d, i, nmA(), nmB(), sync, flip);
+    const filled = (d) => /^\d{1,2}$/.test(d[0].trim()) && /^\d{1,2}$/.test(d[1].trim()) && L.validateSet(Number(d[0]), Number(d[1])).ok;
+    const empty = (d) => d[0].trim() === '' && d[1].trim() === '';
+    // Après chaque frappe : la ligne du set suivant apparaît s'il en faut une (et disparaît sinon), et le résultat s'affiche.
+    function sync() {
+      let out = { ok: false };
+      try { out = L.matchOutcome(parseSets(draft), setsToWin()); } catch (e) { /* saisie en cours */ }
+      const n = draft.length, last = draft[n - 1];
+      if (!out.ok && draft.every(filled) && n < setsToWin() * 2 - 1) { draft.push(['', '']); rowsBox.append(newRow(draft[n], n)); }
+      else if (n > setsToWin() && empty(last) && (out.ok || !draft.slice(0, -1).every(filled))) { draft.pop(); rowsBox.lastChild.remove(); }
+      res.hidden = !out.ok;
+      if (!out.ok) return;
+      const [hi, lo] = setsToWin() === 1 ? [Math.max(+draft[0][0], +draft[0][1]), Math.min(+draft[0][0], +draft[0][1])] : [Math.max(out.setsA, out.setsB), Math.min(out.setsA, out.setsB)];
+      const won = !opts.me || out.winnerSide === opts.me;
+      res.classList.toggle('lost', !won);
+      res.replaceChildren(opts.me ? (won ? 'Tu gagnes ' : 'Tu perds ') : splitName(out.winnerSide === 'a' ? nmA() : nmB())[0] + ' gagne ',
+        h('b', null, setsToWin() === 1 ? hi + '-' + lo : hi + ' set' + (hi > 1 ? 's' : '') + ' à ' + lo));
+    }
+    const drawRows = () => { rowsBox.replaceChildren(...draft.map(newRow)); sync(); };
     const send = h('button', { class: 'btn' + (btnClass ? ' ' + btnClass : ''), type: 'submit' }, label);
     const offNote = h('div', { class: 'muted', id: 'offline-send-note', role: 'status' }, 'Hors ligne : envoi dès le retour du réseau');
     const syncNote = () => { offNote.hidden = navigator.onLine; };
@@ -3074,17 +3288,19 @@ try {
     window.addEventListener('online', syncNote);
     window.addEventListener('offline', syncNote);
     track(() => { window.removeEventListener('online', syncNote); window.removeEventListener('offline', syncNote); });
-    const names = h('div', { class: 'muted' });
-    const syncNames = () => { names.textContent = nmA() + ' (gauche) · ' + nmB() + ' (droite)'; };
-    const form = h('form', { id: 'score-form' }, names, rowsBox, add, err, send, offNote);
+    const heads = h('div', null);
+    const syncNames = () => { if (opts.heads !== false) heads.replaceChildren(setHead(flip ? nmB() : nmA(), flip ? nmA() : nmB())); };
+    const form = h('form', { id: 'score-form' }, heads, rowsBox,
+      h('div', { class: 'sethint' }, h('b', null, 'Tape les points du perdant.'), ' 6 devient 11-6, 10 devient 12-10. Tu peux toujours corriger.'),
+      h('div', { class: 'sendbar' + (opts.fix ? ' fix' : '') }, res, err, send, offNote));
     form.addEventListener('submit', guarded(send, err, async () => {
-      const sets = parse();
+      const sets = parseSets(draft);
       const out = L.matchOutcome(sets, setsToWin());
       if (!out.ok) throw new Error(out.error);
       await onSubmit(sets);
     }));
-    form.reset = () => { draft = Array.from({ length: setsToWin() }, () => ['', '']); syncNames(); drawRows(); };
-    form.refresh = () => { syncNames(); refreshAdd(); };
+    form.reset = () => { draft = fresh(); syncNames(); drawRows(); };
+    form.refresh = syncNames;
     syncNames();
     drawRows();
     return form;
@@ -3094,7 +3310,7 @@ try {
   UI.matchsScreen = (tab0) => {
     const me = session.pid;
     let tab = tab0 === 'amicaux' ? 'amicaux' : 'tournoi';
-    const wrap = h('div', { id: 'matchs-screen' }, ...titleH('Tournoi et amicaux', 'Mes', 'matchs'));
+    const wrap = h('div', { id: 'matchs-screen' }, h('div', { class: 'title' }, 'Mes matchs'));
     const tabs = h('nav', { class: 'tabs' });
     const body = h('div', null, LOADING);
     wrap.append(tabs, body);
@@ -3102,10 +3318,10 @@ try {
     let cur = null, curId = null, stopM = null;
     let opp = null, stw = 1;
     const nm = (pid) => (st.ps && st.ps.find((p) => p.id === pid) || { name: '?' }).name;
-    const friendlyForm = setsEditor(() => stw, () => 'Toi', () => (opp ? nm(opp) : 'adversaire'), async (sets) => {
+    const friendlyForm = setsEditor(() => stw, () => 'Toi', () => (opp ? nm(opp) : 'Adversaire'), async (sets) => {
       await D.createFriendly(opp, stw, sets);
       friendlyForm.reset();
-    }, 'Envoyer pour confirmation', 'blue');
+    }, 'Envoyer pour confirmation', 'blue', { me: 'a' });
     friendlyForm.id = 'friendly-form';
     const oppBox = h('div', { id: 'friendly-opponents' });
     const stwBox = h('div', { class: 'opts blue', id: 'friendly-sets' });
@@ -3169,7 +3385,7 @@ try {
       if (!st.ms) return;
       const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
       const list = matchesList(cur, st.ms.filter((m) => (m.p1 === me || m.p2 === me) && !m.bye), names, me, false);
-      list.querySelector('h2').textContent = 'Mes matchs · ' + cur.name;
+      list.querySelector('h2').textContent = cur.name;
       const toRef = cur.status === 'live' ? st.ms.filter((m) => (referee || m.ref === me) && m.p1 && m.p2 && !m.bye && m.p1 !== me && m.p2 !== me && m.status !== 'done') : [];
       body.replaceChildren(...[list, referee || toRef.length ? h('div', { class: 'card', id: 'referee-block' }, h('h2', null, '🧑‍⚖️ À arbitrer ', referee ? h('span', { class: 'pill ref' }, 'Rôle arbitre') : null),
         toRef.length ? [...matchesList(cur, toRef, names, me, true).querySelectorAll('.match')] : h('p', { class: 'muted' }, 'Aucun match à arbitrer.')) : null].filter(Boolean));
@@ -3206,6 +3422,14 @@ try {
     return href ? h('a', { class: 'hero live-hero', href, 'data-live': m.id }, ...inner) : h('div', { class: 'hero live-hero', 'data-live': m.id }, ...inner);
   };
 
+  // v2.0 : un match en direct en une ligne (accueil, quand le joueur a autre chose à faire).
+  const liveRow = (t, m, nm, href) => {
+    const s = L.liveState(m.live.log, t.setsToWin, m.live.first);
+    return h('a', { class: 'lrow', href, 'data-live': m.id }, h('i', { class: 'rdot', 'aria-hidden': 'true' }),
+      h('span', null, splitName(nm(m.p1))[0] + ', ' + splitName(nm(m.p2))[0], h('small', null, 'En direct, set ' + s.setNo + (t.setsToWin > 1 ? ' (sets ' + s.setsA + '-' + s.setsB + ')' : ''))),
+      h('span', { class: 'end' }, h('span', { class: 'live-sc' }, s.cur.a + '-' + s.cur.b), chev()));
+  };
+
   // ---- Écran du direct : on tient le score point par point (arbitre/admin pour un tournoi, un joueur pour un amical) ----
   // src : { back, subscribe(cb) -> stop, cb({ g: { setsToWin, p1, p2, live, done }, names }) ; start(first) ; write(log, first) ;
   //         stop() ; validate(sets, state) ; validateLabel ; stopText ; overNote }
@@ -3216,11 +3440,26 @@ try {
     let ackSwaps = -1, buzzed = -1; // v1.10 : changement de côté déjà confirmé par l'arbitre / déjà signalé par vibration
     let setup = null; // avant le lancement : { mode: 'toss' | 'hand', first, left } (tirage au sort par défaut)
     const nm = (pid) => (pid ? names[pid] || '?' : '?');
-    const landscape = () => window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
+    // v2.0 : « Tourner » fait pivoter l'écran sans dépendre du verrou de rotation du téléphone (choix gardé sur l'appareil).
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+    let rot = false;
+    try { rot = localStorage.getItem('pp-rot') === 'on'; } catch (e) { /* rien */ }
+    const layout = (full, over) => {
+      box.classList.toggle('full', full); box.classList.toggle('over', full && over);
+      box.classList.toggle('rot', full && rot); box.classList.toggle('ls', full && (rot || mq.matches));
+    };
+    const onTurn = () => { if (box.classList.contains('full')) layout(true, box.classList.contains('over')); };
+    if (mq.addEventListener) { mq.addEventListener('change', onTurn); track(() => mq.removeEventListener('change', onTurn)); }
     const back = src.back;
     const save = () => { const l = log, f = first, lf = left; chain = chain.then(() => src.write(l, f, lf)).catch((e) => say(err, e.message || 'Erreur')); return chain; };
+    let drawn = '';
     const draw = () => {
       if (!g) return;
+      // Rien n'a changé (accusé de réception du serveur) : on ne reconstruit pas l'écran, sinon un toucher en cours serait perdu.
+      const sig = JSON.stringify([log, first, left, flip, rot, ackSwaps, setup, g.setsToWin, g.done, nm(g.p1), nm(g.p2)]);
+      if (sig === drawn) return;
+      drawn = sig;
+      if (g.done || log === null) layout(false, false);
       if (g.done) { box.replaceChildren(h('div', { class: 'card' }, '✅ ' + g.done), h('a', { class: 'btn', href: back }, '‹ Retour')); return; }
       if (log === null) {
         const first1 = (pid) => splitName(nm(pid))[0];
@@ -3251,7 +3490,7 @@ try {
             h('button', { type: 'button', class: 'linkbtn', id: 'toss-back', onclick: () => { setup = toss(); draw(); } }, '🎲 Revenir au tirage au sort')];
         box.replaceChildren(h('a', { class: 'back', href: back }, '‹ Retour'),
           h('div', { class: 'card center', id: 'live-setup' }, h('div', { class: 'kicker' }, src.kicker || 'Lancer le direct'),
-            h('div', { class: 'title' }, setup.mode === 'toss' ? h('b', null, '🎲 Tirage au sort') : 'Choix ', setup.mode === 'toss' ? null : h('b', null, 'à la main')),
+            h('div', { class: 'title' }, setup.mode === 'toss' ? '🎲 Tirage au sort' : 'Choix à la main'),
             h('p', { class: 'muted' }, nm(g.p1) + ' contre ' + nm(g.p2) + ' · ' + setsLabel(g.setsToWin)), ...body), err);
         return;
       }
@@ -3260,35 +3499,35 @@ try {
         const pid = side === 'a' ? g.p1 : g.p2;
         const [f1, rest] = splitName(nm(pid));
         const addPoint = () => { if (s.over) return; log += side; if (navigator.vibrate) navigator.vibrate(12); save(); draw(); };
-        // À l'horizontale, toute la moitié du joueur est une grande touche « +1 ».
-        return h('div', { class: 'half' + (s.server === side ? ' serving' : ''), 'data-half': side,
-          onclick: (ev) => { if (!ev.target.closest('button') && landscape()) addPoint(); } },
-          s.server === side ? h('span', { class: 'sv' }, '🏓 SERT') : null,
-          h('div', { class: 'nm' }, f1, rest ? h('small', null, rest) : null),
+        // Toute la moitié du joueur est une grande touche « +1 » (le bouton couvre la moitié, « −1 » est posé dessus).
+        const same = splitName(nm(side === 'a' ? g.p2 : g.p1))[0] === f1; // deux prénoms identiques : on ajoute l'initiale du nom
+        return h('div', { class: 'half' + (s.server === side ? ' serving' : ''), 'data-half': side },
+          h('button', { type: 'button', class: 'plus', disabled: s.over, 'aria-label': 'Point pour ' + nm(pid), onclick: addPoint }, h('span', { 'aria-hidden': 'true' }, 'Touche pour +1')),
+          s.server === side ? h('span', { class: 'sv' }, 'Au service') : null,
+          h('div', { class: 'nm' }, f1 + (same && rest ? ' ' + rest[0].toUpperCase() + '.' : '')),
           h('div', { class: 'pts', 'data-pts': side }, String(s.cur[side])),
-          h('div', { class: 'pm' },
             h('button', { type: 'button', class: 'minus', disabled: s.over || !s.cur[side], 'aria-label': 'Retirer un point à ' + nm(pid),
               // −1 : retire le dernier point de ce joueur dans le set en cours (erreur de saisie)
-              onclick: () => { const k = log.lastIndexOf(side); if (k >= s.setStart) { log = log.slice(0, k) + log.slice(k + 1); save(); draw(); } } }, '−1'),
-            h('button', { type: 'button', class: 'plus', disabled: s.over, 'aria-label': 'Point pour ' + nm(pid),
-              onclick: addPoint }, '+1 point')));
+              onclick: () => { const k = log.lastIndexOf(side); if (k >= s.setStart) { log = log.slice(0, k) + log.slice(k + 1); save(); draw(); } } }, '−1'));
       };
       const undo = h('button', { type: 'button', class: 'btn ghost small', disabled: !log.length, onclick: () => { log = log.slice(0, -1); save(); draw(); } }, '↶ Annuler');
-      const stop = h('button', { type: 'button', class: 'btn ghost small danger-t' }, '⏹ Arrêter');
+      const stop = h('button', { type: 'button', class: 'btn ghost small danger-t' }, 'Arrêter');
       stop.addEventListener('click', guarded(stop, err, async () => {
         if (!window.confirm(src.stopText)) return;
         await chain; await src.stop(); log = null; started = false; location.hash = back.slice(1);
       }));
-      const setsChips = h('div', { class: 'chips' }, ...s.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b)),
-        s.over ? null : h('span', { class: 'chip cur' }, 'Set ' + s.setNo));
-      const parts = [h('div', { class: 'top-live' }, h('a', { class: 'back', href: back }, '‹ Retour'), h('span', { class: 'live-pill' }, h('i'), 'En direct')),
-        h('div', { class: 'center sets-line' }, 'Sets ', h('b', null, s.setsA + ' – ' + s.setsB)), setsChips];
+      layout(true, s.over);
+      const rotBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'live-rot', 'aria-pressed': String(rot),
+        onclick: () => { rot = !rot; try { localStorage.setItem('pp-rot', rot ? 'on' : 'off'); } catch (e) { /* rien */ } draw(); } }, rot ? '↺ Redresser' : '↻ Tourner');
+      const past = s.sets.map((x) => x.a + '-' + x.b).join(', ');
+      const parts = [h('div', { class: 'top-live' }, h('a', { class: 'btn ghost small', href: back }, '‹ Quitter'),
+        h('div', { class: 'sets-line' }, s.over ? 'Terminé' : 'Set ' + s.setNo, h('small', null, 'Sets ' + s.setsA + '-' + s.setsB + (past ? ' (' + past + ')' : ''))), rotBtn)];
       if (s.over) {
         const win = s.winnerSide === 'a' ? g.p1 : g.p2;
         const ok = h('button', { type: 'button', class: 'btn', id: 'live-validate' }, src.validateLabel);
         ok.addEventListener('click', guarded(ok, err, async () => { await chain; await src.validate(s.sets, s); location.hash = back.slice(1); }));
-        parts.push(h('div', { class: 'card center', id: 'live-over' }, h('div', { class: 'kicker' }, 'Fin du match'),
-          h('div', { class: 'title' }, '🏆 ', h('b', null, splitName(nm(win))[0])), h('p', { class: 'muted' }, 'gagne ' + Math.max(s.setsA, s.setsB) + ' – ' + Math.min(s.setsA, s.setsB)
+        parts.push(h('div', { class: 'card center', id: 'live-over' },
+          h('div', { class: 'title' }, '🏆 ' + splitName(nm(win))[0]), h('p', { class: 'muted' }, 'gagne ' + Math.max(s.setsA, s.setsB) + ' – ' + Math.min(s.setsA, s.setsB)
             + (src.overNote ? ' · ' + src.overNote : '')), ok));
       }
       // Côtés vus depuis l'arbitre : changement après chaque set et à 5 points du set décisif (+ inversion manuelle ⇄).
@@ -3313,13 +3552,12 @@ try {
         setTimeout(() => { const b = document.getElementById('side-ok'); if (b) b.focus(); }, 0);
       }
       parts.push(h('div', { class: 'halves', id: 'halves', 'data-left': lft }, half(lft), half(lft === 'a' ? 'b' : 'a')),
-        h('div', { class: 'live-actions' }, flipBtn, undo, stop), err,
-        h('p', { class: 'muted small center' }, 'Set à 11 points (2 d’écart) · service changé tous les 2 points, à chaque point dès 10-10'));
+        h('div', { class: 'live-actions' }, flipBtn, undo, stop), err);
       box.replaceChildren(...parts);
     };
     box.stop = src.subscribe(({ g: gg, names: nn }) => {
       g = gg; names = nn;
-      if (!g) { box.replaceChildren(h('div', { class: 'card' }, 'Match introuvable'), h('a', { href: back }, '‹ Retour')); return; }
+      if (!g) { drawn = ''; layout(false, false); box.replaceChildren(h('div', { class: 'card' }, 'Match introuvable'), h('a', { href: back }, '‹ Retour')); return; }
       if (!started && log === null && g.live && !g.done) { log = g.live.log || ''; first = g.live.first || 'a'; left = g.live.left === 'b' ? 'b' : 'a'; started = true; }
       draw();
     }, () => loadFail(box));
@@ -3389,15 +3627,18 @@ try {
       const c = L._counts(m);
       const [label, cls] = mState(m);
       const played = (m.sets || []).length > 0;
-      const head = h('div', { class: 'hero' },
-        h('div', { class: 'top' }, h('span', { class: 'kicker' }, m.pool ? 'Poule ' + m.pool : m.round ? 'Tableau' : 'Match', ' · ', setsLabel(t.setsToWin)),
-          h('span', null, h('span', { class: 'pill ' + cls }, label), refChip(m, names))),
-        h('div', { class: 'big', style: 'margin-top:14px' },
-          h('span', { class: 'pn' }, m.p1 ? avatar(m.p1, nm(m.p1), 'lg') : null, h('div', { style: 'margin-top:8px' }, nm(m.p1))),
-          played ? h('span', { class: 'sc' }, c.sa + ' - ' + c.sb) : h('span', { class: 'sc dim' }, 'vs'),
-          h('span', { class: 'pn' }, m.p2 ? avatar(m.p2, nm(m.p2), 'lg') : null, h('div', { style: 'margin-top:8px' }, m.bye ? 'exempt' : nm(m.p2)))),
-        played ? h('div', { class: 'chips' }, m.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null);
-      const parts = [h('a', { class: 'back', href: '#t/' + tid }, '‹ ' + t.name), L.isLive(m) ? liveHero(t, m, nm, null) : head];
+      // La table : le joueur connecté est toujours à gauche.
+      const flip = !!mine && m.p2 === me;
+      const over = played && m.status === 'done';
+      const side = (k) => { const pid = k === 'a' ? m.p1 : m.p2, w = over && m.winner === pid;
+        return { pid, name: nm(pid), me: !!mine && pid === me, n: played ? (k === 'a' ? c.sa : c.sb) : null, win: w, lose: over && !w }; };
+      const head = h('div', { id: 'match-head' },
+        h('div', { class: 'mline' }, h('span', { class: 'kicker' }, (m.pool ? 'Poule ' + m.pool : m.third ? '3e place' : m.round ? 'Tableau' : 'Match') + ', ' + setsLabel(t.setsToWin)),
+          h('span', null, m.status === 'todo' && mine ? null : h('span', { class: 'pill ' + cls }, label), refChip(m, names))),
+        tableTop(side(flip ? 'b' : 'a'), side(flip ? 'a' : 'b')),
+        played ? h('div', { class: 'chips' }, m.sets.map((x) => { const [l, r] = flip ? [x.b, x.a] : [x.a, x.b]; return h('span', { class: 'chip' + (l > r ? ' w' : '') }, l + '-' + r); })) : null);
+      const parts = [h('div', { class: 'bk' }, h('a', { class: 'back', href: '#t/' + tid }, '‹ ' + t.name)), L.isLive(m) ? liveHero(t, m, nm, null) : head];
+      const later = [];
       const err = h('div', { class: 'error', role: 'alert', id: 'score-error' });
       const canRef = (referee || m.ref === me) && !mine && m.p1 && m.p2 && !m.bye && m.status !== 'done' && t.status === 'live';
       if (mine && m.status === 'pending' && m.enteredBy === me) {
@@ -3420,12 +3661,12 @@ try {
           async (v) => { refSel.disabled = true; rerr.textContent = ''; try { await D.setMatchRef(tid, mid, v || null); } catch (e) { say(rerr, e.message || 'Erreur'); refSel.disabled = false; } });
         const unRef = m.ref ? h('button', { type: 'button', class: 'linkbtn', id: 'ref-remove' }, 'Retirer l’arbitre') : null;
         if (unRef) unRef.addEventListener('click', guarded(unRef, rerr, () => D.setMatchRef(tid, mid, null)));
-        parts.push(h('div', { class: 'card', id: 'choose-ref' }, h('h2', null, '🧑‍⚖️ Arbitre du match'),
+        later.push(h('div', { class: 'card', id: 'choose-ref' }, h('h2', null, 'Ajouter un arbitre'),
           h('p', { class: 'muted' }, m.ref ? names[m.ref] + ' arbitre ce match : il peut lancer le direct et valider le score.'
-            : 'Optionnel : choisis un joueur pour arbitrer (score en direct et validation).'),
+            : 'Facultatif : il pourra tenir le score en direct et valider.'),
           refSel, unRef, rerr));
-        parts.push(h('div', { class: 'card' }, h('h2', null, 'Saisir le score'),
-          setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.enterScore(tid, m.id, sets), 'Envoyer')));
+        parts.push(setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.enterScore(tid, m.id, sets), 'Envoyer le score', '',
+          { me: flip ? 'b' : 'a', heads: false, fix: true }));
       } else if (mine && L.isLive(m)) {
         parts.push(h('div', { class: 'card', id: 'live-note' }, '📡 Match en direct : l’arbitre tient le score. Le résultat sera validé à la fin.'));
       } else if (canRef) {
@@ -3433,7 +3674,7 @@ try {
           L.isLive(m) ? '📡 Reprendre le direct' : '▶ Lancer le direct'));
         parts.push(h('div', { class: 'card', id: 'referee-form' }, h('h2', null, '🧑‍⚖️ Saisie arbitre'),
           h('p', { class: 'muted' }, m.status === 'pending' ? nm(m.enteredBy) + ' a proposé ' + setsText(m) + '. Ta saisie tranche et valide le match.' : 'Ta saisie valide le match directement.'),
-          setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.refereeScore(tid, m.id, sets), 'Valider comme arbitre', 'gold')));
+          setsEditor(() => t.setsToWin, () => nm(m.p1), () => nm(m.p2), (sets) => D.refereeScore(tid, m.id, sets), 'Valider comme arbitre', 'gold', { fix: true })));
       }
       if (m.status === 'done' && !m.bye && m.p1 && m.p2) {
         if (m.live && m.live.log) parts.push(statsCard(m.live.log, m.live.first, t.setsToWin, nm(m.p1), nm(m.p2)));
@@ -3442,11 +3683,11 @@ try {
           hash: '#t/' + tid + '/m/' + mid })));
       }
       if (mine && m.status === 'todo' && t.status === 'live') {
-        parts.push(waButton('📲 Prévenir ' + splitName(nm(opp))[0] + ' sur WhatsApp',
+        later.push(waButton('Prévenir ' + splitName(nm(opp))[0] + ' sur WhatsApp',
           '🏓 ' + splitName(nm(opp))[0] + ', notre match' + (m.pool ? ' de la Poule ' + m.pool : m.third ? ' pour la 3e place' : m.round ? ' du tableau' : '') + ' est prêt !\n'
           + t.name + ' · ' + setsLabel(t.setsToWin) + '\n👉 ' + appLink('#t/' + tid + '/m/' + mid), 'notify-opp'));
       }
-      box.replaceChildren(...parts.filter(Boolean));
+      box.replaceChildren(...[...parts, ...later].filter(Boolean));
     }, () => loadFail(box));
     box.stop = stop;
     return box;
@@ -3490,6 +3731,10 @@ try {
     if (key === lastKey) return;
     lastKey = key;
     stops.splice(0).forEach((stop) => stop());
+    closeMenu();
+    const acc = document.getElementById('account-btn');
+    if (acc) acc.remove();
+    if (role === 'player' || role === 'admin') document.querySelector('body > header').append(accountButton());
     const screen = screens[r]();
     const withNav = (role === 'player' || role === 'admin') && NAV_ACTIVE[r];
     document.body.classList.toggle('has-nav', !!withNav);
@@ -3517,7 +3762,11 @@ try {
   let alertTimer = null;
   const showAlert = () => {
     if (alertTimer || !alertQueue.length) return;
+    // Pendant qu'on tient un score en direct, l'alerte attend : elle cacherait la table.
+    if (document.querySelector('#live-screen.full')) { alertTimer = setTimeout(() => { alertTimer = null; showAlert(); }, 3000); return; }
     const a = alertQueue.shift();
+    // Déjà sous les yeux (carte « Confirmer » de l'accueil) : pas d'alerte en plus.
+    if (a.mid && document.querySelector('main [data-confirm="' + a.mid + '"]')) { showAlert(); return; }
     const el = h('a', { class: 'notif', id: 'app-alert', role: 'status', 'aria-live': 'polite', href: a.href || '#home', 'data-alert': a.kind },
       h('span', { class: 'ic', 'aria-hidden': 'true' }, a.icon), h('span', { class: 'tx' }, h('b', null, a.title), h('small', null, a.text)),
       h('button', { type: 'button', class: 'x', 'aria-label': 'Fermer l’alerte', onclick: (ev) => { ev.preventDefault(); done(); } }, '✕'));
@@ -3528,7 +3777,8 @@ try {
     try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* rien */ }
     alertTimer = setTimeout(done, 8000);
   };
-  const pushAlert = (a) => { alertQueue.push(a); showAlert(); };
+  // Score à confirmer : on laisse d'abord l'accueil afficher sa carte.
+  const pushAlert = (a) => { if (a.mid) setTimeout(() => { alertQueue.push(a); showAlert(); }, 900); else { alertQueue.push(a); showAlert(); } };
   UI.pushAlert = pushAlert;
   const soundCard = () => {
     const b = h('button', { type: 'button', class: 'toggle', id: 'sound-toggle', 'aria-pressed': String(soundOn()) }, h('i'), '🔊 Son des alertes');
@@ -3560,7 +3810,7 @@ try {
           if (m.bye || !m.p1 || !m.p2) continue;
           const mine = m.p1 === me || m.p2 === me, opp = m.p1 === me ? m.p2 : m.p1, href = '#t/' + t.id + '/m/' + m.id;
           if (mine && L.isLive(m) && m.live.by !== me) fire('live:' + t.id + ':' + m.id, { kind: 'live', icon: '🏓', title: 'Ton match commence\u00a0!', text: 'En direct contre ' + nm(opp) + ' · ' + t.name, href });
-          if (mine && m.status === 'pending' && m.enteredBy !== me) fire('pend:' + t.id + ':' + m.id + ':' + JSON.stringify(m.sets), { kind: 'pending', icon: '✍️', title: 'Un score attend ta confirmation', text: nm(m.enteredBy) + ' propose ' + setsText(m), href });
+          if (mine && m.status === 'pending' && m.enteredBy !== me) fire('pend:' + t.id + ':' + m.id + ':' + JSON.stringify(m.sets), { kind: 'pending', mid: m.id, icon: '✍️', title: 'Un score attend ta confirmation', text: nm(m.enteredBy) + ' propose ' + setsText(m), href });
           if (m.ref === me && m.status === 'todo') fire('ref:' + t.id + ':' + m.id, { kind: 'ref', icon: '🧑‍⚖️', title: 'On te désigne arbitre', text: nm(m.p1) + ' vs ' + nm(m.p2) + ' · ' + t.name, href });
           if (mine && L.isKO(m) && t.format === 'poolsko') fire('qual:' + t.id, { kind: 'qual', icon: '🏆', title: 'Tu es qualifié pour la phase finale\u00a0!', text: t.name, href: '#t/' + t.id });
         }
@@ -3569,7 +3819,7 @@ try {
         if (f.p1 !== me && f.p2 !== me) continue;
         const opp = f.p1 === me ? f.p2 : f.p1;
         if (f.status === 'live' && f.live && f.live.by !== me) fire('flive:' + f.id, { kind: 'live', icon: '🤝', title: 'Ton amical est en direct', text: nm(opp) + ' tient le score', href: '#matchs/amicaux' });
-        if (f.status === 'pending' && f.enteredBy !== me) fire('fpend:' + f.id, { kind: 'pending', icon: '✍️', title: 'Un score attend ta confirmation', text: 'Amical contre ' + nm(opp), href: '#matchs/amicaux' });
+        if (f.status === 'pending' && f.enteredBy !== me) fire('fpend:' + f.id, { kind: 'pending', mid: f.id, icon: '✍️', title: 'Un score attend ta confirmation', text: 'Amical contre ' + nm(opp), href: '#matchs/amicaux' });
       }
     };
     const subs = {};

@@ -29,4 +29,10 @@ async function openApp(page, hash = '', { sw = false } = {}) {
   await page.goto('/index.html?emulator=1' + (hash ? '#' + hash.replace(/^#/, '') : ''));
 }
 
-module.exports = { openApp, routeFirebaseCdn };
+// v2.0 : « Se déconnecter » est dans le menu du compte (bouton rond en haut à droite).
+async function logout(page) {
+  await page.getByRole('button', { name: 'Mon compte' }).click();
+  await page.locator('#logout').click();
+}
+
+module.exports = { openApp, routeFirebaseCdn, logout };

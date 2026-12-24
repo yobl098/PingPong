@@ -22,7 +22,7 @@ async function playerIn(browser, name, code) {
   await page.getByLabel('Nom', { exact: true }).fill(name);
   await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(code);
   await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
-  await expect(page.locator('#hello')).toHaveText('Salut ' + name);
+  await expect(page.locator('#hello')).toContainText(name);
   return { ctx, page };
 }
 
@@ -90,19 +90,25 @@ test('admin : supprime un match de poule, remet à jouer un match du tableau, su
   });
   // poule de 3 = 3 matchs ; on en supprime un
   await page.evaluate((id) => { location.hash = '#admin/t/' + id; }, ids.tp);
-  await expect(page.locator('[data-delmatch]')).toHaveCount(3);
+  await expect(page.locator('[data-match]')).toHaveCount(3);
+  // v2.0 : « Supprimer le match » n'apparaît qu'une fois le match ouvert
+  await expect(page.locator('[data-delmatch]')).toHaveCount(0);
+  await page.locator('[data-match]').first().getByRole('button', { name: 'Saisir' }).click();
+  await expect(page.locator('[data-delmatch]')).toHaveText('✕ Supprimer le match');
   page.once('dialog', (d) => d.accept());
-  await page.locator('[data-delmatch]').first().click();
-  await expect(page.locator('[data-delmatch]')).toHaveCount(2);
+  await page.locator('[data-delmatch]').click();
+  await expect(page.locator('[data-match]')).toHaveCount(2);
   // tableau : le match joué est remis à jouer (pas supprimé)
   await page.evaluate((id) => { location.hash = '#admin/t/' + id; }, ids.te);
-  await expect(page.locator('[data-delmatch="r1s0"]')).toHaveText('↺');
+  await page.locator('[data-match="r1s0"]').getByRole('button', { name: 'Corriger' }).click();
+  await expect(page.locator('[data-delmatch="r1s0"]')).toHaveText('↺ Remettre à jouer');
   page.once('dialog', (d) => d.accept());
   await page.locator('[data-delmatch="r1s0"]').click();
   await expect(page.locator('#progress-text')).toHaveText('0 match joué sur 1');
   await expect(page.locator('[data-delmatch="r1s0"]')).toHaveCount(0);
   // supprimer tout le tournoi
   page.once('dialog', (d) => d.accept());
+  await page.locator('#tournament-menu').click();
   await page.locator('#delete-tournament').click();
   await expect(page).toHaveURL(/#admin\/tournaments$/);
   await expect(page.locator('#tournaments-list .tcard')).toHaveCount(1);

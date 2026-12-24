@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openApp, routeFirebaseCdn } = require('./helpers');
+const { openApp, routeFirebaseCdn, logout } = require('./helpers');
 // v1.8 : le formulaire de création de joueur s'ouvre avec « ➕ Nouveau » ; les actions d'un joueur sont dans son menu « ⋯ ».
 async function openCreate(page) {
   if (await page.locator('#create-player-form').isHidden()) await page.locator('#new-player-btn').click();
@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v1\.12 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v2\.0 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -100,7 +100,7 @@ test.describe('comptes et connexion', () => {
     for (const n of ['Younes', 'YOUNES', 'younès', '  Younès  ']) {
       await playerLogin(page, n, '1001');
       await expect(page.getByText('Salut Younès')).toBeVisible();
-      await page.getByRole('button', { name: 'Se déconnecter' }).click();
+      await logout(page);
       await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
     }
   });
@@ -185,7 +185,7 @@ test.describe('comptes et connexion', () => {
     await expect(pl.getByRole('alert')).toHaveText('Nom ou code incorrect');
     await playerLogin(pl, 'Younes', '2002');
     await expect(pl.getByText('Salut Younès')).toBeVisible();
-    await pl.getByRole('button', { name: 'Se déconnecter' }).click();
+    await logout(pl);
     // e-mail de remplacement : séparateur « . » (impossible dans un loginId)
     const logins = await (await fetch('http://127.0.0.1:8080/v1/projects/demo-pingpong/databases/(default)/documents/logins/younes', { headers: { authorization: 'Bearer owner' } })).json();
     expect(logins.fields.email.stringValue).toBe('younes.2@joueurs.pingpong');
@@ -278,7 +278,7 @@ test.describe('espace admin', () => {
   async function fillTournament(page, { name = 'Open', format = 'pools', setsToWin = '2', n, pools, third = false, qual }) {
     await page.goto(page.url().split('#')[0] + '#admin/new');
     await page.getByLabel('Nom du tournoi').fill(name);
-    await page.getByRole('radio', { name: { elim: '⚔️ Élimination directe', pools: '🔵 Poules', poolsko: '🏆 Poules + finale' }[format], exact: true }).check();
+    await page.getByRole('radio', { name: { elim: '⚔️ Élimination directe', pools: '🔵 Poules', poolsko: '🏆 Poules + finale' }[format] }).check();
     await page.getByRole('radio', { name: setsToWin === '1' ? '1 set' : setsToWin + ' sets', exact: true }).check();
     if (format !== 'pools' && !third) await page.locator('#t-third').click();
     if (qual === 1) await page.getByRole('radio', { name: '1er seulement' }).check();
@@ -299,7 +299,8 @@ test.describe('espace admin', () => {
     const ms = await matchesOf(page, tidOf(page));
     expect(ms).toHaveLength(20);
     expect(ms.every((m) => m.status === 'todo' && m.winner === null && m.sets.length === 0 && /^[AB]\d+$/.test(m.id))).toBe(true);
-    await expect(page.locator('[data-match] .pill', { hasText: 'À jouer' })).toHaveCount(20);
+    await expect(page.locator('[data-match]').getByRole('button', { name: 'Saisir' })).toHaveCount(20);
+    await expect(page.locator('[data-mfilter="todo"]')).toHaveText('À jouer 20');
   });
 
   test('elimination: 5 players gives 3 byes already done', async ({ page }) => {
@@ -339,9 +340,24 @@ test.describe('espace admin', () => {
     await expect(page.getByRole('button', { name: 'Lancer le tournoi' })).toBeEnabled();
   });
 
-  async function setScore(page, mid, sets, { closes = true } = {}) {
+  // v2.0 : les matchs sont rangés dans « À jouer » et « Joués » ; on ouvre l'onglet où se trouve le match.
+  const tab = (page, id) => page.locator('[data-mfilter="' + id + '"]').click();
+  async function showMatch(page, mid) {
     const row = page.locator('[data-match="' + mid + '"]');
-    await row.getByRole('button', { name: /^(Corriger|Saisir le score)$/ }).click();
+    await expect(async () => {
+      if (await row.count()) return;
+      await tab(page, 'todo');
+      if (!(await row.count())) await tab(page, 'done');
+      expect(await row.count()).toBe(1);
+    }).toPass();
+    return row;
+  }
+  const expectDone = async (page, mid) => { await tab(page, 'done'); await expect(page.locator('[data-match="' + mid + '"] .pill')).toHaveText('Confirmé'); };
+  const expectTodo = async (page, mid) => { await tab(page, 'todo'); await expect(page.locator('[data-match="' + mid + '"]')).toBeVisible(); };
+
+  async function setScore(page, mid, sets, { closes = true } = {}) {
+    const row = await showMatch(page, mid);
+    await row.getByRole('button', { name: /^(Corriger|Saisir)$/ }).click();
     for (let i = 0; i < sets.length; i++) {
       await row.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
       await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
@@ -360,8 +376,11 @@ test.describe('espace admin', () => {
     await expect(page.locator('#progress-text')).toHaveText('0 match joué sur 3');
     const mid = await page.locator('[data-match]').first().getAttribute('data-match');
     const row = page.locator('[data-match="' + mid + '"]');
-    await expect(row.getByRole('button', { name: 'Saisir le score' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Saisir' })).toBeVisible();
     await setScore(page, mid, [[11, 8], [7, 11], [6, 11]]);
+    // le match joué quitte « À jouer »
+    await expect(row).toHaveCount(0);
+    await tab(page, 'done');
     await expect(row.locator('.sb-row.w')).toHaveAttribute('data-side', 'b');
     await expect(row.locator('.sb-row.w .cup')).toBeVisible();
     await expect(row.locator('.sb-row.l')).toHaveAttribute('data-side', 'a');
@@ -374,8 +393,8 @@ test.describe('espace admin', () => {
     await expect(page.locator('[data-match]')).toHaveCount(1);
     await page.locator('#match-filter').getByRole('button', { name: /^À jouer/ }).click();
     await expect(page.locator('[data-match]')).toHaveCount(2);
-    await page.locator('#match-filter').getByRole('button', { name: /^Tous/ }).click();
-    await expect(page.locator('[data-match]')).toHaveCount(3);
+    await page.locator('#match-filter').getByRole('button', { name: 'Classement' }).click();
+    await expect(page.locator('#tournament-section [data-standing]')).toHaveCount(3);
   });
 
 
@@ -387,11 +406,11 @@ test.describe('espace admin', () => {
     await expect(page.locator('[data-match]')).toHaveCount(3);
     const tid = tidOf(page);
     await setScore(page, 'r1s0', [[11, 5], [11, 7]]);
-    await expect(page.locator('[data-match="r1s0"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, 'r1s0');
     await setScore(page, 'r1s1', [[11, 5], [11, 7]]);
-    await expect(page.locator('[data-match="r1s1"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, 'r1s1');
     await setScore(page, 'r2s0', [[11, 1], [11, 1]]);
-    await expect(page.locator('[data-match="r2s0"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, 'r2s0');
     let ms = Object.fromEntries((await matchesOf(page, tid)).map((m) => [m.id, m]));
     const oldWinner = ms.r1s0.winner;
     expect(ms.r1s0.winner).toBe(ms.r1s0.p1);
@@ -400,7 +419,7 @@ test.describe('espace admin', () => {
     const messages = [];
     page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
     await setScore(page, 'r1s0', [[5, 11], [7, 11]]);
-    await expect(page.locator('[data-match="r2s0"] .pill')).toHaveText('À jouer');
+    await expectTodo(page, 'r2s0');
     expect(messages).toEqual(['Le vainqueur change : les matchs suivants seront remis à jouer']);
     ms = Object.fromEntries((await matchesOf(page, tid)).map((m) => [m.id, m]));
     expect(ms.r1s0.winner).toBe(ms.r1s0.p2);
@@ -418,7 +437,7 @@ test.describe('espace admin', () => {
     await expect(page.getByText(/2 points d.écart/)).toBeVisible();
     await page.locator('[data-match="r1s0"]').getByRole('button', { name: 'Annuler' }).click();
     await setScore(page, 'r1s0', [[11, 9], [11, 7]]);
-    await expect(page.locator('[data-match="r1s0"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, 'r1s0');
     const ms = Object.fromEntries((await matchesOf(page, tidOf(page))).map((m) => [m.id, m]));
     expect(ms.r2s0.p1).toBe(ms.r1s0.p1);
     await expect.poll(async () => (await matchesOf(page, tidOf(page))).find((m) => m.id === 'r1s0').confirmedAt).toBeTruthy();
@@ -432,12 +451,18 @@ test.describe('espace admin', () => {
     await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
     const messages = [];
     page.once('dialog', (d) => { messages.push(d.message()); d.dismiss(); });
+    await page.getByRole('button', { name: 'Options du tournoi' }).click(); // v2.0 : menu « ⋯ »
     await page.getByRole('button', { name: 'Clôturer le tournoi' }).click();
     await expect.poll(() => messages.length).toBe(1);
     await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(1);
     page.once('dialog', (d) => { messages.push(d.message()); d.accept(); });
     await page.getByRole('button', { name: 'Clôturer le tournoi' }).click();
+    await expect(page.locator('#tournament-section .pill.done')).toHaveText('Terminé');
+    await page.getByRole('button', { name: 'Options du tournoi' }).click();
+    await expect(page.locator('#delete-tournament')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Clôturer le tournoi' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tournament-sheet')).toHaveCount(0);
     expect(messages).toEqual(Array(2).fill('Des matchs ne sont pas terminés : ils ne compteront pas. Clôturer quand même ?'));
     await page.getByRole('link', { name: 'Tournois' }).click();
     // v1.7 : filtre par statut, « En cours » par défaut
@@ -483,7 +508,7 @@ test.describe('espace admin', () => {
     const tid = tidOf(page);
     for (const id of ['r1s0', 'r1s1', 'r2s0']) {
       await setScore(page, id, WIN);
-      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+      await expectDone(page, id);
     }
     await expect.poll(async () => (await byIdOf(page, tid)).r2s0.confirmedAt).toBeTruthy();
     const before = await byIdOf(page, tid);
@@ -505,7 +530,7 @@ test.describe('espace admin', () => {
     const tid = tidOf(page);
     for (const id of ['r1s0', 'r1s1', 'r1s2', 'r1s3', 'r2s0', 'r2s1', 'r3s0']) {
       await setScore(page, id, WIN);
-      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+      await expectDone(page, id);
     }
     let ms = await byIdOf(page, tid);
     const oldW = ms.r1s0.winner;
@@ -513,7 +538,7 @@ test.describe('espace admin', () => {
     const messages = [];
     page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
     await setScore(page, 'r1s0', LOSE);
-    await expect(page.locator('[data-match="r3s0"] .pill')).toHaveText('À jouer');
+    await expectTodo(page, 'r3s0');
     expect(messages).toHaveLength(1);
     ms = await byIdOf(page, tid);
     const newW = ms.r1s0.p2;
@@ -531,7 +556,7 @@ test.describe('espace admin', () => {
     await seedPlayers(page, 5);
     await fillTournament(page, { format: 'elim', n: 5 });
     await page.getByRole('button', { name: 'Lancer le tournoi' }).click();
-    await expect(page.locator('[data-match]')).toHaveCount(7);
+    await expect(page.locator('[data-match]')).toHaveCount(4);
     const tid = tidOf(page);
     let ms = await byIdOf(page, tid);
     const real = Object.values(ms).find((m) => m.round === 1 && !m.bye);
@@ -542,9 +567,9 @@ test.describe('espace admin', () => {
     const messages = [];
     page.on('dialog', (d) => { messages.push(d.message()); d.accept(); });
     await setScore(page, real.id, WIN);
-    await expect(page.locator('[data-match="' + real.id + '"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, real.id);
     await setScore(page, real.id, LOSE);
-    await expect(page.locator('[data-match="' + real.id + '"] .pill')).toHaveText('Confirmé');
+    await expectDone(page, real.id);
     await expect.poll(async () => (await byIdOf(page, tid))[nx][mySide]).toBe(real.p2);
     ms = await byIdOf(page, tid);
     expect(ms[nx][otherSide]).toBe(byeFed);
@@ -561,7 +586,7 @@ test.describe('espace admin', () => {
     const tid = tidOf(page);
     for (const id of ['r1s0', 'r1s1', 'r2s0']) {
       await setScore(page, id, WIN);
-      await expect(page.locator('[data-match="' + id + '"] .pill')).toHaveText('Confirmé');
+      await expectDone(page, id);
     }
     await expect.poll(async () => (await byIdOf(page, tid)).r2s0.confirmedAt).toBeTruthy();
     const before = await byIdOf(page, tid);
@@ -604,6 +629,7 @@ test.describe('espace admin', () => {
   test('logout button and nav', async ({ page }) => {
     await adminIn(page);
     await expect(page.getByRole('link', { name: 'Nouveau tournoi' })).toBeVisible();
+    await page.locator('#account-btn').click();
     await page.getByRole('button', { name: 'Se connecter en joueur' }).click();
     await expect(page.getByRole('button', { name: /ENTRER SUR LE COURT/ })).toBeVisible();
   });
@@ -786,7 +812,7 @@ test.describe('espace joueur', () => {
     await page.getByLabel('Nom', { exact: true }).fill(name);
     await page.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(name.replace('Joueur', ''))));
     await page.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
-    await expect(page.locator('#hello')).toHaveText('Salut ' + name);
+    await expect(page.locator('#hello')).toContainText(name);
     return page;
   }
 
@@ -862,7 +888,7 @@ test.describe('espace joueur', () => {
     await pa.getByLabel('Nom', { exact: true }).fill(A);
     await pa.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + Number(A.replace('Joueur', ''))));
     await pa.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
-    await expect(pa.locator('#hello')).toHaveText('Salut ' + A);
+    await expect(pa.locator('#hello')).toContainText(A);
     await goto(pa, 't/' + tid + '/m/' + m.id);
     await expect(pa.locator('[data-set="1"][data-side="a"]')).toBeVisible();
     const writes = [];
@@ -902,9 +928,13 @@ test.describe('espace joueur', () => {
     await p.getByRole('button', { name: 'Matchs' }).click();
     await expect(p.locator('[data-match]')).toHaveCount(3);
     await expect(p.getByRole('link', { name: 'Saisir' })).toHaveCount(2);
-    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Classement', '#general'], ['Règles', '#regles']]) {
+    for (const [label, href] of [['Accueil', '#home'], ['Matchs', '#matchs'], ['Tournoi', '#t/' + tid], ['Classement', '#general']]) {
       await expect(p.locator('nav.bottom').getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
+    // v2.0 : les règles sont dans le menu du compte (bouton rond en haut à droite)
+    await p.locator('#account-btn').click();
+    await expect(p.locator('#account-rules')).toHaveAttribute('href', '#regles');
+    await p.keyboard.press('Escape');
     // saisie directe sur le match d'autres joueurs : pas de formulaire
     const other = (await matchesOfTid(p, tid)).find((m) => ![m.p1, m.p2].includes(Object.keys(names).find((k) => names[k] === 'Joueur1')));
     await goto(p, 't/' + tid + '/m/' + other.id);
@@ -1158,7 +1188,7 @@ test.describe('espace joueur', () => {
       }
     }
     await expect(ref.locator('#live-over')).toContainText(n1);
-    await expect(pt(n1)).toBeDisabled();
+    await expect(pt(n1)).toBeHidden(); // v2.0 : match terminé, la table laisse la place au vainqueur
     await ref.locator('#live-validate').click();
     await expect.poll(async () => (await matchesOfTid(ref, tid)).find((m) => m.id === target.id).status).toBe('done');
     const done = (await matchesOfTid(ref, tid)).find((m) => m.id === target.id);

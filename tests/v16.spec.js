@@ -54,12 +54,17 @@ test.describe('v1.6 parcours', () => {
     await goto(admin, 't/' + tid);
     await admin.getByRole('button', { name: 'Matchs' }).click();
     const heads = admin.locator('.tour-head');
-    await expect(heads).toHaveText(['Poule A · Tour 1', 'Poule A · Tour 2 · en cours', 'Poule A · Tour 3']);
+    // v2.0 : les matchs à jouer d'abord, les joués dans leur onglet
+    await expect(heads).toHaveText(['Poule A · Tour 2 · en cours', 'Poule A · Tour 3']);
     await expect(admin.locator('.tour-head.cur')).toHaveCount(1);
+    await admin.locator('[data-mfilter="done"]').click();
+    await expect(heads).toHaveText(['Poule A · Tour 1']);
     await expect(admin.locator('#tournament-view [data-type="pools"]')).toContainText('Poules');
     // admin : mêmes tours dans la gestion du tournoi
     await goto(admin, 'admin/t/' + tid);
-    await expect(admin.locator('.tour-head')).toHaveText(['Poule A · Tour 1', 'Poule A · Tour 2 · en cours', 'Poule A · Tour 3']);
+    await expect(admin.locator('.tour-head')).toHaveText(['Poule A · Tour 2 · en cours', 'Poule A · Tour 3']);
+    await admin.locator('[data-mfilter="done"]').click();
+    await expect(admin.locator('.tour-head')).toHaveText(['Poule A · Tour 1']);
     // élimination directe : badge rouge + détail du tableau
     await goto(admin, 't/' + elimTid);
     await expect(admin.locator('[data-type="elim"]').first()).toHaveText('⚔️ Élimination directe');
