@@ -2,300 +2,229 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // UID du compte admin réel (compte créé par Younes dans Firebase Authentication ; public, non secret).
+    // ===== QUI ? =====
+
+    // Compte admin (cet identifiant est public, ce n'est pas un mot de passe).
     function isAdmin() { return request.auth != null && request.auth.uid == 'OIjXppQmYFWnbZbRa4RUqa01Zfh2'; }
 
-    // Compte de connexion actif, rattaché à un joueur par l'admin.
-    function uidDoc() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
-    function myPid() { return get(uidDoc()).data.pid; }
-    // Compte actif ET joueur non désactivé (pub/main/players/{pid}.active != false).
-    function isActivePlayer() {
-      return request.auth != null && exists(uidDoc()) && get(uidDoc()).data.active == true
-        && get(/databases/$(database)/documents/pub/main/players/$(myPid())).data.active != false;
+    // Joueur connecté : compte de connexion actif et joueur non désactivé.
+    function accountPath() { return /databases/$(database)/documents/uids/$(request.auth.uid); }
+    function me() { return get(accountPath()).data.pid; }
+    function player(pid) { return get(/databases/$(database)/documents/pub/main/players/$(pid)).data; }
+    function isPlayer() {
+      return request.auth != null && exists(accountPath())
+        && get(accountPath()).data.active == true
+        && player(me()).active != false;
     }
-    function playerDoc(pid) { return get(/databases/$(database)/documents/pub/main/players/$(pid)); }
-    // Rôle arbitre : donné par l'admin (pub/main/players/{pid}.referee == true).
-    function isReferee() { return playerDoc(myPid()).data.get('referee', false) == true; }
+    function isActive(pid) {
+      return exists(/databases/$(database)/documents/pub/main/players/$(pid)) && player(pid).active != false;
+    }
 
-    // sets : liste de 1 à 5 maps {a, b}, entiers 0..99 (la validité fine est côté client).
+    // ===== OUTILS =====
+
+    function before() { return resource.data; }
+    function after() { return request.resource.data; }
+    function changesOnly(fields) { return after().diff(before()).affectedKeys().hasOnly(fields); }
+    function isNow(date) { return date == request.time; }
+
+    // Un set : {a, b}, entiers de 0 à 99. Un match : 1 à 5 sets.
     function validSet(s) {
-      return s is map
-        && s.keys().hasOnly(['a', 'b'])
-        && s.keys().hasAll(['a', 'b'])
-        && s.a is int && s.b is int
-        && s.a >= 0 && s.a <= 99
-        && s.b >= 0 && s.b <= 99;
+      return s is map && s.keys().hasOnly(['a', 'b']) && s.keys().hasAll(['a', 'b'])
+        && s.a is int && s.a >= 0 && s.a <= 99
+        && s.b is int && s.b >= 0 && s.b <= 99;
     }
-    // Score en direct : journal des points ('a'/'b'), serveur initial, auteur, horodatage serveur,
-    // et (v1.7, facultatif) le joueur à gauche de l'arbitre au 1er set.
+    function validSets(s) {
+      return s is list && s.size() >= 1 && s.size() <= 5
+        && validSet(s[0])
+        && (s.size() < 2 || validSet(s[1]))
+        && (s.size() < 3 || validSet(s[2]))
+        && (s.size() < 4 || validSet(s[3]))
+        && (s.size() < 5 || validSet(s[4]));
+    }
+    // Direct : points joués ('a' ou 'b'), 1er serveur, joueur à gauche (facultatif), auteur, heure.
     function validLive(l) {
-      return l is map
-        && l.keys().hasOnly(['log', 'first', 'by', 'at', 'left'])
-        && l.get('left', 'a') in ['a', 'b']
+      return l is map && l.keys().hasOnly(['log', 'first', 'left', 'by', 'at'])
         && l.log is string && l.log.size() <= 400 && l.log.matches('[ab]*')
-        && l.first in ['a', 'b']
-        && l.by == myPid()
-        && l.at == request.time;
-    }
-    function validSets(sets) {
-      return sets is list && sets.size() >= 1 && sets.size() <= 5
-        && validSet(sets[0])
-        && (sets.size() < 2 || validSet(sets[1]))
-        && (sets.size() < 3 || validSet(sets[2]))
-        && (sets.size() < 4 || validSet(sets[3]))
-        && (sets.size() < 5 || validSet(sets[4]));
+        && l.first in ['a', 'b'] && l.get('left', 'a') in ['a', 'b']
+        && l.by == me() && isNow(l.at);
     }
 
-    // ---- Comptes et identifiants ----
+    // ===== COMPTES =====
+
     match /uids/{uid} {
       allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow write: if isAdmin();
     }
     match /logins/{loginId} {
       allow get: if true;
-      allow list: if isAdmin();
-      allow write: if isAdmin();
+      allow list, write: if isAdmin();
     }
 
-    // ---- Données publiques ----
+    // ===== DONNÉES PUBLIQUES : tout le monde lit, l'admin écrit tout =====
+
     match /pub/{document=**} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    match /pub/main/tournaments/{tid}/matches/{mid} {
+    // ===== TOURNOI ENTRE AMIS : créé et géré par un joueur =====
 
-      function tournamentLive() {
+    match /pub/main/tournaments/{tid} {
+      allow create: if isPlayer()
+        && after().keys().hasOnly(['name', 'date', 'format', 'setsToWin', 'playerIds', 'status', 'createdAt',
+             'pools', 'thirdPlace', 'qualifiers', 'friends', 'createdBy'])
+        && after().friends == true && after().createdBy == me()
+        && after().status == 'live' && isNow(after().createdAt)
+        && after().name is string && after().name.size() >= 1 && after().name.size() <= 60
+        && after().format in ['pools', 'elim', 'poolsko']
+        && after().setsToWin in [1, 2, 3]
+        && after().playerIds is list && after().playerIds.size() >= 2 && after().playerIds.size() <= 64;
+
+      // L'organisateur lance la phase finale et clôture, rien d'autre.
+      allow update: if isPlayer()
+        && before().get('friends', false) == true && before().get('createdBy', null) == me()
+        && changesOnly(['status', 'finalsAt'])
+        && after().status in ['live', 'done']
+        && (changesOnly(['status']) || isNow(after().finalsAt));
+    }
+
+    // ===== MATCHS DE TOURNOI =====
+
+    match /pub/main/tournaments/{tid}/matches/{mid} {
+      function isLiveTournament() {
         return get(/databases/$(database)/documents/pub/main/tournaments/$(tid)).data.status == 'live';
       }
-
-      function isParticipant() {
-        return myPid() == resource.data.p1 || myPid() == resource.data.p2;
+      function matchAfter(id) {
+        return getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)/matches/$(id)).data;
       }
-      // Arbitre de ce match : rôle donné par l'admin, ou désigné sur le match par un des 2 joueurs (champ ref).
-      function isMatchReferee() {
-        return isReferee() || resource.data.get('ref', null) == myPid();
+      function playsHere() { return me() == before().p1 || me() == before().p2; }
+      // Arbitre : rôle donné par l'admin, ou désigné sur ce match. Jamais sur son propre match.
+      function refereesHere() {
+        return (player(me()).get('referee', false) == true || before().get('ref', null) == me()) && !playsHere();
       }
-      // Un des 2 joueurs désigne (ou retire) l'arbitre du match : un joueur actif qui ne joue pas ce match.
-      function isSetRef() {
-        let d = request.resource.data;
-        return resource.data.status == 'todo'
-          && resource.data.get('live', null) == null
-          && resource.data.p1 != null && resource.data.p2 != null
-          && isParticipant()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
-          && (d.ref == null
-            || (d.ref is string && d.ref != resource.data.p1 && d.ref != resource.data.p2
-              && exists(/databases/$(database)/documents/pub/main/players/$(d.ref))
-              && playerDoc(d.ref).data.active != false));
+      function hasPlayers() { return before().p1 != null && before().p2 != null && before().get('bye', false) != true; }
+      function isFree() { return before().status == 'todo' && before().get('live', null) == null; }
+      function validResult() {
+        return after().enteredBy == me()
+          && after().winner is string && (after().winner == before().p1 || after().winner == before().p2)
+          && validSets(after().sets);
       }
 
-      // todo -> pending (impossible pendant un direct : c'est l'arbitre qui tient le score)
-      function isEntry() {
-        let d = request.resource.data;
-        return resource.data.status == 'todo'
-          && resource.data.get('live', null) == null
-          && resource.data.p1 != null && resource.data.p2 != null
-          && resource.data.get('bye', false) != true
-          && d.status == 'pending'
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'sets', 'enteredBy', 'winner'])
-          && isParticipant()
-          && d.enteredBy == myPid()
-          && d.winner is string
-          && (d.winner == resource.data.p1 || d.winner == resource.data.p2)
-          && validSets(d.sets);
+      // Un joueur du match propose le score.
+      function entersScore() {
+        return isFree() && hasPlayers() && playsHere()
+          && after().status == 'pending'
+          && changesOnly(['status', 'sets', 'enteredBy', 'winner'])
+          && validResult();
+      }
+      // L'autre joueur confirme...
+      function confirms() {
+        return before().status == 'pending' && playsHere() && me() != before().enteredBy
+          && after().status == 'done'
+          && changesOnly(['status', 'confirmedAt']) && isNow(after().confirmedAt);
+      }
+      // ... ou conteste : le match redevient « à jouer ».
+      function contests() {
+        return before().status == 'pending' && playsHere() && me() != before().enteredBy
+          && after().status == 'todo'
+          && changesOnly(['status', 'sets', 'enteredBy', 'winner'])
+          && after().sets == [] && after().enteredBy == null && after().winner == null;
+      }
+      // Un joueur du match désigne ou retire l'arbitre.
+      function choosesReferee() {
+        return isFree() && before().p1 != null && before().p2 != null && playsHere()
+          && changesOnly(['ref'])
+          && (after().ref == null
+            || (after().ref is string && after().ref != before().p1 && after().ref != before().p2 && isActive(after().ref)));
+      }
+      // L'arbitre tient le direct (ou l'arrête)...
+      function keepsLive() {
+        return before().status == 'todo' && hasPlayers() && refereesHere()
+          && changesOnly(['live'])
+          && (!('live' in after()) || validLive(after().live));
+      }
+      // ... et valide le score final.
+      function refereeValidates() {
+        return before().status in ['todo', 'pending'] && hasPlayers() && refereesHere()
+          && after().status == 'done'
+          && changesOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy', 'live'])
+          && (!('live' in after()) || after().live == before().get('live', null))
+          && after().refereeBy == me() && isNow(after().confirmedAt)
+          && validResult();
       }
 
-      // pending -> done (par l'autre participant)
-      function isConfirm() {
-        return resource.data.status == 'pending'
-          && request.resource.data.status == 'done'
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'confirmedAt'])
-          && request.resource.data.confirmedAt == request.time
-          && isParticipant()
-          && myPid() != resource.data.enteredBy;
+      // Tableau : une place vide reçoit le bon joueur dès que le match d'avant est terminé.
+      function fills(side) {
+        return before().status == 'todo' && changesOnly([side]) && before()[side] == null && after()[side] != null;
       }
-
-      // pending -> todo (par l'autre participant)
-      function isContest() {
-        let d = request.resource.data;
-        return resource.data.status == 'pending'
-          && d.status == 'todo'
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'sets', 'enteredBy', 'winner'])
-          && isParticipant()
-          && myPid() != resource.data.enteredBy
-          && d.sets == []
-          && d.enteredBy == null
-          && d.winner == null;
-      }
-
-      // Arbitre (rôle donné par l'admin) : saisit le score d'un match où il ne joue pas, validé directement.
-      // Depuis 'todo' ou 'pending' (il tranche un score proposé).
-      function isRefereeScore() {
-        let d = request.resource.data;
-        return (resource.data.status == 'todo' || resource.data.status == 'pending')
-          && resource.data.p1 != null && resource.data.p2 != null
-          && resource.data.get('bye', false) != true
-          && isMatchReferee()
-          && !isParticipant()
-          && d.status == 'done'
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['status', 'sets', 'enteredBy', 'winner', 'confirmedAt', 'refereeBy', 'live'])
-          && (!('live' in d) || d.live == resource.data.get('live', null))
-          && d.enteredBy == myPid()
-          && d.refereeBy == myPid()
-          && d.confirmedAt == request.time
-          && d.winner is string
-          && (d.winner == resource.data.p1 || d.winner == resource.data.p2)
-          && validSets(d.sets);
-      }
-
-      // Score en direct (v1.4) : l'arbitre d'un match où il ne joue pas écrit seulement le champ live
-      // (journal des points 'a'/'b'), ou le retire (arrêt du direct). Le résultat final passe par isRefereeScore.
-      function isLiveUpdate() {
-        let d = request.resource.data;
-        return resource.data.status == 'todo'
-          && resource.data.p1 != null && resource.data.p2 != null
-          && resource.data.get('bye', false) != true
-          && isMatchReferee()
-          && !isParticipant()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live'])
-          && (!('live' in d) || validLive(d.live));
-      }
-
-      // Avancement en élimination (créneaux numérotés depuis 0) :
-      // r{R}s{S}.p1 <- vainqueur de r{R-1}s{2S}, r{R}s{S}.p2 <- vainqueur de r{R-1}s{2S+1}.
-      function isAdvanceOn(side, offset) {
+      // Vainqueur : r2s1.p1 vient de r1s2, r2s1.p2 vient de r1s3.
+      function winnerMoves(side, offset) {
         let rs = mid.split('r')[1].split('s');
-        let feeder = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)/matches/$('r' + string(int(rs[0]) - 1) + 's' + string(2 * int(rs[1]) + offset))).data;
-        return resource.data.status == 'todo'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([side])
-          && resource.data[side] == null
-          && request.resource.data[side] != null
-          && feeder.status == 'done'
-          && feeder.winner == request.resource.data[side];
+        let from = matchAfter('r' + string(int(rs[0]) - 1) + 's' + string(2 * int(rs[1]) + offset));
+        return fills(side) && from.status == 'done' && from.winner == after()[side];
       }
-      function isAdvance() {
-        return mid.matches('r([2-9]|[1-9][0-9]+)s[0-9]+')
-          && (isAdvanceOn('p1', 0) || isAdvanceOn('p2', 1));
+      // Perdant d'une demi-finale : vers le match pour la 3e place (p3).
+      function loserMoves(side, i) {
+        let from = matchAfter(before().from[i]);
+        return fills(side) && from.status == 'done' && from.get('bye', false) != true
+          && from.winner != after()[side] && (from.p1 == after()[side] || from.p2 == after()[side]);
       }
-
-      // Match pour la 3e place (v1.5) : p3.p1 <- perdant de from[0], p3.p2 <- perdant de from[1] (demi-finales).
-      function isThirdOn(side, idx) {
-        let feeder = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)/matches/$(resource.data.from[idx])).data;
-        return resource.data.status == 'todo'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([side])
-          && resource.data[side] == null
-          && request.resource.data[side] != null
-          && feeder.status == 'done'
-          && feeder.get('bye', false) != true
-          && feeder.winner != request.resource.data[side]
-          && (feeder.p1 == request.resource.data[side] || feeder.p2 == request.resource.data[side]);
-      }
-      function isThirdAdvance() {
-        return mid == 'p3' && resource.data.get('from', null) is list && resource.data.from.size() == 2
-          && (isThirdOn('p1', 0) || isThirdOn('p2', 1));
+      function advances() {
+        return (mid.matches('r([2-9]|[1-9][0-9]+)s[0-9]+') && (winnerMoves('p1', 0) || winnerMoves('p2', 1)))
+          || (mid == 'p3' && before().get('from', null) is list && before().from.size() == 2
+            && (loserMoves('p1', 0) || loserMoves('p2', 1)));
       }
 
-      // Le joueur ne peut ni créer ni supprimer de match (admin seulement, via pub/**)...
-      allow update: if isActivePlayer() && tournamentLive()
-        && (isEntry() || isConfirm() || isContest() || isRefereeScore() || isLiveUpdate() || isSetRef() || isAdvance() || isThirdAdvance());
+      allow update: if isPlayer() && isLiveTournament()
+        && (entersScore() || confirms() || contests() || refereeValidates() || keepsLive() || choosesReferee() || advances());
 
-      // ... sauf (v1.12) l'organisateur d'un tournoi entre amis : il crée les matchs au lancement et à la phase finale,
-      // tous « à jouer » (ou exempts, déjà gagnés, sans score). Les scores suivent ensuite les règles ci-dessus.
-      function friendsOrganizerAfter() {
+      // L'organisateur d'un tournoi entre amis crée les matchs, sans score.
+      function isOrganizer() {
         let t = getAfter(/databases/$(database)/documents/pub/main/tournaments/$(tid)).data;
-        return t.get('friends', false) == true && t.get('createdBy', null) == myPid() && t.status == 'live';
+        return t.get('friends', false) == true && t.get('createdBy', null) == me() && t.status == 'live';
       }
-      allow create: if isActivePlayer() && friendsOrganizerAfter()
-        && request.resource.data.keys().hasOnly(['pool', 'round', 'slot', 'third', 'from', 'p1', 'p2', 'bye', 'status', 'winner', 'sets', 'enteredBy'])
-        && request.resource.data.sets == []
-        && request.resource.data.enteredBy == null
-        && ((request.resource.data.status == 'todo' && request.resource.data.winner == null)
-          || (request.resource.data.status == 'done' && request.resource.data.bye == true));
+      allow create: if isPlayer() && isOrganizer()
+        && after().keys().hasOnly(['pool', 'round', 'slot', 'third', 'from', 'p1', 'p2', 'bye', 'status', 'winner', 'sets', 'enteredBy'])
+        && after().sets == [] && after().enteredBy == null
+        && ((after().status == 'todo' && after().winner == null) || (after().status == 'done' && after().bye == true));
     }
 
-    // ---- v1.12 : tournoi entre amis, créé par un joueur actif (hors classement officiel) ----
-    match /pub/main/tournaments/{tid} {
-      function isFriendsOrganizer(d) { return d.get('friends', false) == true && d.get('createdBy', null) == myPid(); }
-      allow create: if isActivePlayer()
-        && request.resource.data.keys().hasOnly(['name', 'date', 'format', 'setsToWin', 'playerIds', 'status', 'createdAt', 'pools', 'thirdPlace', 'qualifiers', 'friends', 'createdBy'])
-        && request.resource.data.friends == true
-        && request.resource.data.createdBy == myPid()
-        && request.resource.data.status == 'live'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
-        && request.resource.data.format in ['pools', 'elim', 'poolsko']
-        && request.resource.data.setsToWin in [1, 2, 3]
-        && request.resource.data.playerIds is list && request.resource.data.playerIds.size() >= 2 && request.resource.data.playerIds.size() <= 64;
-      // L'organisateur lance la phase finale (finalsAt) et clôture son tournoi ; rien d'autre.
-      allow update: if isActivePlayer() && isFriendsOrganizer(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'finalsAt'])
-        && request.resource.data.status in ['live', 'done']
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['finalsAt']) || request.resource.data.finalsAt == request.time);
-    }
+    // ===== MATCHS AMICAUX : entre deux joueurs, sans admin =====
 
-    // ---- Matchs amicaux : entre joueurs, sans admin, hors classement officiel ----
     match /pub/main/friendlies/{fid} {
-      function other(d) { return d.p1 == myPid() ? d.p2 : d.p1; }
-      function isFriendlyPlayer(d) { return myPid() == d.p1 || myPid() == d.p2; }
-      function validNew(d) {
-        return d.p1 is string && d.p2 is string
-          && d.p1 != d.p2
-          && isFriendlyPlayer(d)
-          && exists(/databases/$(database)/documents/pub/main/players/$(other(d)))
-          && playerDoc(other(d)).data.active != false
+      function plays(d) { return me() == d.p1 || me() == d.p2; }
+      function validResult(d) { return (d.winner == d.p1 || d.winner == d.p2) && validSets(d.sets); }
+      function validFriendly() {
+        let d = after();
+        return d.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt', 'live'])
+          && d.p1 is string && d.p2 is string && d.p1 != d.p2 && plays(d)
+          && isActive(d.p1 == me() ? d.p2 : d.p1)
           && d.setsToWin in [1, 2, 3]
-          && d.enteredBy == myPid()
-          && d.createdAt == request.time;
+          && d.enteredBy == me() && isNow(d.createdAt);
       }
-      // Création : un participant propose un score (status 'pending'), l'adversaire est un joueur actif.
-      // Ou (v1.4) il lance un direct : status 'live', aucun score, journal de points vide.
-      allow create: if isActivePlayer() && validNew(request.resource.data)
-        && ((request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt'])
-            && request.resource.data.status == 'pending'
-            && (request.resource.data.winner == request.resource.data.p1 || request.resource.data.winner == request.resource.data.p2)
-            && validSets(request.resource.data.sets))
-          || (request.resource.data.keys().hasOnly(['p1', 'p2', 'setsToWin', 'sets', 'status', 'enteredBy', 'winner', 'createdAt', 'live'])
-            && request.resource.data.status == 'live'
-            && request.resource.data.sets == []
-            && request.resource.data.winner == null
-            && validLive(request.resource.data.live)));
-      // Confirmation par l'adversaire.
-      allow update: if isActivePlayer()
-        && resource.data.status == 'pending'
-        && isFriendlyPlayer(resource.data) && myPid() != resource.data.enteredBy
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedAt'])
-        && request.resource.data.status == 'done'
-        && request.resource.data.confirmedAt == request.time;
-      // Direct en cours : un des deux joueurs met à jour le journal des points.
-      allow update: if isActivePlayer()
-        && resource.data.status == 'live'
-        && isFriendlyPlayer(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live'])
-        && validLive(request.resource.data.live);
-      // Fin du direct : le score final part en confirmation chez l'adversaire (status 'pending').
-      allow update: if isActivePlayer()
-        && resource.data.status == 'live'
-        && isFriendlyPlayer(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sets', 'winner', 'enteredBy', 'live'])
-        && (!('live' in request.resource.data) || request.resource.data.live == resource.data.live)
-        && request.resource.data.status == 'pending'
-        && request.resource.data.enteredBy == myPid()
-        && (request.resource.data.winner == resource.data.p1 || request.resource.data.winner == resource.data.p2)
-        && validSets(request.resource.data.sets);
-      // Contestation (adversaire), annulation (auteur) ou arrêt du direct, tant que ce n'est pas confirmé.
-      allow delete: if isActivePlayer()
-        && (resource.data.status == 'pending' || resource.data.status == 'live')
-        && isFriendlyPlayer(resource.data);
+
+      // Proposer un score, ou lancer un direct.
+      allow create: if isPlayer() && validFriendly()
+        && ((after().status == 'pending' && !('live' in after()) && validResult(after()))
+          || (after().status == 'live' && after().sets == [] && after().winner == null && validLive(after().live)));
+
+      allow update: if isPlayer() && plays(before()) && (
+        // L'adversaire confirme.
+        (before().status == 'pending' && me() != before().enteredBy
+          && after().status == 'done'
+          && changesOnly(['status', 'confirmedAt']) && isNow(after().confirmedAt))
+        // Pendant le direct : on compte les points.
+        || (before().status == 'live' && changesOnly(['live']) && validLive(after().live))
+        // Fin du direct : le score part en confirmation.
+        || (before().status == 'live' && after().status == 'pending'
+          && changesOnly(['status', 'sets', 'winner', 'enteredBy', 'live'])
+          && (!('live' in after()) || after().live == before().live)
+          && after().enteredBy == me() && validResult(after())));
+
+      // Contester, annuler ou arrêter, tant que ce n'est pas confirmé.
+      allow delete: if isPlayer() && plays(before()) && before().status in ['pending', 'live'];
     }
 
-    // Tout le reste est refusé.
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Tout ce qui n'est pas écrit ci-dessus est refusé par Firestore.
   }
 }
