@@ -251,6 +251,10 @@ body.has-nav { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .fpills { display: flex; gap: 8px; margin: 12px 0 4px; }
 .fpills button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
 .fpills button.on { border-color: var(--accent); color: var(--accent); }
+#auto-end { margin-top: 10px; }
+.fpills.tpick { flex-wrap: wrap; margin: 0 0 14px; }
+.fpills.tpick button { max-width: 100%; overflow-wrap: anywhere; }
+.fpills.tpick .n { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 99px; background: #ff9f43; color: #1a0f00; font-size: 12px; }
 .fpills + .mlist > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .btn.soft { background: #1e2a10; color: var(--accent); border: 1px solid #5d7d1f; }
 .btn.red { background: var(--live); color: #fff; }
@@ -946,7 +950,6 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
   const all = [];
   let idx = 0;
   for (const t of tournaments || []) {
-    if (t && t.friends) continue; // v1.12 : tournoi entre amis, hors classement officiel
     for (const m of (matchesByTournament || {})[t.id] || []) {
       if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
       if (m.winner !== m.p1 && m.winner !== m.p2) continue;
@@ -979,7 +982,6 @@ PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
   const all = [];
   let idx = 0;
   for (const t of tournaments || []) {
-    if (t && t.friends) continue; // v1.12 : tournoi entre amis, hors classement officiel
     for (const m of (matchesByTournament || {})[t.id] || []) {
       if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
       if (m.winner !== m.p1 && m.winner !== m.p2) continue;
@@ -1001,7 +1003,20 @@ PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
   return out;
 };
 
-// Forme : les n derniers résultats officiels d'un joueur (true = victoire), du plus ancien au plus récent.
+// v2.3 : fin automatique d'un tournoi en cours, 48 h après sa dernière activité (match confirmé, direct, lancement
+// du tournoi ou de la phase finale ; un tournoi prévu plus tard ne compte qu'à partir de son jour).
+// Retourne l'heure de fin (ms), ou null s'il ne doit pas se terminer seul : déjà terminé, score à confirmer
+// (il serait perdu), ou date de création pas encore connue.
+PP.logic.IDLE_MS = 48 * 3600 * 1000;
+PP.logic.autoEndAt = function (t, matches) {
+  const ms = PP.logic._millis, created = ms(t && t.createdAt);
+  if (!t || t.status !== 'live' || !created) return null;
+  if ((matches || []).some((m) => m.status === 'pending')) return null;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '')) ? new Date(t.date + 'T00:00:00').getTime() : 0;
+  return Math.max(created, day || 0, ms(t.finalsAt), ...(matches || []).flatMap((m) => [ms(m.confirmedAt), ms(m.live && m.live.at)])) + PP.logic.IDLE_MS;
+};
+
+// Forme : les n derniers résultats de tournoi d'un joueur (true = victoire), du plus ancien au plus récent.
 PP.logic.recentForm = function (tournaments, matchesByTournament, pid, n = 5) {
   return PP.logic.pointsHistory(tournaments, matchesByTournament, pid).slice(-n).map((x) => x.won);
 };
@@ -1068,7 +1083,6 @@ PP.logic.badges = function (tournaments, matchesByTournament, friendlies, pid, i
   for (const x of hist) { run = x.won ? run + 1 : 0; best = Math.max(best, run); }
   let unbeaten = false, podium = false, champion = false, remontada = false;
   for (const t of tournaments || []) {
-    if (t && t.friends) continue; // v1.12 : badges officiels seulement
     const ms = (matchesByTournament || {})[t.id] || [];
     const mine = ms.filter((m) => m.pool && !m.bye && (m.p1 === pid || m.p2 === pid));
     if (mine.length >= 2 && mine.every((m) => m.status === 'done' && m.winner === pid)) unbeaten = true;
@@ -1089,13 +1103,13 @@ PP.logic.badges = function (tournaments, matchesByTournament, friendlies, pid, i
     if (c && c.d >= 5 && (c.side === 'a' ? f.p1 : f.p2) === pid) remontada = true;
   }
   return [
-    { id: 'first', icon: '🎯', label: '1re victoire', desc: 'gagner un match officiel', on: hist.some((x) => x.won) },
-    { id: 'streak', icon: '🔥', label: '3 de suite', desc: '3 victoires officielles d’affilée', on: best >= 3 },
+    { id: 'first', icon: '🎯', label: '1re victoire', desc: 'gagner un match de tournoi', on: hist.some((x) => x.won) },
+    { id: 'streak', icon: '🔥', label: '3 de suite', desc: '3 victoires d’affilée en tournoi', on: best >= 3 },
     { id: 'unbeaten', icon: '🛡️', label: 'Invaincu', desc: 'une poule sans défaite', on: unbeaten },
     { id: 'podium', icon: '🥉', label: 'Podium', desc: 'finir dans les 3 premiers d’un tournoi', on: podium },
     { id: 'remontada', icon: '💪', label: 'Remontada', desc: 'gagner un set après avoir été mené de 5 points (direct)', on: remontada },
     { id: 'champion', icon: '👑', label: 'Champion', desc: 'gagner un tournoi', on: champion },
-    { id: 'marathon', icon: '🏓', label: '20 matchs', desc: 'jouer 20 matchs officiels', on: hist.length >= 20 }
+    { id: 'marathon', icon: '🏓', label: '20 matchs', desc: 'jouer 20 matchs de tournoi', on: hist.length >= 20 }
   ];
 };
 
@@ -1198,7 +1212,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const APP_DATE = '29/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -1475,7 +1489,34 @@ try {
       (e) => { console.error('Écoute interrompue : ' + what, e); if (!got && onError) onError(e); });
   };
   D.watchPlayers = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'players'), 'players', cb, onError);
-  D.watchTournaments = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'tournaments'), 'tournaments', cb, onError);
+  // v2.3 : un tournoi en cours sans match depuis 48 h est montré comme terminé ({ status: 'done', expired: true }).
+  // Pas de serveur : chaque téléphone le calcule, et l'admin ou l'organisateur l'enregistre (D.startAutoClose).
+  // Les matchs ne sont écoutés que pour les tournois lancés depuis plus de 48 h, et seule une réponse du serveur
+  // compte : hors ligne, le cache peut ignorer un match qui vient d'être joué.
+  D.watchTournaments = (cb, onError) => {
+    let raw = null, sent = '';
+    const subs = {}, by = {}; // by[tid] : matchs sûrs, ou null (pas de réponse du serveur)
+    const old = (t) => t.status === 'live' && L._millis(t.createdAt) > 0 && L._millis(t.createdAt) + L.IDLE_MS <= Date.now();
+    const over = (t) => { const end = by[t.id] ? L.autoEndAt(t, by[t.id]) : null; return end !== null && end <= Date.now(); };
+    const track = () => {
+      const ids = raw.filter(old).map((t) => t.id);
+      for (const id of Object.keys(subs)) if (!ids.includes(id)) { subs[id](); delete subs[id]; delete by[id]; }
+      for (const id of ids) if (!subs[id]) subs[id] = F.onSnapshot(matchesCol(id), { includeMetadataChanges: true },
+        (s) => { if (!s.metadata.fromCache) by[id] = snapList(s); else if (!by[id] || !raw.some((t) => t.id === id && over(t))) by[id] = null; emit(false); },
+        (e) => { console.error('Écoute interrompue : fin automatique ' + id, e); by[id] = null; emit(false); });
+    };
+    // force : nouvelles données des tournois ; sinon on ne prévient que si un tournoi vient de se terminer (ou de reprendre).
+    const emit = (force) => {
+      if (!raw || !raw.filter(old).every((t) => t.id in by)) return;
+      const ended = raw.filter(over).map((t) => t.id);
+      if (!force && sent === ended.join()) return;
+      sent = ended.join();
+      cb(raw.map((t) => (ended.includes(t.id) ? { ...t, status: 'done', expired: true } : t)));
+    };
+    const stop = watch(F.collection(db, 'pub', 'main', 'tournaments'), 'tournaments', (ts) => { raw = ts; track(); sent = null; emit(true); }, onError);
+    const timer = setInterval(() => { if (raw) { track(); emit(false); } }, 60000);
+    return () => { stop(); clearInterval(timer); Object.values(subs).forEach((un) => un()); };
+  };
   D.watchFriendlies = (cb, onError) => watch(F.collection(db, 'pub', 'main', 'friendlies'), 'friendlies', cb, onError);
   D.watchMatches = (tid, cb, onError) =>
     watch(F.collection(db, 'pub', 'main', 'tournaments', tid, 'matches'), 'matches ' + tid, cb, onError);
@@ -1511,12 +1552,10 @@ try {
     const b = F.writeBatch(db);
     let nbMatches = 0;
     const base = { name: clean, date, format, setsToWin, playerIds: pids, status: 'live', createdAt: F.serverTimestamp() };
-    // v1.12 : tournoi entre amis, créé par un joueur ; un seul tournoi en cours à la fois.
+    // v1.12 : tournoi entre amis, créé par un joueur. v2.3 : plusieurs tournois peuvent être en cours en même temps.
     if (friends) {
       if (!session || session.role !== 'player') throw new Error('Connecte-toi pour créer un tournoi');
       if (clean.length > 60) throw new Error('Nom trop long (60 caractères max)');
-      const live = await F.getDocs(F.query(F.collection(db, 'pub', 'main', 'tournaments'), F.where('status', '==', 'live')));
-      if (!live.empty) throw new Error('Un tournoi est déjà en cours : attends qu’il soit terminé');
       base.friends = true;
       base.createdBy = session.pid;
     }
@@ -1684,6 +1723,24 @@ try {
   };
 
   D.closeTournament = (tid) => F.updateDoc(doc('pub', 'main', 'tournaments', tid), { status: 'done' });
+
+  // v2.3 : enregistre la fin automatique (48 h sans match). L'admin le fait pour tous les tournois, l'organisateur pour
+  // les siens. On relit d'abord le tournoi et ses matchs sur le serveur ; rien n'est effacé, les matchs joués comptent.
+  D.startAutoClose = (sess) => {
+    if (!sess || (sess.role !== 'admin' && sess.role !== 'player')) return () => {};
+    const busy = new Set();
+    return D.watchTournaments((ts) => {
+      for (const t of ts) {
+        if (!t.expired || busy.has(t.id) || (sess.role !== 'admin' && !(t.friends && t.createdBy === sess.pid))) continue;
+        busy.add(t.id);
+        (async () => {
+          const s = await F.getDocFromServer(doc('pub', 'main', 'tournaments', t.id));
+          const end = s.exists() ? L.autoEndAt(s.data(), snapList(await F.getDocsFromServer(matchesCol(t.id)))) : null;
+          if (end !== null && end <= Date.now()) await D.closeTournament(t.id);
+        })().catch((e) => { busy.delete(t.id); console.error('Fin automatique non enregistrée', e); });
+      }
+    }, () => {});
+  };
 
   // ---- Espace joueur : saisie, confirmation, contestation ----
   // Refus des règles : si le compte n'est plus actif (désactivé, rattachement retiré), on le dit ; sinon l'action est simplement refusée.
@@ -2219,11 +2276,11 @@ try {
     return h('div', { class: 'field' }, h('span', null, label), box);
   };
 
-  // opts.friends (v1.12) : même formulaire pour un joueur, qui crée un tournoi entre amis (hors classement officiel).
+  // opts.friends (v1.12) : même formulaire pour un joueur, qui crée un tournoi entre amis.
   UI.adminNewSection = (opts = {}) => {
     const sec = h('section', { class: 'card', id: 'new-tournament' },
       h('div', { class: 'title' }, opts.friends ? 'Tournoi entre amis' : 'Nouveau tournoi'),
-      opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Hors classement officiel. Un seul tournoi en cours à la fois.') : null);
+      opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Il compte au classement, comme tous les tournois. Sans match pendant 48 h, il se termine tout seul.') : null);
     const err = errorBox();
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
@@ -2523,7 +2580,7 @@ try {
         h('div', { class: 'mline' }, h('h2', { class: 'title' }, t.name), opts.embedded ? dots : null),
         h('div', null, typeBadge(t), ' ', friendsBadge(t, names), isFinished(t, matches) ? tStatusPill(t, matches) : null),
         h('div', { class: 'muted' }, typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' · ' + frDate(t.date)),
-        progressBar(played, real.length), h('div', { class: 'muted', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length),
+        progressBar(played, real.length), h('div', { class: 'muted', id: 'progress-text' }, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length), autoEndNote(t, matches),
         h('div', { class: 'seg', id: 'match-filter' }, segBtn('todo', 'À jouer ' + (real.length - played)), segBtn('done', 'Joués ' + played), segBtn('rank', hasKO ? 'Tableau' : t.format === 'pools' ? 'Classement' : 'Poules')),
         saved ? h('div', { class: 'ok', id: 'saved-note', role: 'status' }, '✓ ' + saved) : null].filter(Boolean));
       const keep = (m) => !m.bye && (filter === 'done' ? m.status === 'done' : m.status !== 'done' && !L.isLive(m));
@@ -2582,8 +2639,18 @@ try {
   const frNum = (n) => String(n).replace('.', ',');
   const millis = (t) => L._millis(t && t.createdAt);
   const byRecent = (a, b) => String(b.date).localeCompare(String(a.date)) || millis(b) - millis(a);
-  // Tournoi mis en avant : le plus récent en cours.
-  const currentTournament = (ts) => ts.filter((t) => t.status === 'live').sort(byRecent)[0] || null;
+  // v2.3 : choix du tournoi quand plusieurs sont en cours (admin, affichage public).
+  const tournamentPicker = (lives, curId, onPick, badge) => (lives.length < 2 ? null : h('div', { class: 'fpills tpick', id: 'tournament-picker' },
+    ...lives.map((t) => h('button', { type: 'button', class: t.id === curId ? 'on' : null, 'aria-pressed': String(t.id === curId), 'data-pick': t.id, onclick: () => onPick(t.id) },
+      t.name, badge && badge(t) ? h('b', { class: 'n' }, badge(t)) : null))));
+  // v2.3 : « Se termine tout seul le … » : seulement s'il reste des matchs à jouer.
+  const autoEndNote = (t, ms) => {
+    if (t.expired) return h('div', { class: 'muted small', id: 'auto-end' }, '⏳ Terminé automatiquement : aucun match pendant 48 h.');
+    const end = isFinished(t, ms) ? null : L.autoEndAt(t, ms);
+    if (end === null || end <= Date.now()) return null;
+    const d = new Date(end), day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return h('div', { class: 'muted small', id: 'auto-end' }, '⏳ Sans nouveau match, se termine tout seul ' + day + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') + '.');
+  };
   // v2.2 : tous les tournois en cours (du plus récent au plus ancien) et leurs matchs. cb(tournois, enCours, { [tid]: matchs })
   // n'est appelé que lorsque chaque tournoi en cours a répondu.
   const watchLiveTournaments = (cb, fail) => {
@@ -2638,7 +2705,9 @@ try {
       link('general', '#general', 'Classement'), session && session.role === 'admin' ? link('admin', '#admin', 'Admin') : null);
     const tlink = nav.children[2];
     track(D.watchTournaments((ts) => {
-      const cur = currentTournament(ts) || ts.sort(byRecent)[0];
+      // v2.3 : d'abord un tournoi en cours où le joueur est inscrit, puis le plus récent en cours, puis le dernier terminé.
+      const all = ts.slice().sort(byRecent), lives = all.filter((t) => t.status === 'live');
+      const cur = lives.find((t) => session && session.pid && (t.playerIds || []).includes(session.pid)) || lives[0] || all[0];
       tlink.setAttribute('href', cur ? '#t/' + cur.id : '#home');
     }));
     return nav;
@@ -2825,7 +2894,7 @@ try {
           h('span', { class: 'kicker' }, real.filter((m) => m.status === 'done').length + ' joués sur ' + real.length)),
         typeBadge(t), friendsBadge(t, names), h('h2', null, t.name),
         h('div', { class: 'muted' }, typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' · ' + frDate(t.date)),
-        progressBar(real.filter((m) => m.status === 'done').length, real.length));
+        progressBar(real.filter((m) => m.status === 'done').length, real.length), autoEndNote(t, ms));
       const referee = !!(me && refs && refs[me]);
       const org = organizerPanel(t, ms, names);
       if (org) head.append(org);
@@ -2856,20 +2925,22 @@ try {
 
   UI.publicScreen = () => {
     const wrap = h('div', null);
-    const slot = h('div', null, LOADING);
-    let shown = null, view = null;
+    const slot = h('div', null, LOADING), pick = h('div');
+    let shown = null, view = null, lives = [], want = null; // want : tournoi choisi quand plusieurs sont en cours (v2.3)
     track(() => view && view.stop());
-    track(D.watchTournaments((ts) => {
-      const cur = currentTournament(ts);
+    const draw = () => {
+      const cur = lives.find((t) => t.id === want) || lives[0] || null;
       const id = cur ? cur.id : '';
+      pick.replaceChildren(...[tournamentPicker(lives, id, (tid) => { want = tid; draw(); })].filter(Boolean));
       if (id === shown) return;
       shown = id;
       if (view) { view.stop(); view = null; }
       if (!cur) { slot.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.')); return; }
       view = UI.tournamentView(cur.id, null, true);
       slot.replaceChildren(view);
-    }, () => loadFail(slot)));
-    wrap.append(h('div', { class: 'sub' }, 'Affichage public'), slot,
+    };
+    track(D.watchTournaments((ts) => { lives = ts.filter((t) => t.status === 'live').sort(byRecent); draw(); }, () => loadFail(slot)));
+    wrap.append(h('div', { class: 'sub' }, 'Affichage public'), pick, slot,
       h('div', { class: 'links' }, h('a', { href: '#general' }, '🏆 Classement général'), h('a', { href: '#regles' }, '📖 Règles')));
     return wrap;
   };
@@ -2894,7 +2965,7 @@ try {
       // Médaille seulement pour un joueur qui a déjà joué (pas de podium à 0 match).
       const medal = (rk, r) => (r.wins + r.losses ? { 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk : rk);
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tous les tournois officiels, points FFTT'),
+      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tous les tournois, points FFTT'),
         rows.length ? h('table', { class: 'tbl fit gen' },
           h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
             h('th', { class: 'num' }, 'Pts'), h('th', { class: 'num' }, '+/−'))),
@@ -2975,14 +3046,14 @@ try {
           h('div', null, h('div', { class: 'n', style: 'color:var(--accent)' }, tot ? Math.round(100 * r.wins / tot) + '%' : '–'), h('div', { class: 'k' }, 'réussite')),
           h('div', null, h('div', { class: 'n' }, '🏆' + titles), h('div', { class: 'k' }, 'titres'))),
         h('div', { class: 'card stats' },
-          h('div', null, h('div', { class: 'kicker' }, '🏆 Officiel'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
+          h('div', null, h('div', { class: 'kicker' }, '🏆 Tournois'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
           h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k' }, 'sans points'))),
         ...[formCard, meCard, badgeCard, h2hCard, me === pid ? soundCard() : null].filter(Boolean),
         h('div', { class: 'card' }, h('h2', null, 'Derniers matchs'),
           hist.length ? hist.slice(-5).reverse().map((x) => h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
             h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), h('div', { class: 'muted' }, tname[x.tid] || '')),
-            delta(x.delta))) : h('p', { class: 'muted' }, 'Aucun match officiel pour le moment.')));
+            delta(x.delta))) : h('p', { class: 'muted' }, 'Aucun match de tournoi pour le moment.')));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
@@ -3016,6 +3087,7 @@ try {
           h('small', null, what + ', noté par ' + splitName(names[m.enteredBy] || '?')[0]), m.sets.length > 1 ? h('small', null, m.sets.map((x) => (flip ? x.b + '-' + x.a : x.a + '-' + x.b)).join(' · ')) : null)),
       h('div', { class: 'b' }, ok, no), err);
     };
+    const createBtn = (main) => h('a', { class: 'btn' + (main ? '' : ' ghost'), href: '#t/new', id: 'create-friends-t', style: main ? null : 'margin-top:14px' }, '➕ Créer un tournoi entre amis');
     const friendlyBtn = () => h('a', { class: 'btn ghost', href: '#matchs/amicaux', style: 'margin:14px 0' }, 'Jouer un match amical');
     const draw = () => {
       if (!ts || !names) return;
@@ -3025,7 +3097,7 @@ try {
       if (!lives.length) {
         greet(pendF.length);
         body.replaceChildren(...[...pendF, liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
-          h('a', { class: 'btn', href: '#t/new', id: 'create-friends-t' }, '➕ Créer un tournoi entre amis'), friendlyBtn(), past()].filter(Boolean));
+          createBtn(true), friendlyBtn(), past()].filter(Boolean));
         return;
       }
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
@@ -3095,7 +3167,7 @@ try {
           h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
             h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
       body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), liveList,
-        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), friendlyBtn(), past()].filter(Boolean));
+        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), createBtn(false), friendlyBtn(), past()].filter(Boolean));
     };
     const past = () => {
       const olds = ts.filter((t) => !lives.includes(t)).sort(byRecent);
@@ -3118,27 +3190,34 @@ try {
   UI.adminHomeScreen = () => {
     const wrap = h('div', { id: 'admin-home' }, h('div', { class: 'hello', id: 'hello' }, 'Salut admin'));
     const body = h('div', null, LOADING);
-    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, frs = [];
+    let ts = null, lives = [], by = {}, names = null, frs = [];
     const draw = () => {
       if (!ts || !names) return;
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
-      const real = (ms || []).filter((m) => !m.bye);
-      const lives = cur && cur.status === 'live' ? real.filter(L.isLive) : [];
+      // v2.3 : tous les tournois en cours. Chaque match garde son tournoi : { t, m }.
+      const several = lives.length > 1;
+      const real = lives.flatMap((t) => by[t.id].filter((m) => !m.bye).map((m) => ({ t, m })));
+      const mhref = ({ t, m }) => '#t/' + t.id + '/m/' + m.id;
+      const onAir = real.filter(({ m }) => L.isLive(m));
       const lf = frs.filter((f) => f.status === 'live' && f.live);
-      const liveBlock = lives.length || lf.length ? h('div', { id: 'live-now' }, lives.length ? liveHero(cur, lives[0], nm, '#t/' + cur.id + '/m/' + lives[0].id) : null,
-        ...lives.slice(1).map((m) => h('a', { href: '#t/' + cur.id + '/m/' + m.id, class: 'plain' }, matchCard(m, nm, [null], '', cur))),
+      const liveBlock = onAir.length || lf.length ? h('div', { id: 'live-now' }, onAir.length ? liveHero(onAir[0].t, onAir[0].m, nm, mhref(onAir[0])) : null,
+        ...onAir.slice(1).map((x) => h('a', { href: mhref(x), class: 'plain' }, matchCard(x.m, nm, [null], '', x.t))),
         ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id }, h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)), liveBadge()),
           scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)))) : null;
-      const pend = cur && cur.status === 'live' ? real.filter((m) => m.status === 'pending') : [];
-      const todo = cur && cur.status === 'live' ? real.filter((m) => m.status === 'todo' && m.p1 && m.p2) : [];
-      const noRef = todo.filter((m) => !m.ref && !L.isLive(m));
-      const tile = (n, label, color, href, id) => h('a', { class: 'todo-t', href, id }, h('b', { style: color ? 'color:' + color : null }, n), h('span', null, label));
-      const todoCard = cur ? h('div', null, h('div', { class: 'sub' }, 'À faire pour toi'),
-        h('div', { class: 'todo-tiles' }, tile(pend.length, 'score' + (pend.length > 1 ? 's' : '') + ' à valider', '#ff9f43', '#matchs', 'todo-pending'),
-          tile(todo.length, 'match' + (todo.length > 1 ? 's' : '') + ' à jouer', null, '#matchs', 'todo-play'),
-          tile(noRef.length, 'sans arbitre', 'var(--gold)', '#matchs', 'todo-noref'))) : h('div', { class: 'card' }, 'Aucun tournoi en cours.', h('a', { class: 'btn', href: '#admin/new', style: 'margin-top:10px' }, '➕ Nouveau tournoi'));
+      const pend = real.filter(({ m }) => m.status === 'pending');
+      const todo = real.filter(({ m }) => m.status === 'todo' && m.p1 && m.p2);
+      const noRef = todo.filter(({ m }) => !m.ref && !L.isLive(m));
+      // Une tuile ouvre le tournoi concerné (le premier qui a quelque chose à faire).
+      const tile = (xs, label, color, id) => h('a', { class: 'todo-t', href: '#matchs/tournoi' + (xs.length ? '/' + xs[0].t.id : ''), id }, h('b', { style: color ? 'color:' + color : null }, xs.length), h('span', null, label));
+      const todoCard = lives.length ? h('div', null, h('div', { class: 'sub' }, 'À faire pour toi'),
+        h('div', { class: 'todo-tiles' }, tile(pend, 'score' + (pend.length > 1 ? 's' : '') + ' à valider', '#ff9f43', 'todo-pending'),
+          tile(todo, 'match' + (todo.length > 1 ? 's' : '') + ' à jouer', null, 'todo-play'),
+          tile(noRef, 'sans arbitre', 'var(--gold)', 'todo-noref'))) : h('div', { class: 'card' }, 'Aucun tournoi en cours.', h('a', { class: 'btn', href: '#admin/new', style: 'margin-top:10px' }, '➕ Nouveau tournoi'));
+      const tRow = (t) => { const all = by[t.id].filter((m) => !m.bye), n = all.filter((m) => m.status === 'done').length;
+        return h('a', { class: 'lrow', 'data-live-t': t.id, href: '#t/' + t.id }, h('span', null, t.name, h('small', null, n + ' match' + (n > 1 ? 's' : '') + ' joué' + (n > 1 ? 's' : '') + ' sur ' + all.length)),
+          h('span', { class: 'end' }, isFinished(t, by[t.id]) ? 'Terminé' : 'En cours', chev())); };
       const results = [];
-      for (const t of ts) for (const m of (t.id === curId ? ms : null) || []) if (m.status === 'done' && !m.bye && m.p1 && m.p2) results.push({ at: L._millis(m.confirmedAt), m, href: '#t/' + t.id + '/m/' + m.id, fr: false });
+      for (const x of real) if (x.m.status === 'done' && x.m.p1 && x.m.p2) results.push({ at: L._millis(x.m.confirmedAt), m: x.m, href: mhref(x), fr: false });
       for (const f of frs) if (f.status === 'done') results.push({ at: L._millis(f.confirmedAt || f.createdAt), m: f, href: '#matchs', fr: true });
       results.sort((a, b) => b.at - a.at);
       const lastCard = h('div', { id: 'last-results' }, h('div', { class: 'sub' }, 'Derniers résultats'),
@@ -3147,29 +3226,25 @@ try {
           return h('a', { class: 'rcard', href, 'data-result': m.id }, h('span', { class: 'rnames' }, h('b', null, nm(w)), h('span', { class: 'loser' }, nm(l)),
             fr ? h('span', { class: 'pill friendly' }, 'Amical') : null),
             h('span', { class: 'rscore' }, Math.max(c.sa, c.sb) + '-' + Math.min(c.sa, c.sb))); }) : h('p', { class: 'muted' }, 'Aucun match joué pour le moment.'));
-      body.replaceChildren(...[liveBlock, todoCard, cur ? h('a', { class: 'btn ghost', href: '#t/' + cur.id }, 'Voir le tournoi « ' + cur.name + ' »') : null, lastCard].filter(Boolean));
+      body.replaceChildren(...[liveBlock, todoCard, several ? h('div', { id: 'live-tournaments' }, h('div', { class: 'sub' }, 'Tournois en cours'), ...lives.map(tRow))
+        : lives.length ? h('a', { class: 'btn ghost', href: '#t/' + lives[0].id }, 'Voir le tournoi « ' + lives[0].name + ' »') : null, lastCard].filter(Boolean));
     };
-    track(() => stopM && stopM());
     track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
-    track(D.watchTournaments((all) => {
-      ts = all; cur = currentTournament(all);
-      const id = cur ? cur.id : null;
-      if (id !== curId) { curId = id; ms = null; if (stopM) { stopM(); stopM = null; } if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body)); }
-      draw();
-    }, () => loadFail(body)));
+    track(watchLiveTournaments((all, live, matches) => { ts = all; lives = live; by = matches; draw(); }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => {}));
     wrap.append(body);
     return wrap;
   };
 
   // Matchs de l'admin : tournoi en cours (gestion complète), amicaux de tous les joueurs, matchs en direct.
-  UI.adminMatchsScreen = (tab0) => {
+  UI.adminMatchsScreen = (tab0, tid0) => {
     let tab = ['amicaux', 'direct'].includes(tab0) ? tab0 : 'tournoi';
     const wrap = h('div', { id: 'admin-matchs' }, h('div', { class: 'title' }, 'Matchs'));
     const seg = h('div', { class: 'seg', id: 'admin-matchs-tabs' });
     const body = h('div', null, LOADING);
     wrap.append(seg, body);
-    let ts = null, names = null, frs = null, cur = null, ms = null, stopM = null, curId = null, section = null, sectionId = null;
+    let ts = null, names = null, frs = null, lives = [], by = {}, want = tid0 || null, section = null, sectionId = null;
+    const pick = h('div'); // v2.3 : choix du tournoi quand plusieurs sont en cours
     let fixForm = null;
     let fixing = null; // amical en cours de correction (un seul formulaire ouvert à la fois)
     // v1.9 : boutons admin sur un amical « À confirmer » : Valider, Corriger, Supprimer.
@@ -3199,9 +3274,13 @@ try {
       if (!ts || !names) return;
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
       if (tab === 'tournoi') {
-        if (!cur) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours.')); return; }
+        if (!lives.length) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours.')); return; }
+        const pend = (t) => by[t.id].filter((m) => m.status === 'pending').length;
+        const cur = lives.find((t) => t.id === want) || lives.find(pend) || lives[0];
+        want = cur.id; // un score validé ailleurs ne change pas le tournoi affiché
+        pick.replaceChildren(...[tournamentPicker(lives, cur.id, (id) => { want = id; history.replaceState(null, '', '#matchs/tournoi/' + id); draw(); }, pend)].filter(Boolean));
         if (sectionId !== cur.id) { if (section && section.stop) section.stop(); section = UI.adminTournamentSection(cur.id, { embedded: true }); sectionId = cur.id; }
-        if (body.firstChild !== section) body.replaceChildren(section);
+        if (body.lastChild !== section) body.replaceChildren(pick, section);
         return;
       }
       if (!frs) return;
@@ -3216,23 +3295,18 @@ try {
           : [h('div', { class: 'card' }, 'Aucun match amical pour le moment.')]));
         return;
       }
-      const lives = cur && ms ? ms.filter(L.isLive) : [];
+      const onAir = lives.flatMap((t) => by[t.id].filter(L.isLive).map((m) => ({ t, m })));
       const lf = frs.filter((f) => f.status === 'live' && f.live);
-      body.replaceChildren(...(lives.length || lf.length ? [
-        ...lives.map((m) => h('div', { class: 'mcard is-live', 'data-live': m.id }, matchCard(m, nm, [h('a', { class: 'btn gold small', href: '#admin/live/' + cur.id + '/' + m.id }, '📡 Reprendre le direct')], '', cur))),
+      body.replaceChildren(...(onAir.length || lf.length ? [
+        ...onAir.map(({ t, m }) => h('div', { class: 'mcard is-live', 'data-live': m.id }, matchCard(m, nm, [h('a', { class: 'btn gold small', href: '#admin/live/' + t.id + '/' + m.id }, '📡 Reprendre le direct')], '', t))),
         ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id }, h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical'), liveBadge()),
           scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, nm, f)))]
         : [h('div', { class: 'card' }, 'Aucun match en direct.')]));
     };
-    track(() => { if (stopM) stopM(); if (section && section.stop) section.stop(); });
+    track(() => { if (section && section.stop) section.stop(); });
     track(D.watchPlayers((ps) => { names = Object.fromEntries(ps.map((p) => [p.id, p.name])); draw(); }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => loadFail(body)));
-    track(D.watchTournaments((all) => {
-      ts = all; cur = currentTournament(all);
-      const id = cur ? cur.id : null;
-      if (id !== curId) { curId = id; ms = null; if (stopM) { stopM(); stopM = null; } if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body)); }
-      draw();
-    }, () => loadFail(body)));
+    track(watchLiveTournaments((all, live, matches) => { ts = all; lives = live; by = matches; draw(); }, () => loadFail(body)));
     draw();
     return wrap;
   };
@@ -3741,7 +3815,7 @@ try {
     else if (r === 'admin' || r === 'home' || r === 't' || r === 'matchs') r = 'login';
     const screens = { login: UI.loginScreen, 'admin-login': UI.adminLoginScreen, regles: UI.rulesScreen,
       home: () => (role === 'admin' ? UI.adminHomeScreen() : UI.homeScreen()), admin: UI.adminScreen, general: UI.generalScreen, public: UI.publicScreen,
-      t: () => UI.tournamentOrMatch(hash.split('/')), matchs: () => (role === 'admin' ? UI.adminMatchsScreen(hash.split('/')[1]) : hash.split('/')[1] === 'direct' ? (() => { const v = UI.friendlyLiveScreen(hash.split('/')); track(v.stop); return v; })() : UI.matchsScreen(hash.split('/')[1])),
+      t: () => UI.tournamentOrMatch(hash.split('/')), matchs: () => (role === 'admin' ? UI.adminMatchsScreen(hash.split('/')[1], hash.split('/')[2]) : hash.split('/')[1] === 'direct' ? (() => { const v = UI.friendlyLiveScreen(hash.split('/')); track(v.stop); return v; })() : UI.matchsScreen(hash.split('/')[1])),
       j: () => UI.playerCardScreen(hash.split('/')[1]) };
     const keepHash = PUBLIC_ROUTES.includes(r) || r === 't' || r === 'matchs';
     const want = keepHash ? hash : r === 'admin' ? (base === 'admin' ? hash : 'admin') : { login: '', 'admin-login': 'admin-login', home: 'home' }[r];
@@ -3860,7 +3934,8 @@ try {
   };
 
   window.addEventListener('hashchange', UI.render);
-  D.onSession((s) => { session = s; UI.startNotifier(s); UI.render(); });
+  let stopAutoClose = () => {};
+  D.onSession((s) => { session = s; UI.startNotifier(s); stopAutoClose(); stopAutoClose = D.startAutoClose(s); UI.render(); });
 } catch (e) {
   console.error('Firebase indisponible', e);
   showBanner("Impossible de charger l'app, vérifie ta connexion");

@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v2\.2 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v2\.3 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -357,7 +357,10 @@ test.describe('espace admin', () => {
 
   async function setScore(page, mid, sets, { closes = true } = {}) {
     const row = await showMatch(page, mid);
-    await row.getByRole('button', { name: /^(Corriger|Saisir)$/ }).click();
+    // L'enregistrement précédent peut ne pas être encore acquitté : le formulaire est alors encore ouvert, et un clic le fermerait.
+    const edit = row.getByRole('button', { name: /^(Corriger|Saisir)$/ });
+    await expect(edit).toHaveAttribute('aria-expanded', 'false');
+    await edit.click();
     for (let i = 0; i < sets.length; i++) {
       await row.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
       await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));

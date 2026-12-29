@@ -1,4 +1,4 @@
-// v1.12 : tournoi entre amis créé par un joueur (hors classement officiel) ; l'admin supprime un match ou tout le tournoi. Aussi en profil Android.
+// v1.12 : tournoi entre amis créé par un joueur (il compte au classement depuis la v2.3) ; l'admin supprime un match ou tout le tournoi. Aussi en profil Android.
 const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers');
 const { ADMIN, resetEmulators, createAdminUser } = require('./emu');
@@ -26,21 +26,21 @@ async function playerIn(browser, name, code) {
   return { ctx, page };
 }
 
-test('un joueur crée un tournoi entre amis, l’organise et le clôture ; un 2e tournoi est refusé', async ({ page, browser }) => {
+test('un joueur crée un tournoi entre amis, l’organise et le clôture ; un 2e tournoi est possible en même temps', async ({ page, browser }) => {
   await adminIn(page);
   await seedPlayers(page);
   const { ctx, page: k } = await playerIn(browser, 'Karim', '2001');
   await k.locator('#create-friends-t').click();
-  await expect(k.locator('#friends-note')).toContainText('Hors classement officiel');
+  await expect(k.locator('#friends-note')).toContainText('Il compte au classement');
   await k.getByLabel('Nom du tournoi').fill('Vendredi');
   await k.locator('#all-players').click();
   await k.getByRole('button', { name: '🏓 Lancer le tournoi' }).click();
   await expect(k).toHaveURL(/#t\/[A-Za-z0-9]+$/);
   await expect(k.locator('#tournament-view .fbadge')).toHaveText('🤝 Entre amis · créé par Karim');
   await expect(k.locator('#organizer-panel')).toBeVisible();
-  // un autre joueur voit le tournoi sans pouvoir l'organiser, et ne peut pas en créer un 2e
+  // un autre joueur voit le tournoi sans pouvoir l'organiser, et peut en créer un 2e (v2.3)
   const { ctx: c2, page: n } = await playerIn(browser, 'Nadia', '2002');
-  await expect(n.locator('#create-friends-t')).toHaveCount(0);
+  await expect(n.locator('#create-friends-t')).toBeVisible();
   const tid = k.url().split('#t/')[1];
   await n.evaluate((id) => { location.hash = '#t/' + id; }, tid);
   await expect(n.locator('#tournament-view .fbadge')).toBeVisible();
@@ -48,12 +48,12 @@ test('un joueur crée un tournoi entre amis, l’organise et le clôture ; un 2e
   const refused = await n.evaluate(() => window.PP.data.launchTournament({ name: 'Autre', date: '2026-12-20', format: 'elim', setsToWin: 1, playerIds: [], friends: true })
     .then(() => 'ok', (e) => e.message));
   expect(refused).toBe('Il faut au moins 2 joueurs');
-  const refused2 = await n.evaluate(async () => {
+  const second = await n.evaluate(async () => {
     const ps = await new Promise((res) => { const un = window.PP.data.watchPlayers((p) => { un(); res(p); }); });
     return window.PP.data.launchTournament({ name: 'Autre', date: '2026-12-20', format: 'elim', setsToWin: 1, playerIds: ps.map((p) => p.id), friends: true })
       .then(() => 'ok', (e) => e.message);
   });
-  expect(refused2).toBe('Un tournoi est déjà en cours : attends qu’il soit terminé');
+  expect(second).toBe('ok');
   // l'organisateur clôture
   k.once('dialog', (d) => d.accept());
   await k.locator('#close-tournament').click();
@@ -62,7 +62,7 @@ test('un joueur crée un tournoi entre amis, l’organise et le clôture ; un 2e
   await ctx.close(); await c2.close();
 });
 
-test('classement officiel : les tournois entre amis ne comptent pas', async ({ page }) => {
+test('classement : les tournois entre amis comptent comme les autres (v2.3)', async ({ page }) => {
   await openApp(page, '');
   const r = await page.evaluate(() => {
     const L = window.PP.logic;
@@ -73,7 +73,7 @@ test('classement officiel : les tournois entre amis ne comptent pas', async ({ p
     const hist = L.pointsHistory([{ id: 't2', friends: true }], ms, 'a').length;
     return { off, both, hist };
   });
-  expect(r).toEqual({ off: 1, both: 1, hist: 0 });
+  expect(r).toEqual({ off: 1, both: 2, hist: 1 });
 });
 
 test('admin : supprime un match de poule, remet à jouer un match du tableau, supprime tout le tournoi', async ({ page }) => {
