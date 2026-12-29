@@ -570,10 +570,13 @@ body:has(#live-screen.full) > header, body:has(#live-screen.full) nav.bottom, bo
 .tbl.fit th:first-child, .tbl.fit td:first-child { width: 30px; padding-left: 0; padding-right: 0; }
 .tbl.fit th.num:not(:first-child), .tbl.fit td.num:not(:first-child) { width: 30px; padding-left: 2px; padding-right: 2px; }
 .tbl.fit.gen th:nth-child(3), .tbl.fit.gen td:nth-child(3), .tbl.fit.gen th:nth-child(4), .tbl.fit.gen td:nth-child(4) { width: 22px; }
-.tbl.fit.gen th:nth-child(5), .tbl.fit.gen td:nth-child(5) { width: 38px; }
-.tbl.fit.gen th:nth-child(6), .tbl.fit.gen td:nth-child(6) { width: 45px; padding-left: 4px; text-align: right; }
+.tbl.fit.gen { width: calc(100% + 12px); margin: 0 -6px; }
+.tbl.fit.gen th:nth-child(2), .tbl.fit.gen td:nth-child(2) { padding-right: 0; }
+.tbl.fit.gen th:nth-child(5), .tbl.fit.gen td:nth-child(5) { width: 47px; padding-left: 1px; } /* v2.2 : « 501,5 » tient sans toucher la pastille */
+.tbl.fit.gen td.pts { font-size: 14px; }
+.tbl.fit.gen th:nth-child(6), .tbl.fit.gen td:nth-child(6) { width: 50px; padding-left: 0; padding-right: 0; text-align: right; }
 .tbl.gen .who { font-size: 15px; }
-.tbl.fit .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tbl.fit .who { display: flex; align-items: center; gap: 8px; min-width: 0; } .tbl.fit.gen .who { gap: 7px; }
 .tbl.fit .who .av { width: 32px; height: 32px; font-size: 11px; flex: none; }
 .nm2 { display: block; min-width: 0; line-height: 1.15; }
 .nm2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
@@ -611,7 +614,7 @@ body:has(#live-screen.full) > header, body:has(#live-screen.full) nav.bottom, bo
 .bd.off { opacity: .35; filter: grayscale(1); }
 .nm2 small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--muted); }
 .tbl.fit td.rk { font-size: 16px; }
-.tbl.gen .delta { font-size: 12px; padding: 2px 4px; white-space: nowrap; }
+.tbl.gen .delta { font-size: 12px; padding: 2px 4px; white-space: nowrap; letter-spacing: -.3px; }
 </style>
 </head>
 <body>
@@ -1138,7 +1141,7 @@ PP.rules = [
   { id: 'set', titre: 'Le set', demo: 'set',
     texte: 'Le premier à 11 points gagne le set, mais il faut au moins 2 points d’avance. À 10-10, on continue jusqu’à ce que l’écart soit de 2 : 12-10, 13-11, 14-12…' },
   { id: 'match', titre: 'Le match',
-    texte: 'Un match se joue en plusieurs sets : au meilleur de 3, 5 ou 7. Chez nous, l’admin choisit 2 ou 3 sets gagnants pour chaque tournoi.' },
+    texte: 'Un match se joue en plusieurs sets : au meilleur de 3, 5 ou 7. Chez nous, chaque tournoi se joue en 1, 2 ou 3 sets gagnants.' },
   { id: 'service', titre: 'Le service', demo: 'service',
     texte: 'La balle repose, immobile, sur la paume de la main ouverte. On la lance presque à la verticale, d’au moins 16 cm, puis on la frappe pendant qu’elle redescend. Elle part de derrière la ligne de fond, au-dessus du plan de la table, et l’adversaire doit toujours la voir.' },
   { id: 'trajectoire', titre: 'Trajectoire du service', demo: 'trajectoire',
@@ -1195,8 +1198,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '2.1';
-const APP_DATE = '28/12/2026';
+const APP_VERSION = '2.2';
+const APP_DATE = '29/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -2581,6 +2584,21 @@ try {
   const byRecent = (a, b) => String(b.date).localeCompare(String(a.date)) || millis(b) - millis(a);
   // Tournoi mis en avant : le plus récent en cours.
   const currentTournament = (ts) => ts.filter((t) => t.status === 'live').sort(byRecent)[0] || null;
+  // v2.2 : tous les tournois en cours (du plus récent au plus ancien) et leurs matchs. cb(tournois, enCours, { [tid]: matchs })
+  // n'est appelé que lorsque chaque tournoi en cours a répondu.
+  const watchLiveTournaments = (cb, fail) => {
+    const subs = {}, by = {};
+    let ts = null, lives = [];
+    const emit = () => { if (ts && lives.every((t) => by[t.id])) cb(ts, lives, by); };
+    const stop = D.watchTournaments((all) => {
+      ts = all; lives = all.filter((t) => t.status === 'live').sort(byRecent);
+      const ids = lives.map((t) => t.id);
+      for (const id of Object.keys(subs)) if (!ids.includes(id)) { subs[id](); delete subs[id]; delete by[id]; }
+      for (const id of ids) if (!subs[id]) subs[id] = D.watchMatches(id, (ms) => { by[id] = ms; emit(); }, fail);
+      emit();
+    }, fail);
+    return () => { stop(); Object.values(subs).forEach((un) => un()); };
+  };
   const isFinished = (t, ms) => t.status === 'done' || (ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
     && (t.format !== 'poolsko' || ms.some(L.isKO)));
   const mState = (m) => m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending']
@@ -2980,7 +2998,7 @@ try {
     const hello = h('div', { class: 'hello', id: 'hello' }, 'Salut ' + firstName);
     const wrap = h('div', null, hello);
     const body = h('div', null, LOADING);
-    let ts = null, cur = null, stopM = null, curId = null, ms = null, names = null, referee = false, frs = [];
+    let ts = null, lives = [], by = {}, names = null, referee = false, frs = [];
     const liveFriendlies = () => { const lf = frs.filter((f) => f.status === 'live' && f.live);
       return lf.length ? h('div', { id: 'live-friendlies' }, h('div', { class: 'sub' }, '🤝 Amicaux en direct'), ...lf.map((f) => h('div', { class: 'mcard friendly is-live', 'data-live-friendly': f.id },
         h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)), liveBadge()),
@@ -3004,88 +3022,93 @@ try {
       const pendF = frs.filter((f) => f.status === 'pending' && f.enteredBy !== me && (f.p1 === me || f.p2 === me)).map((f) => confirmCard(f, 'Match amical',
         () => D.confirmFriendly(f.id), () => D.dropFriendly(f.id), 'Contester ce score ? Le match amical sera effacé.'));
       const greet = (busy) => { hello.textContent = (busy ? 'À toi de jouer, ' : 'Salut ') + firstName; };
-      if (!cur) {
+      if (!lives.length) {
         greet(pendF.length);
         body.replaceChildren(...[...pendF, liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
           h('a', { class: 'btn', href: '#t/new', id: 'create-friends-t' }, '➕ Créer un tournoi entre amis'), friendlyBtn(), past()].filter(Boolean));
         return;
       }
-      if (!ms) return;
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
-      const real = ms.filter((m) => !m.bye);
-      const mine = ms.filter((m) => !m.bye && m.p1 && m.p2 && (m.p1 === me || m.p2 === me));
-      const toConfirm = mine.filter((m) => m.status === 'pending' && m.enteredBy !== me);
-      const order = (m) => (L.isKO(m) ? 1000 + m.round : L.poolTour(m, cur) || 0);
-      const toPlay = mine.filter((m) => m.status === 'todo').sort((a, b) => L.isLive(b) - L.isLive(a) || order(a) - order(b) || matchNum(a.id) - matchNum(b.id));
-      const waiting = mine.filter((m) => m.status === 'pending' && m.enteredBy === me);
-      const busy = cur.status === 'live' && (toConfirm.length || toPlay.length) || pendF.length;
+      // v2.2 : tous les tournois en cours, pas seulement le plus récent. Chaque match garde son tournoi : { t, m }.
+      const several = lives.length > 1;
+      const href = (t, m) => '#t/' + t.id + (m ? '/m/' + m.id : '');
+      const real = lives.flatMap((t) => by[t.id].filter((m) => !m.bye).map((m) => ({ t, m })));
+      const mine = real.filter(({ m }) => m.p1 && m.p2 && (m.p1 === me || m.p2 === me));
+      const toConfirm = mine.filter(({ m }) => m.status === 'pending' && m.enteredBy !== me);
+      const order = ({ t, m }) => (L.isKO(m) ? 1000 + m.round : L.poolTour(m, t) || 0);
+      const toPlay = mine.filter(({ m }) => m.status === 'todo').sort((a, b) => L.isLive(b.m) - L.isLive(a.m) || lives.indexOf(a.t) - lives.indexOf(b.t)
+        || order(a) - order(b) || matchNum(a.m.id) - matchNum(b.m.id));
+      const waiting = mine.filter(({ m }) => m.status === 'pending' && m.enteredBy === me);
+      const busy = toConfirm.length || toPlay.length || pendF.length;
       greet(busy);
-      const fin = isFinished(cur, ms);
-      const last = real.filter((m) => m.status === 'done').sort((a, b) => L._millis(b.confirmedAt) - L._millis(a.confirmedAt))[0];
-      const lc = last ? L._counts(last) : null;
-      const duel = last ? h('div', { class: 'duel' },
-        h('div', { class: 'pl' }, avatar(last.p1, nm(last.p1), 'lg'), h('div', { class: 'nm' }, nm(last.p1))),
-        h('div', { class: 'sc' }, lc.sa, h('span', null, ':'), lc.sb),
-        h('div', { class: 'pl' }, avatar(last.p2, nm(last.p2), 'lg'), h('div', { class: 'nm' }, nm(last.p2)))) : null;
-      const lives = cur.status === 'live' ? real.filter(L.isLive).sort((a, b) => L._millis(b.live.at) - L._millis(a.live.at)) : [];
+      const onAir = real.filter(({ m }) => L.isLive(m)).sort((a, b) => L._millis(b.m.live.at) - L._millis(a.m.live.at));
       // Rien à faire pour toi : le match en direct en grand. Sinon, une ligne par match, sous ce que tu as à faire.
-      const liveBlock = lives.length ? h('div', { id: 'live-now' }, ...(busy ? [] : [liveHero(cur, lives[0], nm, '#t/' + cur.id + '/m/' + lives[0].id)]),
-        ...lives.slice(busy ? 0 : 1).map((m) => liveRow(cur, m, nm, '#t/' + cur.id + '/m/' + m.id))) : null;
-      const played = real.filter((m) => m.status === 'done').length;
-      const hero = busy ? h('a', { class: 'lrow', id: 'home-hero', href: '#t/' + cur.id },
-        h('span', null, cur.name, h('small', null, played + ' match' + (played > 1 ? 's' : '') + ' joué' + (played > 1 ? 's' : '') + ' sur ' + real.length)), h('span', { class: 'end' }, fin ? 'Terminé' : 'En cours', chev()))
-        : h('div', { class: 'hero', id: 'home-hero' },
-        h('div', { class: 'top' }, fin ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'En cours'),
-          h('span', { class: 'kicker' }, last ? 'Dernier résultat' : setsLabel(cur.setsToWin))),
-        typeBadge(cur), h('h2', null, cur.name),
-        h('div', { class: 'muted' }, typeDetail(cur) + ' · ' + setsLabel(cur.setsToWin) + ' · ' + frDate(cur.date)),
-        duel, last && last.sets ? h('div', { class: 'chips', style: 'margin-top:10px' }, last.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null,
-        h('div', { class: 'kicker', style: 'margin-top:12px;display:flex;justify-content:space-between' }, h('span', null, 'Progression du tournoi'),
-          h('span', { style: 'color:var(--accent)' }, played + ' sur ' + real.length)),
-        progressBar(played, real.length),
-        h('a', { class: 'btn ghost', href: '#t/' + cur.id, style: 'margin-top:12px' }, 'Voir le tournoi'));
-      const next = cur.status === 'live' ? toPlay[0] : null;
-      const nextOpp = next && (next.p1 === me ? next.p2 : next.p1);
-      const nextCard = next ? h('div', { id: 'next-match', 'data-next': next.id },
-        h('div', { class: 'kicker' }, (L.isLive(next) ? 'Ton match est en direct' : 'Prochain match') + (next.pool ? ', poule ' + next.pool : next.third ? ', 3e place' : ', tableau')),
+      const liveBlock = onAir.length ? h('div', { id: 'live-now' }, ...(busy ? [] : [liveHero(onAir[0].t, onAir[0].m, nm, href(onAir[0].t, onAir[0].m))]),
+        ...onAir.slice(busy ? 0 : 1).map(({ t, m }) => liveRow(t, m, nm, href(t, m)))) : null;
+      const playedOf = (t) => { const all = by[t.id].filter((m) => !m.bye); return { all, done: all.filter((m) => m.status === 'done') }; };
+      // Un tournoi en une ligne.
+      const tRow = (t) => {
+        const { all, done } = playedOf(t), n = done.length;
+        return h('a', { class: 'lrow', 'data-live-t': t.id, href: href(t) },
+          h('span', null, t.name, h('small', null, n + ' match' + (n > 1 ? 's' : '') + ' joué' + (n > 1 ? 's' : '') + ' sur ' + all.length)),
+          h('span', { class: 'end' }, isFinished(t, by[t.id]) ? 'Terminé' : 'En cours', chev()));
+      };
+      // Le tournoi en grand, avec son dernier résultat.
+      const tHero = (t) => {
+        const { all, done } = playedOf(t);
+        const last = done.sort((a, b) => L._millis(b.confirmedAt) - L._millis(a.confirmedAt))[0];
+        const lc = last ? L._counts(last) : null;
+        const duel = last ? h('div', { class: 'duel' },
+          h('div', { class: 'pl' }, avatar(last.p1, nm(last.p1), 'lg'), h('div', { class: 'nm' }, nm(last.p1))),
+          h('div', { class: 'sc' }, lc.sa, h('span', null, ':'), lc.sb),
+          h('div', { class: 'pl' }, avatar(last.p2, nm(last.p2), 'lg'), h('div', { class: 'nm' }, nm(last.p2)))) : null;
+        return h('div', { class: 'hero', 'data-live-t': t.id },
+          h('div', { class: 'top' }, isFinished(t, by[t.id]) ? h('span', { class: 'pill done' }, 'Terminé') : h('span', { class: 'live-badge' }, h('i'), 'En cours'),
+            h('span', { class: 'kicker' }, last ? 'Dernier résultat' : setsLabel(t.setsToWin))),
+          typeBadge(t), h('h2', null, t.name),
+          h('div', { class: 'muted' }, typeDetail(t) + ' · ' + setsLabel(t.setsToWin) + ' · ' + frDate(t.date)),
+          duel, last && last.sets ? h('div', { class: 'chips', style: 'margin-top:10px' }, last.sets.map((x) => h('span', { class: 'chip' + (x.a > x.b ? ' w' : '') }, x.a + '-' + x.b))) : null,
+          h('div', { class: 'kicker', style: 'margin-top:12px;display:flex;justify-content:space-between' }, h('span', null, 'Progression du tournoi'),
+            h('span', { style: 'color:var(--accent)' }, done.length + ' sur ' + all.length)),
+          progressBar(done.length, all.length),
+          h('a', { class: 'btn ghost', href: href(t), style: 'margin-top:12px' }, 'Voir le tournoi'));
+      };
+      const liveList = h('div', { id: 'live-tournaments' }, ...lives.map((t, i) => (busy || i ? tRow(t) : tHero(t))));
+      const next = toPlay[0];
+      const nextOpp = next && (next.m.p1 === me ? next.m.p2 : next.m.p1);
+      const others = toPlay.length - 1;
+      const nextCard = next ? h('div', { id: 'next-match', 'data-next': next.m.id },
+        h('div', { class: 'kicker' }, (L.isLive(next.m) ? 'Ton match est en direct' : 'Prochain match') + (several ? ', ' + next.t.name : '')
+          + (next.m.pool ? ', poule ' + next.m.pool : next.m.third ? ', 3e place' : ', tableau')),
         tableTop({ pid: me, name: session.name, me: true }, { pid: nextOpp, name: nm(nextOpp) }),
-        h('a', { class: 'btn', href: '#t/' + cur.id + '/m/' + next.id }, L.isLive(next) ? 'Suivre le direct' : 'Saisir le score'),
-        toPlay.length > 1 ? h('a', { class: 'lrow', href: '#matchs', style: 'border:0;min-height:48px' }, h('span', null, (toPlay.length - 1) + ' autre' + (toPlay.length > 2 ? 's' : '') + ' match' + (toPlay.length > 2 ? 's' : '') + ' à jouer'), h('span', { class: 'end' }, chev())) : null) : null;
-      const confirms = cur.status === 'live' ? toConfirm.map((m) => confirmCard(m, cur.name, () => D.confirmScore(cur.id, m.id), () => D.contestScore(cur.id, m.id),
-        'Contester ce score ? Le match redevient « à jouer ».')) : [];
-      const waitRows = waiting.map((m) => h('a', { class: 'lrow', href: '#t/' + cur.id + '/m/' + m.id, 'data-mine': m.id },
+        h('a', { class: 'btn', href: href(next.t, next.m) }, L.isLive(next.m) ? 'Suivre le direct' : 'Saisir le score'),
+        others ? h('a', { class: 'lrow', href: '#matchs', style: 'border:0;min-height:48px' }, h('span', null, others + (others > 1 ? ' autres matchs' : ' autre match') + ' à jouer'), h('span', { class: 'end' }, chev())) : null) : null;
+      const confirms = toConfirm.map(({ t, m }) => confirmCard(m, t.name, () => D.confirmScore(t.id, m.id), () => D.contestScore(t.id, m.id),
+        'Contester ce score ? Le match redevient « à jouer ».'));
+      const waitRows = waiting.map(({ t, m }) => h('a', { class: 'lrow', href: href(t, m), 'data-mine': m.id },
         h('span', null, splitName(nm(m.p1 === me ? m.p2 : m.p1))[0] + ' doit confirmer votre score', h('small', null, setsText(m))), h('span', { class: 'end' }, chev())));
-      const toRef = cur.status === 'live' ? real.filter((m) => (referee || m.ref === me) && m.p1 && m.p2 && m.p1 !== me && m.p2 !== me && m.status !== 'done')
-        .sort((a, b) => (b.ref === me) - (a.ref === me)) : [];
+      const toRef = real.filter(({ m }) => (referee || m.ref === me) && m.p1 && m.p2 && m.p1 !== me && m.p2 !== me && m.status !== 'done')
+        .sort((a, b) => (b.m.ref === me) - (a.m.ref === me));
       const refBlock = toRef.length ? h('div', { id: 'to-referee' }, h('div', { class: 'sub' }, '🧑‍⚖️ À arbitrer'),
-        toRef.slice(0, 5).map((m) => h('a', { class: 'mcard ref', href: '#t/' + cur.id + '/m/' + m.id, 'data-ref': m.id },
+        toRef.slice(0, 5).map(({ t, m }) => h('a', { class: 'mcard ref', href: href(t, m), 'data-ref': m.id },
+          several ? h('div', { class: 'kicker' }, t.name) : null,
           h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
             h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
-      body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), hero,
-        mine.length ? null : h('p', { class: 'muted' }, 'Tu ne joues pas dans ce tournoi.'), friendlyBtn(), past()].filter(Boolean));
+      body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), liveList,
+        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), friendlyBtn(), past()].filter(Boolean));
     };
     const past = () => {
-      const olds = ts.filter((t) => t !== cur).sort(byRecent);
+      const olds = ts.filter((t) => !lives.includes(t)).sort(byRecent);
       return olds.length ? h('div', { class: 'card', id: 'past' }, h('h2', null, 'Tournois passés'),
         olds.map((t) => h('a', { class: 'tcard', href: '#t/' + t.id }, h('span', null, t.name, h('div', { class: 'muted' }, frDate(t.date))), tStatusPill(t)))) : null;
     };
-    track(() => stopM && stopM());
     track(D.watchPlayers((ps) => {
       names = Object.fromEntries(ps.map((p) => [p.id, p.name]));
       const mine = ps.find((p) => p.id === me);
       referee = !!(mine && mine.referee === true);
       draw();
     }, () => loadFail(body)));
-    track(D.watchTournaments((all) => {
-      ts = all; cur = currentTournament(all);
-      const id = cur ? cur.id : null;
-      if (id !== curId) {
-        curId = id; ms = null;
-        if (stopM) { stopM(); stopM = null; }
-        if (id) stopM = D.watchMatches(id, (m) => { ms = m; draw(); }, () => loadFail(body));
-      }
-      draw();
-    }, () => loadFail(body)));
+    track(watchLiveTournaments((all, live, matches) => { ts = all; lives = live; by = matches; draw(); }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { frs = fr; draw(); }, () => {}));
     wrap.append(body);
     return wrap;
@@ -3314,8 +3337,7 @@ try {
     const tabs = h('nav', { class: 'tabs' });
     const body = h('div', null, LOADING);
     wrap.append(tabs, body);
-    const st = { ts: null, ms: null, ps: null, fr: null };
-    let cur = null, curId = null, stopM = null;
+    const st = { lives: null, by: null, ps: null, fr: null };
     let opp = null, stw = 1;
     const nm = (pid) => (st.ps && st.ps.find((p) => p.id === pid) || { name: '?' }).name;
     const friendlyForm = setsEditor(() => stw, () => 'Toi', () => (opp ? nm(opp) : 'Adversaire'), async (sets) => {
@@ -3337,7 +3359,7 @@ try {
     const draw = () => {
       tabs.replaceChildren(...[['tournoi', 'Tournoi'], ['amicaux', '🤝 Amicaux']].map(([id, l]) =>
         h('button', { type: 'button', class: tab === id ? 'on' : null, 'aria-pressed': String(tab === id), onclick: () => { tab = id; draw(); } }, l)));
-      if (!st.ts || !st.ps) return;
+      if (!st.lives || !st.ps) return;
       const referee = !!(st.ps.find((p) => p.id === me) || {}).referee;
       if (tab === 'amicaux') {
         if (!st.fr) return;
@@ -3381,28 +3403,25 @@ try {
           ...(mineF.length ? mineF.map(fcard) : [h('p', { class: 'muted' }, 'Aucun match amical pour le moment.')]));
         return;
       }
-      if (!cur) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.')); return; }
-      if (!st.ms) return;
+      if (!st.lives.length) { body.replaceChildren(h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.')); return; }
       const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
-      const list = matchesList(cur, st.ms.filter((m) => (m.p1 === me || m.p2 === me) && !m.bye), names, me, false);
-      list.querySelector('h2').textContent = cur.name;
-      const toRef = cur.status === 'live' ? st.ms.filter((m) => (referee || m.ref === me) && m.p1 && m.p2 && !m.bye && m.p1 !== me && m.p2 !== me && m.status !== 'done') : [];
-      body.replaceChildren(...[list, referee || toRef.length ? h('div', { class: 'card', id: 'referee-block' }, h('h2', null, '🧑‍⚖️ À arbitrer ', referee ? h('span', { class: 'pill ref' }, 'Rôle arbitre') : null),
-        toRef.length ? [...matchesList(cur, toRef, names, me, true).querySelectorAll('.match')] : h('p', { class: 'muted' }, 'Aucun match à arbitrer.')) : null].filter(Boolean));
+      // v2.2 : un bloc par tournoi en cours où je joue ; ceux où il me reste quelque chose à faire d'abord.
+      const mineOf = (t) => st.by[t.id].filter((m) => (m.p1 === me || m.p2 === me) && !m.bye);
+      const open = (t) => mineOf(t).some((m) => m.status !== 'done');
+      const played = st.lives.filter((t) => mineOf(t).length);
+      const lists = (played.length ? played : st.lives.slice(0, 1)).sort((a, b) => open(b) - open(a)).map((t) => {
+        const list = matchesList(t, mineOf(t), names, me, false);
+        list.querySelector('h2').textContent = t.name;
+        return list;
+      });
+      const toRef = st.lives.map((t) => [t, st.by[t.id].filter((m) => (referee || m.ref === me) && m.p1 && m.p2 && !m.bye && m.p1 !== me && m.p2 !== me && m.status !== 'done')]).filter(([, ms]) => ms.length);
+      body.replaceChildren(...[...lists, referee || toRef.length ? h('div', { class: 'card', id: 'referee-block' }, h('h2', null, '🧑‍⚖️ À arbitrer ', referee ? h('span', { class: 'pill ref' }, 'Rôle arbitre') : null),
+        toRef.length ? toRef.flatMap(([t, ms]) => [st.lives.length > 1 ? h('div', { class: 'sub' }, t.name) : null, ...matchesList(t, ms, names, me, true).querySelectorAll('.match')])
+          : h('p', { class: 'muted' }, 'Aucun match à arbitrer.')) : null].filter(Boolean));
     };
-    track(() => stopM && stopM());
     track(D.watchPlayers((ps) => { st.ps = ps; draw(); }, () => loadFail(body)));
     track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => loadFail(body)));
-    track(D.watchTournaments((all) => {
-      st.ts = all; cur = currentTournament(all);
-      const id = cur ? cur.id : null;
-      if (id !== curId) {
-        curId = id; st.ms = null;
-        if (stopM) { stopM(); stopM = null; }
-        if (id) stopM = D.watchMatches(id, (m) => { st.ms = m; draw(); }, () => loadFail(body));
-      }
-      draw();
-    }, () => loadFail(body)));
+    track(watchLiveTournaments((ts, lives, by) => { st.lives = lives; st.by = by; draw(); }, () => loadFail(body)));
     draw();
     return wrap;
   };
@@ -3451,7 +3470,10 @@ try {
     const onTurn = () => { if (box.classList.contains('full')) layout(true, box.classList.contains('over')); };
     if (mq.addEventListener) { mq.addEventListener('change', onTurn); track(() => mq.removeEventListener('change', onTurn)); }
     const back = src.back;
-    const save = () => { const l = log, f = first, lf = left; chain = chain.then(() => src.write(l, f, lf)).catch((e) => say(err, e.message || 'Erreur')); return chain; };
+    // v2.2 : chaque envoi contient tout le direct. Si l'arbitre tape plus vite que le réseau, on n'envoie que le dernier état :
+    // sans cela, « Valider » attendait un aller-retour par point en retard.
+    let saves = 0;
+    const save = () => { const l = log, f = first, lf = left, n = ++saves; chain = chain.then(() => (n === saves ? src.write(l, f, lf) : null)).catch((e) => say(err, e.message || 'Erreur')); return chain; };
     let drawn = '';
     const draw = () => {
       if (!g) return;
