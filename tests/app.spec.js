@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v2\.2 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v2\.3 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -357,7 +357,10 @@ test.describe('espace admin', () => {
 
   async function setScore(page, mid, sets, { closes = true } = {}) {
     const row = await showMatch(page, mid);
-    await row.getByRole('button', { name: /^(Corriger|Saisir)$/ }).click();
+    // L'enregistrement précédent peut ne pas être encore acquitté : le formulaire est alors encore ouvert, et un clic le fermerait.
+    const edit = row.getByRole('button', { name: /^(Corriger|Saisir)$/ });
+    await expect(edit).toHaveAttribute('aria-expanded', 'false');
+    await edit.click();
     for (let i = 0; i < sets.length; i++) {
       await row.locator('[data-set="' + (i + 1) + '"][data-side="a"]').fill(String(sets[i][0]));
       await row.locator('[data-set="' + (i + 1) + '"][data-side="b"]').fill(String(sets[i][1]));
@@ -869,10 +872,10 @@ test.describe('espace joueur', () => {
     await expect(pa.locator('[data-standing="' + A + '"] td.v')).toHaveText('1');
     await expect(pa.locator('[data-standing="' + A + '"] td.l')).toHaveText('0');
     await expect(pa.locator('[data-standing]').first()).toHaveAttribute('data-standing', A);
-    // classement général : 500 + 6 / 500 - 5
+    // classement général : tournoi à 2 joueurs, compté comme un amical depuis la v2.3 (50 %) : 500 + 3 / 500 - 2,5
     await goto(pa, 'general');
-    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('506');
-    await expect(pa.locator('[data-general="' + B + '"]')).toContainText('495');
+    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('503');
+    await expect(pa.locator('[data-general="' + B + '"]')).toContainText('497,5');
     await expect(pa.locator('[data-general="' + A + '"] td.v')).toHaveText('1');
     await expect(pa.locator('[data-general="' + A + '"] td.l')).toHaveText('0');
     await expect(pa.getByRole('link', { name: /Comment ça marche/ })).toHaveAttribute('href', '#regles');
@@ -1243,7 +1246,7 @@ test.describe('espace joueur', () => {
     await expect(pb.locator('[data-friendly] .pill')).toHaveText('Défaite');
   });
 
-  test('v1.1 : match amical entre joueurs, confirmé, hors classement officiel', async ({ browser }) => {
+  test('v1.1 : match amical entre joueurs, confirmé ; il compte pour moitié au classement (v2.3)', async ({ browser }) => {
     await setup(browser, { n: 2 });
     const pa = await playerPage(browser, 'Joueur1');
     const pb = await playerPage(browser, 'Joueur2');
@@ -1257,8 +1260,8 @@ test.describe('espace joueur', () => {
     await pb.locator('[data-friendly]').getByRole('button', { name: 'Confirmer' }).click();
     await expect(pb.locator('[data-friendly]')).toContainText('Défaite');
     await goto(pa, 'general');
-    await expect(pa.locator('[data-general="Joueur1"]')).toContainText('500');
-    await expect(pa.locator('[data-general="Joueur1"] td.v')).toHaveText('0');
+    await expect(pa.locator('[data-general="Joueur1"]')).toContainText('503');
+    await expect(pa.locator('[data-general="Joueur1"] td.v')).toHaveText('1');
     await pa.locator('[data-general="Joueur1"] a').click();
     await expect(pa.locator('#player-card')).toContainText('Amical');
     await expect(pa.locator('#player-card .stats').nth(1)).toContainText('1 V · 0 D');
