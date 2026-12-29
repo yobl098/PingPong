@@ -8,10 +8,11 @@ const { ADMIN, resetEmulators, createAdminUser } = require('./emu');
 // [écart min, favori gagne, favori perd, surprise gagne, surprise perd]
 const GRID = [[0, 6, -5, 6, -5], [25, 5.5, -4.5, 7, -6], [50, 5, -4, 8, -7], [100, 4, -3, 10, -8], [150, 3, -2, 13, -10],
   [200, 2, -1, 17, -12.5], [300, 1, -0.5, 22, -16], [400, 0.5, 0, 28, -20], [500, 0, 0, 40, -29]];
-function replay(matches) { // matches triés par confirmation : [{winner, loser}]
+function replay(matches) { // matches triés par confirmation : [{winner, loser}], ou bonus de podium (v2.3) : { bonus: joueur, gain }
   const pts = {}, rec = {};
   const get = (p) => (pts[p] = pts[p] ?? 500, rec[p] = rec[p] || { w: 0, l: 0 }, pts[p]);
-  for (const { winner, loser } of matches) {
+  for (const { winner, loser, bonus, gain } of matches) {
+    if (bonus) { get(bonus); pts[bonus] += gain; continue; }
     const gap = Math.abs(get(winner) - get(loser));
     const row = [...GRID].reverse().find((r) => gap >= r[0]);
     const upset = pts[winner] < pts[loser];
@@ -146,7 +147,18 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     const poolMs = await matchesOf(any, poolTid);
     const all = [...poolMs, ...ms].filter((m) => !m.bye && m.status === 'done').sort((a, b) => a.confirmedAt - b.confirmedAt);
     expect(all).toHaveLength(10);
-    const { pts, rec } = replay(all.map((m) => ({ winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 })));
+    // v2.3 : bonus du podium après le dernier match de chaque tournoi (6 joueurs : +8 / +4 / +2, 5 joueurs : +6 / +3).
+    const podium = (tid) => any.evaluate(async (id) => {
+      const D = window.PP.data, one = (f) => new Promise((res) => { const un = f((x) => { setTimeout(() => un(), 0); res(x); }); });
+      const t = (await one((cb) => D.watchTournaments(cb))).find((x) => x.id === id), pod = window.PP.logic.tournamentPodium(t, await one((cb) => D.watchMatches(id, cb)));
+      return [pod.first, pod.second, ...pod.thirds];
+    }, tid);
+    const game = (m) => ({ winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 });
+    const [pool1, pool2, pool3] = await podium(poolTid), [elim1, elim2] = await podium(elimTid);
+    expect(elim1).toBe(final.winner);
+    const nPool = poolMs.length;
+    const { pts, rec } = replay([...all.slice(0, nPool).map(game), { bonus: pool1, gain: 8 }, { bonus: pool2, gain: 4 }, { bonus: pool3, gain: 2 },
+      ...all.slice(nPool).map(game), { bonus: elim1, gain: 6 }, { bonus: elim2, gain: 3 }]);
     await goto(any, 'general');
     await expect(any.locator('[data-general]')).toHaveCount(6);
     for (const p of players) {

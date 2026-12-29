@@ -1,4 +1,4 @@
-// v2.3 : tous les tournois comptent, plusieurs tournois en même temps, fin automatique après 48 h sans match.
+// v2.3 : amicaux à 50 %, bonus du podium, tous les tournois comptent, plusieurs tournois en même temps, fin automatique après 48 h sans match.
 // Lancé aussi en profil Android (voir playwright.config.js).
 const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers');
@@ -38,6 +38,53 @@ test('badges : une victoire dans un tournoi entre amis compte', async ({ page })
     return window.PP.logic.badges([t], { t: [m] }, [], 'a', () => true).filter((b) => b.on).map((b) => b.id);
   });
   expect(on).toEqual(['first', 'podium', 'champion']);
+});
+
+test('points : amical à 50 %, 2 par semaine contre le même joueur, rien avant la mise en ligne', async ({ page }) => {
+  await openApp(page, '');
+  const r = await page.evaluate(() => {
+    const L = window.PP.logic; L.POINTS_FROM = Date.parse('2026-12-29T20:00:00Z');
+    const f = (id, p1, p2, at, over) => ({ id, p1, p2, winner: p1, status: 'done', createdAt: Date.parse(at), confirmedAt: Date.parse(at) + 60000, ...over });
+    const pts = (fr) => Object.fromEntries(L.generalStandings([], {}, [], fr).map((x) => [x.pid, [x.points, x.wins, x.losses]]));
+    return {
+      demi: [6, 5.5, -5, -4.5, 0.5, 0, 28, -12.5].map(L.halfDelta),
+      un: pts([f('1', 'a', 'b', '2026-12-30T10:00:00Z')]),
+      avant: pts([f('1', 'a', 'b', '2026-12-29T19:59:00Z', { confirmedAt: Date.parse('2026-12-30T10:00:00Z') })]),
+      attente: pts([f('1', 'a', 'b', '2026-12-30T10:00:00Z', { status: 'pending' })]),
+      // 3 la même semaine (le 3e, dans l'autre sens, ne compte pas), un contre un autre joueur, un le lundi suivant
+      semaine: L.pointsHistory([], {}, 'a', [f('1', 'a', 'b', '2026-12-30T10:00:00Z'), f('2', 'b', 'a', '2026-12-31T10:00:00Z'), f('3', 'a', 'b', '2027-01-03T23:00:00Z'),
+        f('4', 'a', 'c', '2027-01-01T10:00:00Z'), f('5', 'a', 'b', '2027-01-04T00:00:00Z')]).map((x) => x.mid),
+      lundi: [L.weekOf(Date.parse('2027-01-03T23:59:59Z')) + 1 === L.weekOf(Date.parse('2027-01-04T00:00:00Z')), L.weekOf(Date.parse('2026-12-28T00:00:00Z')) === L.weekOf(Date.parse('2027-01-03T23:59:59Z'))]
+    };
+  });
+  expect(r).toEqual({ demi: [3, 3, -2.5, -2.5, 0.5, 0, 14, -6.5], un: { a: [503, 1, 0], b: [497.5, 0, 1] }, avant: {}, attente: {}, semaine: ['1', '2', '4', '5'], lundi: [true, true] });
+});
+
+test('points : bonus du podium selon le nombre de joueurs, tournoi à 2 joueurs compté comme un amical', async ({ page }) => {
+  await openApp(page, '');
+  const r = await page.evaluate(() => {
+    const L = window.PP.logic, D0 = Date.parse('2026-12-29T20:00:00Z'); L.POINTS_FROM = D0;
+    // Poule unique de n joueurs : p0 bat tout le monde, p1 bat les suivants…
+    const pool = (n, over = {}, at = D0) => { const ids = Array.from({ length: n }, (_, i) => 'p' + i), ms = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) ms.push({ id: 'A' + (ms.length + 1), pool: 'A', p1: ids[i], p2: ids[j], winner: ids[i], status: 'done', sets: [{ a: 11, b: 5 }], confirmedAt: at + ms.length * 1000 });
+      return [{ id: 't', format: 'pools', playerIds: ids, pools: { A: ids }, status: 'done', ...over }, ms]; };
+    const bonus = ([t, ms]) => L.pointEvents([t], { t: ms }).filter((e) => e.kind === 'bonus').map((e) => e.pid + '+' + e.gain).join(' ');
+    const [t5, m5] = pool(5);
+    const duo = pool(2), old = pool(2, {}, D0 - 1e7);
+    const h = L.pointsHistory([pool(4)[0]], { t: pool(4)[1] }, 'p0');
+    return { b3: bonus(pool(3)), b4: bonus(pool(4)), b5: bonus(pool(5)), b6: bonus(pool(6)), b8: bonus(pool(8)),
+      arrete: bonus([t5, m5.map((m, i) => (i === 3 ? { ...m, status: 'todo', winner: null } : m))]), ancien: bonus(pool(4, {}, D0 - 1e7)),
+      duo: L.generalStandings([duo[0]], { t: duo[1] }).map((x) => x.points), duoAncien: L.generalStandings([old[0]], { t: old[1] }).map((x) => x.points),
+      hist: [h.length, h[3].kind, h[3].place, h[3].players, h[3].delta, h[3].points - h[2].points], forme: L.recentForm([pool(4)[0]], { t: pool(4)[1] }, 'p0').length };
+  });
+  expect(r).toEqual({ b3: '', b4: 'p0+6 p1+3', b5: 'p0+6 p1+3', b6: 'p0+8 p1+4 p2+2', b8: 'p0+10 p1+5 p2+3', arrete: '', ancien: '',
+    duo: [503, 497.5], duoAncien: [506, 495], hist: [4, 'bonus', 1, 4, 6, 6], forme: 3 });
+});
+
+test('règles : tableau des points et des bonus', async ({ page }) => {
+  await openApp(page, 'regles');
+  await expect(page.locator('#points-table tbody tr')).toHaveText(['🏆 Tournoi100 %+6 / −5', '🤝 Amical, ou tournoi à 2 joueurs50 %+3 / −2,5']);
+  await expect(page.locator('#bonus-table tbody tr')).toHaveText(['4 ou 5+6+30', '6 ou 7+8+4+2', '8 et plus+10+5+3']);
 });
 
 test.describe('v2.3 parcours', () => {
@@ -114,7 +161,46 @@ test.describe('v2.3 parcours', () => {
     await a.locator('[data-pick="' + mardi + '"]').click();
     await expect(a.locator('#tournament-section h2.title')).toHaveText('Mardi');
     await goto(v, 'general');
-    await expect(v.locator('.gen .pts', { hasText: '506' })).toHaveCount(1); // le vainqueur, dans un tournoi créé par un joueur
+    await expect(v.locator('.gen .pts', { hasText: '503' })).toHaveCount(1); // le vainqueur ; un tournoi à 2 joueurs compte comme un amical
+  });
+
+  test('amicaux : le compteur de la semaine, la fiche et le classement ; bonus sur la fiche et dans les résultats', async ({ browser }) => {
+    const a = await admin(browser, true);
+    const p1 = await player(browser, 1), p2 = await player(browser, 2);
+    await goto(p1, 'matchs/amicaux');
+    await expect(p1.locator('#new-friendly .note-blue')).toHaveText('Compte pour la moitié des points, une fois confirmé par ton adversaire.');
+    await p1.locator('#friendly-opp').selectOption({ label: 'Joueur2 NOM2' });
+    await expect(p1.locator('#friendly-quota')).toHaveText('0 amical sur 2 cette semaine contre Joueur2.');
+    const send = async () => { await p1.locator('#friendly-form [data-set="1"][data-side="a"]').fill('11'); await p1.locator('#friendly-form [data-set="1"][data-side="b"]').fill('6');
+      await p1.getByRole('button', { name: 'Envoyer pour confirmation' }).click(); };
+    await goto(p2, 'matchs/amicaux');
+    for (let i = 1; i <= 3; i++) {
+      await send();
+      await expect(p1.locator('[data-friendly]')).toHaveCount(i);
+      await p2.locator('[data-friendly]').getByRole('button', { name: 'Confirmer' }).click();
+      await expect(p1.locator('[data-friendly]', { hasText: 'Victoire' })).toHaveCount(i);
+      await expect(p1.locator('#friendly-quota')).toHaveText(i === 1 ? '1 amical sur 2 cette semaine contre Joueur2.' : 'Déjà 2 amicaux cette semaine contre Joueur2 : celui-ci sera sans points.');
+    }
+    // 500 → 503 → 506 : le 3e amical ne change rien.
+    await goto(p1, 'general');
+    await expect(p1.locator('[data-general="Joueur1 NOM1"] .pts')).toHaveText('506');
+    await expect(p1.locator('[data-general="Joueur2 NOM2"] .pts')).toHaveText('495');
+    await expect(p1.locator('[data-general="Joueur1 NOM1"] td.v')).toHaveText('2');
+    // Tournoi à élimination à 4, joué en entier : bonus pour le vainqueur et le finaliste.
+    const tid = await launch(a, 'Coupe', [1, 2, 3, 4], { format: 'elim', poolCount: undefined });
+    for (const m of ['r1s0', 'r1s1', 'r2s0']) await a.evaluate(([id, mid]) => window.PP.data.adminSetScore(id, mid, [{ a: 11, b: 6 }]), [tid, m]);
+    await goto(p2, 't/' + tid);
+    await p2.getByRole('button', { name: '🏆 Résultats' }).click();
+    await expect(p2.locator('#champion')).toContainText('2 V · 0 D · invaincu · bonus +6');
+    await expect(p2.locator('.place').first()).toContainText('bonus +3');
+    const champ = await p2.locator('#champion .title').textContent();
+    await goto(p2, 'general');
+    await p2.locator('[data-general="' + champ + '"] a.who').click();
+    await expect(p2.locator('#player-card [data-bonus="1"]')).toContainText('Bonus vainqueur');
+    await expect(p2.locator('#player-card [data-bonus="1"]')).toContainText('Coupe · 4 joueurs');
+    await goto(p2, 'j/' + (await p2.evaluate(async () => { const D = window.PP.data; return new Promise((res) => { const un = D.watchPlayers((p) => { setTimeout(() => un(), 0); res(p.find((x) => x.name.startsWith('Joueur1')).id); }); }); })));
+    await expect(p2.locator('#friendly-count')).toHaveText('50 % des points, 2 sur 3 comptés');
+    await expect(p2.locator('#player-card .hw').first()).toHaveText('½');
   });
 
   test('48 h sans match : le tournoi est montré terminé, puis l’organisateur l’enregistre ; rien n’est effacé', async ({ browser }) => {

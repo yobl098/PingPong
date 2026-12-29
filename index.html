@@ -252,6 +252,15 @@ body.has-nav { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .fpills button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
 .fpills button.on { border-color: var(--accent); color: var(--accent); }
 #auto-end { margin-top: 10px; }
+.pill.cup { background: #ffcc4d2b; color: var(--gold); }
+.hw { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1px solid currentColor; border-radius: 99px; color: var(--friendly); font-size: 12px; font-weight: 800; vertical-align: 1px; }
+.quota { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 14px; }
+.quota i { flex: none; width: 24px; height: 8px; border-radius: 9px; background: var(--line); }
+.quota i.on { background: var(--friendly); }
+.quota span { margin-left: 4px; }
+.rule h3 { margin: 18px 0 8px; font-size: 16px; }
+.rule .tbl { margin-top: 10px; }
+.rule .tbl + .muted, .rule .ex + .muted { margin-top: 10px; }
 .fpills.tpick { flex-wrap: wrap; margin: 0 0 14px; }
 .fpills.tpick button { max-width: 100%; overflow-wrap: anywhere; }
 .fpills.tpick .n { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 99px; background: #ff9f43; color: #1a0f00; font-size: 12px; }
@@ -304,6 +313,8 @@ body:has(#match-screen) > header, body:has(#admin-detail) > header { display: no
 .place .bar { height: 3px; border-radius: 2px; margin-bottom: 10px; }
 .place .n { position: absolute; right: 8px; top: -8px; font-size: 64px; font-weight: 900; line-height: 1; opacity: .1; }
 .place b { display: block; font-size: 16px; margin-top: 6px; }
+.place .nm2 { display: block; }
+.place .nm2 small { display: block; overflow-wrap: anywhere; }
 .opts { display: flex; gap: 6px; }
 .opts button { flex: 1; min-height: 48px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--text); font-weight: 800; font-size: 13px; cursor: pointer; }
 .opts button.on { border: 2px solid var(--accent); color: var(--accent); background: #c6ff3d14; }
@@ -945,30 +956,70 @@ PP.logic.poolStandings = function (pids, matches) {
   return out;
 };
 
-// activePids (optionnel) : joueurs actifs sans match confirmé, listés à 500 points (0–0).
-PP.logic.generalStandings = function (tournaments, matchesByTournament, activePids) {
-  const all = [];
+// ---- v2.3 : ce qui compte au classement ----
+// Match de tournoi : 100 %. À partir de POINTS_FROM (mise en ligne) : un amical confirmé compte à 50 %, un tournoi à 2 joueurs
+// aussi, au plus LIGHT_PER_WEEK par semaine contre le même joueur ; le podium d'un tournoi entièrement joué reçoit un bonus.
+PP.logic.POINTS_FROM = Date.parse('2026-12-29T20:00:00Z');
+PP.logic.LIGHT_PER_WEEK = 2;
+PP.logic.BONUS = [[4, 6, 3, 0], [6, 8, 4, 2], [8, 10, 5, 3]]; // [joueurs minimum, 1er, 2e, 3e]
+PP.logic.bonusFor = (n) => PP.logic.BONUS.filter((x) => n >= x[0]).map((x) => x.slice(1)).pop() || null;
+PP.logic.halfDelta = (d) => (d ? Math.sign(d) * Math.round(Math.abs(d)) / 2 : 0); // moitié, au demi-point près
+// Numéro de semaine, du lundi au dimanche, en heure UTC : le même calcul sur tous les téléphones.
+PP.logic.weekOf = (ms) => Math.floor((ms / 86400000 + 3) / 7);
+PP.logic.allPlayed = (t, ms) => ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
+  && (t.format !== 'poolsko' || ms.some(PP.logic.isKO));
+
+// Tout ce qui change les points, dans l'ordre : { kind: 'match' | 'amical' | 'bonus', tid, mid, t, half, … }.
+PP.logic.pointEvents = function (tournaments, matchesByTournament, friendlies) {
+  const L = PP.logic, all = [];
   let idx = 0;
+  const valid = (m) => m && m.status === 'done' && !m.bye && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2);
+  const add = (kind, m, tid, half) => all.push({ kind, tid, mid: String(m.id == null ? '' : m.id), t: L._millis(m.confirmedAt), half, i: idx++,
+    winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 });
   for (const t of tournaments || []) {
-    for (const m of (matchesByTournament || {})[t.id] || []) {
-      if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
-      if (m.winner !== m.p1 && m.winner !== m.p2) continue;
-      all.push({ m, tid: String(t.id), t: PP.logic._millis(m.confirmedAt), mid: String(m.id == null ? '' : m.id), i: idx++ });
-    }
+    const tid = String(t.id), ms = (matchesByTournament || {})[t.id] || [], ok = ms.filter(valid), n = (t.playerIds || []).length;
+    for (const m of ok) add('match', m, tid, n === 2 && L._millis(m.confirmedAt) >= L.POINTS_FROM);
+    const gains = L.bonusFor(n), end = Math.max(0, ...ok.map((m) => L._millis(m.confirmedAt)));
+    if (!gains || end < L.POINTS_FROM || !L.allPlayed(t, ms)) continue;
+    const pod = L.tournamentPodium(t, ms);
+    if (!pod) continue;
+    [[pod.first, 1], [pod.second, 2], ...(pod.thirds || []).map((p) => [p, 3])].forEach(([pid, place]) => {
+      if (pid && gains[place - 1]) all.push({ kind: 'bonus', tid, mid: '\uffff' + place, t: end, i: idx++, pid, place, players: n, gain: gains[place - 1] });
+    });
   }
-  // Départage déterministe quand confirmedAt est égal ou absent : tournoi puis identifiant de match.
+  for (const f of friendlies || []) if (valid(f) && L._millis(f.createdAt) >= L.POINTS_FROM) add('amical', f, '', true);
+  // Départage déterministe quand confirmedAt est égal ou absent : tournoi puis identifiant de match (bonus après les matchs).
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   all.sort((x, y) => x.t - y.t || cmp(x.tid, y.tid) || cmp(x.mid, y.mid) || x.i - y.i);
+  const used = {};
+  return all.filter((e) => {
+    if (!e.half) return true;
+    const k = [e.winner, e.loser].sort().join('|') + '|' + L.weekOf(e.t);
+    used[k] = (used[k] || 0) + 1;
+    return used[k] <= L.LIGHT_PER_WEEK;
+  });
+};
+
+// Rejoue les événements ; visit(événement, pid, delta, lignes) à chaque changement de points. Retourne les lignes par joueur.
+PP.logic.replayPoints = function (events, visit) {
   const rows = {};
   const row = (p) => rows[p] || (rows[p] = { pid: p, points: 500, lastDelta: 0, wins: 0, losses: 0, tournaments: 0, _t: new Set() });
-  for (const { m, tid } of all) {
-    const w = row(m.winner), l = row(m.winner === m.p1 ? m.p2 : m.p1);
-    const d = PP.logic.fftDelta(w.points, l.points);
-    w.points += d.win; w.lastDelta = d.win; w.wins++;
-    l.points += d.loss; l.lastDelta = d.loss; l.losses++;
-    w._t.add(tid); l._t.add(tid);
+  const give = (e, r, d) => { r.points += d; r.lastDelta = d; if (visit) visit(e, r, d); };
+  for (const e of events) {
+    if (e.kind === 'bonus') { give(e, row(e.pid), e.gain); continue; }
+    const w = row(e.winner), l = row(e.loser), d = PP.logic.fftDelta(w.points, l.points);
+    w.wins++; l.losses++;
+    if (e.kind === 'match') { w._t.add(e.tid); l._t.add(e.tid); }
+    give(e, w, e.half ? PP.logic.halfDelta(d.win) : d.win);
+    give(e, l, e.half ? PP.logic.halfDelta(d.loss) : d.loss);
   }
-  for (const p of activePids || []) row(p);
+  return rows;
+};
+
+// activePids (optionnel) : joueurs actifs sans match confirmé, listés à 500 points (0–0).
+PP.logic.generalStandings = function (tournaments, matchesByTournament, activePids, friendlies) {
+  const rows = PP.logic.replayPoints(PP.logic.pointEvents(tournaments, matchesByTournament, friendlies));
+  for (const p of activePids || []) if (!rows[p]) rows[p] = { pid: p, points: 500, lastDelta: 0, wins: 0, losses: 0, tournaments: 0, _t: new Set() };
   return Object.values(rows).map((r) => {
     const { _t, ...g } = r;
     g.tournaments = _t.size;
@@ -976,31 +1027,23 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
   }).sort((x, y) => y.points - x.points || y.wins - x.wins || (x.pid < y.pid ? -1 : x.pid > y.pid ? 1 : 0));
 };
 
-// Historique des points FFTT d'un joueur, match par match (même ordre de rejeu que generalStandings).
-// Retourne [{ tid, mid, opp, won, delta, points }] du plus ancien au plus récent.
-PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid) {
-  const all = [];
-  let idx = 0;
-  for (const t of tournaments || []) {
-    for (const m of (matchesByTournament || {})[t.id] || []) {
-      if (!m || m.status !== 'done' || m.bye || !m.p1 || !m.p2) continue;
-      if (m.winner !== m.p1 && m.winner !== m.p2) continue;
-      all.push({ m, tid: String(t.id), t: PP.logic._millis(m.confirmedAt), mid: String(m.id == null ? '' : m.id), i: idx++ });
-    }
-  }
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  all.sort((x, y) => x.t - y.t || cmp(x.tid, y.tid) || cmp(x.mid, y.mid) || x.i - y.i);
-  const pts = {};
-  const get = (p) => (p in pts ? pts[p] : (pts[p] = 500));
+// Historique des points FFTT d'un joueur (même ordre de rejeu que generalStandings), du plus ancien au plus récent.
+// Match ou amical : { kind, tid, mid, opp, won, half, delta, points } ; bonus : { kind: 'bonus', tid, place, players, delta, points }.
+PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid, friendlies) {
   const out = [];
-  for (const { m, tid, mid } of all) {
-    const w = m.winner, l = m.winner === m.p1 ? m.p2 : m.p1;
-    const d = PP.logic.fftDelta(get(w), get(l));
-    pts[w] = get(w) + d.win; pts[l] = get(l) + d.loss;
-    if (w === pid) out.push({ tid, mid, opp: l, won: true, delta: d.win, points: pts[w] });
-    else if (l === pid) out.push({ tid, mid, opp: w, won: false, delta: d.loss, points: pts[l] });
-  }
+  PP.logic.replayPoints(PP.logic.pointEvents(tournaments, matchesByTournament, friendlies), (e, r, delta) => {
+    if (r.pid !== pid) return;
+    out.push(e.kind === 'bonus' ? { kind: 'bonus', tid: e.tid, place: e.place, players: e.players, delta, points: r.points }
+      : { kind: e.kind, tid: e.tid, mid: e.mid, opp: e.winner === pid ? e.loser : e.winner, won: e.winner === pid, half: !!e.half, delta, points: r.points });
+  });
   return out;
+};
+
+// Amicaux de cette semaine entre deux joueurs qui comptent déjà, ou compteront une fois confirmés (0 à LIGHT_PER_WEEK).
+PP.logic.lightThisWeek = function (friendlies, a, b, now) {
+  const L = PP.logic, ok = (friendlies || []).filter((f) => ((f.p1 === a && f.p2 === b) || (f.p1 === b && f.p2 === a)) && L._millis(f.createdAt) >= L.POINTS_FROM
+    && (f.status === 'pending' || (f.status === 'done' && L.weekOf(L._millis(f.confirmedAt)) === L.weekOf(now))));
+  return Math.min(L.LIGHT_PER_WEEK, ok.length);
 };
 
 // v2.3 : fin automatique d'un tournoi en cours, 48 h après sa dernière activité (match confirmé, direct, lancement
@@ -1016,9 +1059,9 @@ PP.logic.autoEndAt = function (t, matches) {
   return Math.max(created, day || 0, ms(t.finalsAt), ...(matches || []).flatMap((m) => [ms(m.confirmedAt), ms(m.live && m.live.at)])) + PP.logic.IDLE_MS;
 };
 
-// Forme : les n derniers résultats de tournoi d'un joueur (true = victoire), du plus ancien au plus récent.
-PP.logic.recentForm = function (tournaments, matchesByTournament, pid, n = 5) {
-  return PP.logic.pointsHistory(tournaments, matchesByTournament, pid).slice(-n).map((x) => x.won);
+// Forme : les n derniers résultats qui comptent au classement (true = victoire), du plus ancien au plus récent.
+PP.logic.recentForm = function (tournaments, matchesByTournament, pid, n = 5, friendlies) {
+  return PP.logic.pointsHistory(tournaments, matchesByTournament, pid, friendlies).filter((x) => x.kind !== 'bonus').slice(-n).map((x) => x.won);
 };
 
 // Stats d'un match joué en direct (journal 'a'/'b') : points gagnés, au service, plus longue série,
@@ -1078,7 +1121,7 @@ PP.logic.headToHead = function (tournaments, matchesByTournament, friendlies, pi
 
 // Badges (7), calculés à partir des données : { id, icon, label, desc, on }.
 PP.logic.badges = function (tournaments, matchesByTournament, friendlies, pid, isFinishedFn) {
-  const hist = PP.logic.pointsHistory(tournaments, matchesByTournament, pid);
+  const hist = PP.logic.pointsHistory(tournaments, matchesByTournament, pid).filter((x) => x.kind === 'match');
   let run = 0, best = 0;
   for (const x of hist) { run = x.won ? run + 1 : 0; best = Math.max(best, run); }
   let unbeaten = false, podium = false, champion = false, remontada = false;
@@ -1255,6 +1298,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 
 const emulator = new URLSearchParams(location.search).get('emulator') === '1';
+if (emulator) window.PP.logic.POINTS_FROM = 0; // émulateurs : les nouvelles règles de points s'appliquent toujours
 // Config web Firebase réelle (publique : la protection vient de firestore.rules) ; l'émulateur utilise demo-pingpong.
 const FIREBASE_CONFIG = emulator
   ? { apiKey: 'demo-key', projectId: 'demo-pingpong', authDomain: 'demo-pingpong.firebaseapp.com' }
@@ -2126,7 +2170,17 @@ try {
       let extra = null;
       if (r.id === 'classement') {
         const d = L.fftDelta(490, 530);
-        extra = [grid(), h('div', { class: 'ex', id: 'fftt-example' },
+        const [w0, l0] = [L.fftDelta(500, 500).win, L.fftDelta(500, 500).loss];
+        extra = [h('table', { class: 'tbl', id: 'points-table' },
+          h('thead', null, h('tr', null, h('th', null, 'Match'), h('th', null, 'Points'), h('th', null, 'À points égaux'))),
+          h('tbody', null, h('tr', null, h('td', null, '🏆 Tournoi'), h('td', null, '100 %'), h('td', null, sign(w0) + ' / ' + sign(l0))),
+            h('tr', null, h('td', null, '🤝 Amical, ou tournoi à 2 joueurs'), h('td', null, '50 %'), h('td', null, sign(L.halfDelta(w0)) + ' / ' + sign(L.halfDelta(l0)))))),
+          h('p', { class: 'muted' }, 'Au plus ' + L.LIGHT_PER_WEEK + ' amicaux par semaine comptent contre le même joueur, du lundi au dimanche. Les amicaux d’avant le 29/12/2026 à 20 h restent sans points.'),
+          h('h3', null, 'Bonus de fin de tournoi'),
+          h('table', { class: 'tbl', id: 'bonus-table' }, h('thead', null, h('tr', null, h('th', null, 'Joueurs'), h('th', null, '🥇'), h('th', null, '🥈'), h('th', null, '🥉'))),
+            h('tbody', null, L.BONUS.map((b, i) => h('tr', null, h('td', null, L.BONUS[i + 1] ? b[0] + ' ou ' + (L.BONUS[i + 1][0] - 1) : b[0] + ' et plus'), ...b.slice(1).map((x) => h('td', null, sign(x))))))),
+          h('p', { class: 'muted' }, 'Seulement si tous les matchs du tournoi sont joués.'),
+          h('h3', null, 'Points selon l’écart, pour un match de tournoi'), grid(), h('div', { class: 'ex', id: 'fftt-example' },
           'Exemple : Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim ' + sign(d.win) + ', Younes ' + sign(d.loss)),
           h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : ', h('a', { href: 'https://pingmap.fr/guide/calcul-points-fftt/', target: '_blank', rel: 'noopener' }, 'pingmap.fr'))];
       }
@@ -2280,7 +2334,7 @@ try {
   UI.adminNewSection = (opts = {}) => {
     const sec = h('section', { class: 'card', id: 'new-tournament' },
       h('div', { class: 'title' }, opts.friends ? 'Tournoi entre amis' : 'Nouveau tournoi'),
-      opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Il compte au classement, comme tous les tournois. Sans match pendant 48 h, il se termine tout seul.') : null);
+      opts.friends ? h('div', { class: 'muted small', id: 'friends-note' }, '🤝 Il compte au classement, comme tous les tournois. À 2 joueurs, il compte comme un amical. Sans match pendant 48 h, il se termine tout seul.') : null);
     const err = errorBox();
     const selected = new Set();
     const nameIn = field('t-name', 'Nom du tournoi', { type: 'text', autocomplete: 'off', required: true });
@@ -2666,8 +2720,7 @@ try {
     }, fail);
     return () => { stop(); Object.values(subs).forEach((un) => un()); };
   };
-  const isFinished = (t, ms) => t.status === 'done' || (ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
-    && (t.format !== 'poolsko' || ms.some(L.isKO)));
+  const isFinished = (t, ms) => t.status === 'done' || L.allPlayed(t, ms);
   const mState = (m) => m.bye ? ['Exempt', ''] : m.status === 'done' ? ['Confirmé', 'done'] : m.status === 'pending' ? ['À confirmer', 'pending']
     : m.p1 && m.p2 ? ['À jouer', ''] : ['À venir', ''];
   const setsText = (m) => (m.sets || []).map((s) => s.a + '-' + s.b).join(' · ');
@@ -2826,6 +2879,8 @@ try {
       return [w, l];
     };
     const [w1, l1] = wl(pod.first);
+    // v2.3 : bonus de points reçu par le podium (rien pour un tournoi arrêté avant la fin ou joué avant la v2.3).
+    const bonus = Object.fromEntries(L.pointEvents([t], { [t.id]: ms }).filter((e) => e.kind === 'bonus').map((e) => [e.pid, ' · bonus +' + e.gain]));
     const fin = pod.final;
     const finSets = fin && fin.sets ? fin.sets.map((x) => h('span', { class: 'chip' + ((fin.winner === fin.p1 ? x.a > x.b : x.b > x.a) ? ' w' : '') },
       fin.winner === fin.p1 ? x.a + '-' + x.b : x.b + '-' + x.a)) : [];
@@ -2833,7 +2888,7 @@ try {
     const champ = h('div', { class: 'champ', id: 'champion' }, h('div', { class: 'ghost-n', 'aria-hidden': 'true' }, '1'),
       h('div', { class: 'who', style: 'gap:14px' }, h('div', { class: 'ring' }, h('span', null, initials(nm(pod.first)))),
         h('div', null, h('div', { class: 'kicker gold' }, 'Vainqueur'), h('div', { class: 'title', style: 'margin:2px 0' }, nm(pod.first)),
-          h('div', { class: 'muted' }, w1 + ' V · ' + l1 + ' D' + (l1 === 0 ? ' · invaincu' : '')))),
+          h('div', { class: 'muted' }, w1 + ' V · ' + l1 + ' D' + (l1 === 0 ? ' · invaincu' : '') + (bonus[pod.first] || '')))),
       fin ? h('div', { style: 'margin-top:14px;padding-top:12px;border-top:1px solid #ffcc4d22' },
         h('div', { class: 'line', style: 'display:flex;justify-content:space-between;align-items:center' },
           h('span', { class: 'kicker' }, 'Finale vs ' + nm(pod.second)),
@@ -2843,7 +2898,7 @@ try {
       const [w, l] = wl(pid);
       return h('div', { class: 'place' }, h('div', { class: 'n', style: 'color:' + color }, n),
         h('div', { class: 'bar', style: 'background:' + color }), h('div', { class: 'kicker', style: 'color:' + color }, label),
-        h('b', null, nm(pid)), h('div', { class: 'muted' }, w + ' V · ' + l + ' D'));
+        nameStack(nm(pid)), h('div', { class: 'muted' }, w + ' V · ' + l + ' D' + (bonus[pid] || '')));
     };
     const places = h('div', { class: 'places' },
       pod.second ? place(pod.second, '2', t.format === 'elim' ? 'Finaliste' : '2e place', 'var(--silver)') : null,
@@ -2948,12 +3003,12 @@ try {
   // ---- Classement des joueurs (tous tournois, points FFTT) ----
   UI.generalScreen = () => {
     const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
-    const st = { ts: null, by: null, names: null, active: [] };
+    const st = { ts: null, by: null, names: null, active: [], fr: null };
     const draw = () => {
-      if (!st.ts || !st.by || !st.names) return;
+      if (!st.ts || !st.by || !st.names || !st.fr) return;
       const nameOf = (pid) => st.names[pid] || '?';
       const key = (r) => [r.points, r.wins];
-      const rows = L.generalStandings(st.ts, st.by, st.active)
+      const rows = L.generalStandings(st.ts, st.by, st.active, st.fr)
         .sort((x, y) => key(y)[0] - key(x)[0] || key(y)[1] - key(x)[1] || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
       const same = (a, b) => key(a)[0] === key(b)[0] && key(a)[1] === key(b)[1];
       const rank = rows.map((r, i) => {
@@ -2965,13 +3020,13 @@ try {
       // Médaille seulement pour un joueur qui a déjà joué (pas de podium à 0 match).
       const medal = (rk, r) => (r.wins + r.losses ? { 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk : rk);
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tous les tournois, points FFTT'),
+      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tournois et amicaux, points FFTT'),
         rows.length ? h('table', { class: 'tbl fit gen' },
           h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
             h('th', { class: 'num' }, 'Pts'), h('th', { class: 'num' }, '+/−'))),
           h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': nameOf(r.pid), class: session && r.pid === session.pid ? 'me' : null },
             h('td', { class: 'num rk' }, medal(rank[i], r)),
-            h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), h('span', { class: 'nm2' }, nameStack(nameOf(r.pid)), formDots(L.recentForm(st.ts, st.by, r.pid), true)))),
+            h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), h('span', { class: 'nm2' }, nameStack(nameOf(r.pid)), formDots(L.recentForm(st.ts, st.by, r.pid, 5, st.fr), true)))),
             h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses),
             h('td', { class: 'num pts' }, frNum(r.points)), h('td', { class: 'num' }, delta(r.lastDelta))))))
           : h('p', { class: 'muted' }, 'Aucun joueur pour le moment.'),
@@ -2980,6 +3035,7 @@ try {
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
     track(D.watchPlayers((ps) => { st.names = Object.fromEntries(ps.map((p) => [p.id, p.name])); st.active = ps.filter((p) => p.active !== false).map((p) => p.id); draw(); }, () => loadFail(box)));
+    track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => loadFail(box)));
     return h('div', null, box, session && session.role === 'player' ? null : h('div', { class: 'links' },
       session && session.role === 'admin' ? h('a', { href: '#admin', id: 'back-admin' }, '‹ Retour admin') : h('a', { href: '#public' }, '‹ Affichage public')));
   };
@@ -2987,17 +3043,18 @@ try {
   // ---- Fiche joueur ----
   UI.playerCardScreen = (pid) => {
     const box = h('div', { id: 'player-card' }, LOADING);
-    const st = { ts: null, by: null, ps: null, fr: [] };
+    const st = { ts: null, by: null, ps: null, fr: null };
     const draw = () => {
-      if (!st.ts || !st.by || !st.ps) return;
+      if (!st.ts || !st.by || !st.ps || !st.fr) return;
       const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
       const p = st.ps.find((x) => x.id === pid);
       if (!p) { box.replaceChildren(h('div', { class: 'card' }, 'Joueur introuvable')); return; }
-      const rows = L.generalStandings(st.ts, st.by, st.ps.filter((x) => x.active !== false).map((x) => x.id))
+      const rows = L.generalStandings(st.ts, st.by, st.ps.filter((x) => x.active !== false).map((x) => x.id), st.fr)
         .sort((x, y) => y.points - x.points || y.wins - x.wins || String(names[x.pid]).localeCompare(String(names[y.pid]), 'fr'));
       const i = rows.findIndex((r) => r.pid === pid);
       const r = rows[i] || { points: 500, wins: 0, losses: 0, lastDelta: 0 };
-      const hist = L.pointsHistory(st.ts, st.by, pid);
+      const hist = L.pointsHistory(st.ts, st.by, pid, st.fr);
+      const inT = hist.filter((x) => x.kind === 'match'), frN = hist.filter((x) => x.kind === 'amical').length;
       const titles = st.ts.filter((t) => { const pod = isFinished(t, st.by[t.id] || []) && L.tournamentPodium(t, st.by[t.id] || []); return pod && pod.first === pid; }).length;
       const pts = [500, ...hist.map((x) => x.points)].slice(-11);
       const lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(1, hi - lo);
@@ -3009,7 +3066,7 @@ try {
       const tot = r.wins + r.losses;
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '+' + frNum(d)) : h('span', { class: 'delta down' }, '−' + frNum(-d));
       const tname = Object.fromEntries(st.ts.map((t) => [t.id, t.name]));
-      const form = L.recentForm(st.ts, st.by, pid);
+      const form = L.recentForm(st.ts, st.by, pid, 5, st.fr);
       const h2h = L.headToHead(st.ts, st.by, st.fr, pid);
       const me = session && session.pid;
       const vsMe = me && me !== pid ? h2h[me] : null;
@@ -3046,19 +3103,23 @@ try {
           h('div', null, h('div', { class: 'n', style: 'color:var(--accent)' }, tot ? Math.round(100 * r.wins / tot) + '%' : '–'), h('div', { class: 'k' }, 'réussite')),
           h('div', null, h('div', { class: 'n' }, '🏆' + titles), h('div', { class: 'k' }, 'titres'))),
         h('div', { class: 'card stats' },
-          h('div', null, h('div', { class: 'kicker' }, '🏆 Tournois'), h('div', { class: 'n' }, h('span', { class: 'up' }, r.wins), ' V · ', h('span', { class: 'down' }, r.losses), ' D'), h('div', { class: 'k' }, frNum(r.points) + ' pts FFTT')),
-          h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k' }, 'sans points'))),
+          h('div', null, h('div', { class: 'kicker' }, '🏆 Tournois'), h('div', { class: 'n' }, h('span', { class: 'up' }, inT.filter((x) => x.won).length), ' V · ', h('span', { class: 'down' }, inT.filter((x) => !x.won).length), ' D'), h('div', { class: 'k' }, '100 % des points')),
+          h('div', null, h('div', { class: 'kicker', style: 'color:var(--friendly)' }, '🤝 Amical'), h('div', { class: 'n' }, h('span', { class: 'up' }, frW), ' V · ', h('span', { class: 'down' }, fr.length - frW), ' D'), h('div', { class: 'k', id: 'friendly-count' }, '50 % des points' + (frN < fr.length ? ', ' + frN + ' sur ' + fr.length + ' compté' + (frN > 1 ? 's' : '') : '')))),
         ...[formCard, meCard, badgeCard, h2hCard, me === pid ? soundCard() : null].filter(Boolean),
         h('div', { class: 'card' }, h('h2', null, 'Derniers matchs'),
-          hist.length ? hist.slice(-5).reverse().map((x) => h('div', { class: 'row' },
+          hist.length ? hist.slice(-5).reverse().map((x) => x.kind === 'bonus' ? h('div', { class: 'row', 'data-bonus': x.place },
+            h('span', { class: 'pill cup' }, { 1: '🥇', 2: '🥈', 3: '🥉' }[x.place]),
+            h('span', { class: 'name' }, 'Bonus ' + { 1: 'vainqueur', 2: '2e place', 3: '3e place' }[x.place], h('div', { class: 'muted' }, (tname[x.tid] || '') + ' · ' + x.players + ' joueurs')),
+            delta(x.delta)) : h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
-            h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), h('div', { class: 'muted' }, tname[x.tid] || '')),
-            delta(x.delta))) : h('p', { class: 'muted' }, 'Aucun match de tournoi pour le moment.')));
+            h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), x.half ? h('span', { class: 'hw', 'aria-label': 'compte pour moitié' }, '½') : null,
+              h('div', { class: 'muted' }, x.kind === 'amical' ? '🤝 Amical' : tname[x.tid] || '')),
+            x.delta ? delta(x.delta) : h('span', { class: 'muted' }, '0'))) : h('p', { class: 'muted' }, 'Aucun match pour le moment.')));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
     track(D.watchAllMatches((by) => { st.by = by; draw(); }, () => loadFail(box)));
     track(D.watchPlayers((ps) => { st.ps = ps; draw(); }, () => loadFail(box)));
-    track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => {}));
+    track(D.watchFriendlies((fr) => { st.fr = fr; draw(); }, () => loadFail(box)));
     return box;
   };
 
@@ -3419,7 +3480,7 @@ try {
       friendlyForm.reset();
     }, 'Envoyer pour confirmation', 'blue', { me: 'a' });
     friendlyForm.id = 'friendly-form';
-    const oppBox = h('div', { id: 'friendly-opponents' });
+    const oppBox = h('div', { id: 'friendly-opponents' }), quota = h('div');
     const stwBox = h('div', { class: 'opts blue', id: 'friendly-sets' });
     const drawStw = () => stwBox.replaceChildren(...[[1, '1 set'], [2, '2 sets'], [3, '3 sets']].map(([n, l]) =>
       h('button', { type: 'button', class: stw === n ? 'on' : null, 'aria-pressed': String(stw === n), onclick: () => { stw = n; drawStw(); friendlyForm.reset(); } }, l)));
@@ -3428,8 +3489,8 @@ try {
       onclick: () => { if (!opp) { say(liveErr, 'Choisis un adversaire'); return; } location.hash = 'matchs/direct/new/' + opp + '/' + stw; } }, '📡 Jouer en direct (je tiens le score)');
     const liveErr = errorBox();
     const newFriendly = h('div', { class: 'card', id: 'new-friendly' }, h('h2', null, '🤝 Nouveau match amical'),
-      h('div', { class: 'note-blue' }, 'Ne compte pas dans le classement officiel FFTT. Ton adversaire confirme ou conteste.'),
-      h('div', { class: 'sub' }, 'Adversaire'), oppBox, h('div', { class: 'sub' }, 'Sets gagnants'), stwBox, liveStart, liveErr, h('div', { class: 'sub' }, 'Ou saisir le score à la fin'), friendlyForm);
+      h('div', { class: 'note-blue' }, 'Compte pour la moitié des points, une fois confirmé par ton adversaire.'),
+      h('div', { class: 'sub' }, 'Adversaire'), oppBox, quota, h('div', { class: 'sub' }, 'Sets gagnants'), stwBox, liveStart, liveErr, h('div', { class: 'sub' }, 'Ou saisir le score à la fin'), friendlyForm);
     const draw = () => {
       tabs.replaceChildren(...[['tournoi', 'Tournoi'], ['amicaux', '🤝 Amicaux']].map(([id, l]) =>
         h('button', { type: 'button', class: tab === id ? 'on' : null, 'aria-pressed': String(tab === id), onclick: () => { tab = id; draw(); } }, l)));
@@ -3441,6 +3502,10 @@ try {
         if (opp && !others.some((p) => p.id === opp)) opp = null;
         oppBox.replaceChildren(playerSelect('friendly-opp', 'Adversaire', '➕ Choisir un adversaire', others, opp, (v) => { opp = v || null; draw(); }, 'blue'));
         liveStart.disabled = !opp;
+        // v2.3 : 2 amicaux au plus comptent chaque semaine contre le même joueur.
+        const used = opp ? L.lightThisWeek(st.fr, me, opp, Date.now()) : 0, max = L.LIGHT_PER_WEEK;
+        quota.replaceChildren(...(opp ? [h('div', { class: 'quota', id: 'friendly-quota', role: 'status' }, ...Array.from({ length: max }, (_, i) => h('i', { class: i < used ? 'on' : null, 'aria-hidden': 'true' })),
+          h('span', null, used >= max ? 'Déjà ' + max + ' amicaux cette semaine contre ' + splitName(nm(opp))[0] + ' : celui-ci sera sans points.' : used + ' amical sur ' + max + ' cette semaine contre ' + splitName(nm(opp))[0] + '.'))] : []));
         friendlyForm.refresh();
         const mineF = st.fr.filter((f) => f.p1 === me || f.p2 === me).sort((a, b) => L._millis(b.createdAt) - L._millis(a.createdAt));
         const err = errorBox();
