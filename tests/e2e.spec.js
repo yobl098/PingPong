@@ -8,16 +8,16 @@ const { ADMIN, resetEmulators, createAdminUser } = require('./emu');
 // [écart min, favori gagne, favori perd, surprise gagne, surprise perd]
 const GRID = [[0, 6, -5, 6, -5], [25, 5.5, -4.5, 7, -6], [50, 5, -4, 8, -7], [100, 4, -3, 10, -8], [150, 3, -2, 13, -10],
   [200, 2, -1, 17, -12.5], [300, 1, -0.5, 22, -16], [400, 0.5, 0, 28, -20], [500, 0, 0, 40, -29]];
-function replay(matches) { // matches triés par confirmation : [{winner, loser}], ou bonus de podium (v2.3) : { bonus: joueur, gain }
+function replay(matches) { // matches triés par confirmation : [{winner, loser}], ou bonus de podium (v2.3) : { bonus: joueur, gain } ; free (v2.5) : finale sans perte
   const pts = {}, rec = {};
   const get = (p) => (pts[p] = pts[p] ?? 500, rec[p] = rec[p] || { w: 0, l: 0 }, pts[p]);
-  for (const { winner, loser, bonus, gain } of matches) {
+  for (const { winner, loser, bonus, gain, free } of matches) {
     if (bonus) { get(bonus); pts[bonus] += gain; continue; }
     const gap = Math.abs(get(winner) - get(loser));
     const row = [...GRID].reverse().find((r) => gap >= r[0]);
     const upset = pts[winner] < pts[loser];
     pts[winner] += upset ? row[3] : row[1];
-    pts[loser] += upset ? row[4] : row[2];
+    if (!free) pts[loser] += upset ? row[4] : row[2];
     rec[winner].w++; rec[loser].l++;
   }
   return { pts, rec };
@@ -153,7 +153,7 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
       const t = (await one((cb) => D.watchTournaments(cb))).find((x) => x.id === id), pod = window.PP.logic.tournamentPodium(t, await one((cb) => D.watchMatches(id, cb)));
       return [pod.first, pod.second, ...pod.thirds];
     }, tid);
-    const game = (m) => ({ winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 });
+    const game = (m) => ({ winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1, free: m.id === final.id && !m.pool });
     const [pool1, pool2, pool3] = await podium(poolTid), [elim1, elim2] = await podium(elimTid);
     expect(elim1).toBe(final.winner);
     const nPool = poolMs.length;

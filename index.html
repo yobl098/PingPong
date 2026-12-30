@@ -82,6 +82,10 @@ button, input, select { font-family: inherit; }
 .ok { color: var(--up); font-weight: 600; margin: 8px 0; }
 .hello { font-size: 28px; font-weight: 900; letter-spacing: -.6px; margin: 10px 0 4px; }
 .hello b { color: var(--accent); }
+#home-friendly { margin: 10px 0 14px; }
+#home-friendly.todo { background: var(--card); border: 1px solid #5cc8ff66; border-radius: 18px; padding: 14px; }
+#home-friendly .kicker { color: var(--friendly); }
+#home-friendly .conf { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 0 14px; margin: 10px 0 14px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
 .row .name { flex: 1; font-weight: 800; min-width: 120px; }
 .row.off .name { color: var(--muted); text-decoration: line-through; }
@@ -980,17 +984,27 @@ PP.logic.weekOf = (ms) => Math.floor((ms / 86400000 + 3) / 7);
 PP.logic.allPlayed = (t, ms) => ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
   && (t.format !== 'poolsko' || ms.some(PP.logic.isKO));
 
-// Tout ce qui change les points, dans l'ordre : { kind: 'match' | 'amical' | 'bonus', tid, mid, t, half, … }.
+// v2.5 : la finale d'un tournoi avec tableau (null pour des poules seules). Dès 4 joueurs, la perdre ne coûte aucun point.
+PP.logic.finalOf = function (t, matches) {
+  if (!t || (t.format !== 'elim' && t.format !== 'poolsko')) return null;
+  const ko = (matches || []).filter((m) => PP.logic.isKO(m) && !m.third);
+  const max = Math.max(0, ...ko.map((m) => m.round));
+  return ko.find((m) => m.round === max && m.slot === 0) || null;
+};
+
+// Tout ce qui change les points, dans l'ordre : { kind: 'match' | 'amical' | 'bonus', tid, mid, t, half, free, … }.
+// free : finale dont le perdant ne perd aucun point.
 PP.logic.pointEvents = function (tournaments, matchesByTournament, friendlies) {
   const L = PP.logic, all = [];
   let idx = 0;
   const valid = (m) => m && m.status === 'done' && !m.bye && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2);
-  const add = (kind, m, tid, half) => all.push({ kind, tid, mid: String(m.id == null ? '' : m.id), t: L._millis(m.confirmedAt), half, i: idx++,
+  const add = (kind, m, tid, half, free) => all.push({ kind, tid, mid: String(m.id == null ? '' : m.id), t: L._millis(m.confirmedAt), half, free: !!free, i: idx++,
     winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 });
   for (const t of tournaments || []) {
     const tid = String(t.id), ms = (matchesByTournament || {})[t.id] || [], ok = ms.filter(valid), n = (t.playerIds || []).length;
-    for (const m of ok) add('match', m, tid, n === 2 && L._millis(m.confirmedAt) >= L.POINTS_FROM);
-    const gains = L.bonusFor(n), end = Math.max(0, ...ok.map((m) => L._millis(m.confirmedAt)));
+    const gains = L.bonusFor(n), fin = gains && L.finalOf(t, ms);
+    for (const m of ok) { const now = L._millis(m.confirmedAt) >= L.POINTS_FROM; add('match', m, tid, n === 2 && now, m === fin && now); }
+    const end = Math.max(0, ...ok.map((m) => L._millis(m.confirmedAt)));
     if (!gains || end < L.POINTS_FROM || !L.allPlayed(t, ms)) continue;
     const pod = L.tournamentPodium(t, ms);
     if (!pod) continue;
@@ -1022,7 +1036,7 @@ PP.logic.replayPoints = function (events, visit) {
     w.wins++; l.losses++;
     if (e.kind === 'match') { w._t.add(e.tid); l._t.add(e.tid); }
     give(e, w, e.half ? PP.logic.halfDelta(d.win) : d.win);
-    give(e, l, e.half ? PP.logic.halfDelta(d.loss) : d.loss);
+    give(e, l, e.free ? 0 : e.half ? PP.logic.halfDelta(d.loss) : d.loss);
   }
   return rows;
 };
@@ -1043,13 +1057,13 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
 };
 
 // Historique des points FFTT d'un joueur (même ordre de rejeu que generalStandings), du plus ancien au plus récent.
-// Match ou amical : { kind, tid, mid, opp, won, half, delta, points } ; bonus : { kind: 'bonus', tid, place, players, delta, points }.
+// Match ou amical : { kind, tid, mid, opp, won, half, free, delta, points } ; bonus : { kind: 'bonus', tid, place, players, delta, points }.
 PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid, friendlies) {
   const out = [];
   PP.logic.replayPoints(PP.logic.pointEvents(tournaments, matchesByTournament, friendlies), (e, r, delta) => {
     if (r.pid !== pid) return;
     out.push(e.kind === 'bonus' ? { kind: 'bonus', tid: e.tid, place: e.place, players: e.players, delta, points: r.points }
-      : { kind: e.kind, tid: e.tid, mid: e.mid, opp: e.winner === pid ? e.loser : e.winner, won: e.winner === pid, half: !!e.half, delta, points: r.points });
+      : { kind: e.kind, tid: e.tid, mid: e.mid, opp: e.winner === pid ? e.loser : e.winner, won: e.winner === pid, half: !!e.half, free: !!e.free && e.loser === pid, delta, points: r.points });
   });
   return out;
 };
@@ -1270,7 +1284,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const APP_DATE = '30/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -2196,6 +2210,7 @@ try {
           h('table', { class: 'tbl', id: 'bonus-table' }, h('thead', null, h('tr', null, h('th', null, 'Joueurs'), h('th', null, '🥇'), h('th', null, '🥈'), h('th', null, '🥉'))),
             h('tbody', null, L.BONUS.map((b, i) => h('tr', null, h('td', null, L.BONUS[i + 1] ? b[0] + ' ou ' + (L.BONUS[i + 1][0] - 1) : b[0] + ' et plus'), ...b.slice(1).map((x) => h('td', null, sign(x))))))),
           h('p', { class: 'muted' }, 'Seulement si tous les matchs du tournoi sont joués.'),
+          h('div', { class: 'note-blue', id: 'final-free', style: 'margin-top:12px' }, h('b', null, 'Finale sans perte. '), 'Dès ' + L.BONUS[0][0] + ' joueurs, perdre la finale ne coûte aucun point. Le finaliste garde son bonus.'),
           h('h3', null, 'Points selon l’écart, pour un match de tournoi'), grid(), h('div', { class: 'ex', id: 'fftt-example' },
           'Exemple : Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim ' + sign(d.win) + ', Younes ' + sign(d.loss)),
           h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : ', h('a', { href: 'https://pingmap.fr/guide/calcul-points-fftt/', target: '_blank', rel: 'noopener' }, 'pingmap.fr'))];
@@ -3140,7 +3155,7 @@ try {
             delta(x.delta)) : h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
             h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), x.half ? h('span', { class: 'hw', 'aria-label': 'compte pour moitié' }, '½') : null,
-              h('div', { class: 'muted' }, x.kind === 'amical' ? '🤝 Amical' : tname[x.tid] || '')),
+              h('div', { class: 'muted' }, x.kind === 'amical' ? '🤝 Amical' : (tname[x.tid] || '') + (x.free ? ' · finale sans perte' : ''))),
             x.delta ? delta(x.delta) : h('span', { class: 'muted' }, '0'))) : h('p', { class: 'muted' }, 'Aucun match pour le moment.')));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
@@ -3155,7 +3170,15 @@ try {
     const me = session.pid;
     const firstName = splitName(session.name)[0];
     const hello = h('div', { class: 'hello', id: 'hello' }, 'Salut ' + firstName);
-    const wrap = h('div', null, hello);
+    // v2.5 : le match amical, en haut de l'accueil. Un score m'attend : je le valide ici ; sinon le bouton sert à créer un match.
+    const fbox = h('div', { id: 'home-friendly' });
+    const drawFriendly = (cards) => {
+      fbox.className = cards.length ? 'todo' : '';
+      fbox.replaceChildren(...(cards.length ? [h('div', { class: 'kicker' }, cards.length > 1 ? '🤝 ' + cards.length + ' matchs amicaux à valider' : '🤝 Match amical à valider'), ...cards] : []),
+        h('a', { class: 'btn ' + (cards.length ? 'ghost' : 'blue'), id: 'create-friendly', href: '#matchs/amicaux' }, (cards.length ? '➕' : '🤝') + ' Créer un match amical'));
+    };
+    drawFriendly([]);
+    const wrap = h('div', null, hello, fbox);
     const body = h('div', null, LOADING);
     let ts = null, lives = [], by = {}, names = null, referee = false, frs = [];
     const liveFriendlies = () => { const lf = frs.filter((f) => f.status === 'live' && f.live);
@@ -3163,11 +3186,11 @@ try {
         h('div', { class: 'line' }, h('span', { class: 'kicker' }, 'Amical · ' + setsLabel(f.setsToWin)), liveBadge()),
         scoreBoard({ id: f.id, p1: f.p1, p2: f.p2, status: 'todo', live: f.live, sets: [] }, (pid) => names[pid] || '?', f)))) : null; };
     // v2.0 : un score à confirmer se règle ici, sans changer d'écran.
-    const confirmCard = (m, what, onOk, onNo, noText) => {
+    const confirmCard = (m, what, onOk, onNo, noText, okBtn) => {
       const o = m.p1 === me ? m.p2 : m.p1, n = names[o] || '?', c = L._counts(m), flip = m.p2 === me;
       const [a, b] = m.sets.length === 1 ? [m.sets[0].a, m.sets[0].b] : [c.sa, c.sb];
       const err = h('div', { class: 'error', role: 'alert' });
-      const ok = h('button', { type: 'button', class: 'btn line' }, 'Confirmer'), no = h('button', { type: 'button', class: 'btn ghost' }, 'Contester');
+      const ok = okBtn || h('button', { type: 'button', class: 'btn line' }, 'Confirmer'), no = h('button', { type: 'button', class: 'btn ghost' }, 'Contester');
       ok.addEventListener('click', guarded(ok, err, onOk));
       no.addEventListener('click', guarded(no, err, async () => { if (window.confirm(noText)) await onNo(); }));
       return h('div', { class: 'conf', 'data-confirm': m.id }, h('div', { class: 't' }, avatar(o, n),
@@ -3176,16 +3199,16 @@ try {
       h('div', { class: 'b' }, ok, no), err);
     };
     const createBtn = (main) => h('a', { class: 'btn' + (main ? '' : ' ghost'), href: '#t/new', id: 'create-friends-t', style: main ? null : 'margin-top:14px' }, '➕ Créer un tournoi entre amis');
-    const friendlyBtn = () => h('a', { class: 'btn ghost', href: '#matchs/amicaux', style: 'margin:14px 0' }, 'Jouer un match amical');
     const draw = () => {
       if (!ts || !names) return;
       const pendF = frs.filter((f) => f.status === 'pending' && f.enteredBy !== me && (f.p1 === me || f.p2 === me)).map((f) => confirmCard(f, 'Match amical',
-        () => D.confirmFriendly(f.id), () => D.dropFriendly(f.id), 'Contester ce score ? Le match amical sera effacé.'));
+        () => D.confirmFriendly(f.id), () => D.dropFriendly(f.id), 'Contester ce score ? Le match amical sera effacé.', h('button', { type: 'button', class: 'btn blue' }, '✓ Valider')));
+      drawFriendly(pendF);
       const greet = (busy) => { hello.textContent = (busy ? 'À toi de jouer, ' : 'Salut ') + firstName; };
       if (!lives.length) {
         greet(pendF.length);
-        body.replaceChildren(...[...pendF, liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
-          createBtn(true), friendlyBtn(), past()].filter(Boolean));
+        body.replaceChildren(...[liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
+          createBtn(true), past()].filter(Boolean));
         return;
       }
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
@@ -3254,8 +3277,8 @@ try {
           several ? h('div', { class: 'kicker' }, t.name) : null,
           h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
             h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
-      body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), liveList,
-        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), createBtn(false), friendlyBtn(), past()].filter(Boolean));
+      body.replaceChildren(...[...confirms, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), liveList,
+        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), createBtn(false), past()].filter(Boolean));
     };
     const past = () => {
       const olds = ts.filter((t) => !lives.includes(t)).sort(byRecent);
