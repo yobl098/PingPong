@@ -981,17 +981,27 @@ PP.logic.weekOf = (ms) => Math.floor((ms / 86400000 + 3) / 7);
 PP.logic.allPlayed = (t, ms) => ms.length > 0 && ms.filter((m) => !m.bye).every((m) => m.status === 'done')
   && (t.format !== 'poolsko' || ms.some(PP.logic.isKO));
 
-// Tout ce qui change les points, dans l'ordre : { kind: 'match' | 'amical' | 'bonus', tid, mid, t, half, … }.
+// v2.5 : la finale d'un tournoi avec tableau (null pour des poules seules). Dès 4 joueurs, la perdre ne coûte aucun point.
+PP.logic.finalOf = function (t, matches) {
+  if (!t || (t.format !== 'elim' && t.format !== 'poolsko')) return null;
+  const ko = (matches || []).filter((m) => PP.logic.isKO(m) && !m.third);
+  const max = Math.max(0, ...ko.map((m) => m.round));
+  return ko.find((m) => m.round === max && m.slot === 0) || null;
+};
+
+// Tout ce qui change les points, dans l'ordre : { kind: 'match' | 'amical' | 'bonus', tid, mid, t, half, free, … }.
+// free : finale dont le perdant ne perd aucun point.
 PP.logic.pointEvents = function (tournaments, matchesByTournament, friendlies) {
   const L = PP.logic, all = [];
   let idx = 0;
   const valid = (m) => m && m.status === 'done' && !m.bye && m.p1 && m.p2 && (m.winner === m.p1 || m.winner === m.p2);
-  const add = (kind, m, tid, half) => all.push({ kind, tid, mid: String(m.id == null ? '' : m.id), t: L._millis(m.confirmedAt), half, i: idx++,
+  const add = (kind, m, tid, half, free) => all.push({ kind, tid, mid: String(m.id == null ? '' : m.id), t: L._millis(m.confirmedAt), half, free: !!free, i: idx++,
     winner: m.winner, loser: m.winner === m.p1 ? m.p2 : m.p1 });
   for (const t of tournaments || []) {
     const tid = String(t.id), ms = (matchesByTournament || {})[t.id] || [], ok = ms.filter(valid), n = (t.playerIds || []).length;
-    for (const m of ok) add('match', m, tid, n === 2 && L._millis(m.confirmedAt) >= L.POINTS_FROM);
-    const gains = L.bonusFor(n), end = Math.max(0, ...ok.map((m) => L._millis(m.confirmedAt)));
+    const gains = L.bonusFor(n), fin = gains && L.finalOf(t, ms);
+    for (const m of ok) { const now = L._millis(m.confirmedAt) >= L.POINTS_FROM; add('match', m, tid, n === 2 && now, m === fin && now); }
+    const end = Math.max(0, ...ok.map((m) => L._millis(m.confirmedAt)));
     if (!gains || end < L.POINTS_FROM || !L.allPlayed(t, ms)) continue;
     const pod = L.tournamentPodium(t, ms);
     if (!pod) continue;
@@ -1023,7 +1033,7 @@ PP.logic.replayPoints = function (events, visit) {
     w.wins++; l.losses++;
     if (e.kind === 'match') { w._t.add(e.tid); l._t.add(e.tid); }
     give(e, w, e.half ? PP.logic.halfDelta(d.win) : d.win);
-    give(e, l, e.half ? PP.logic.halfDelta(d.loss) : d.loss);
+    give(e, l, e.free ? 0 : e.half ? PP.logic.halfDelta(d.loss) : d.loss);
   }
   return rows;
 };
@@ -1044,13 +1054,13 @@ PP.logic.generalStandings = function (tournaments, matchesByTournament, activePi
 };
 
 // Historique des points FFTT d'un joueur (même ordre de rejeu que generalStandings), du plus ancien au plus récent.
-// Match ou amical : { kind, tid, mid, opp, won, half, delta, points } ; bonus : { kind: 'bonus', tid, place, players, delta, points }.
+// Match ou amical : { kind, tid, mid, opp, won, half, free, delta, points } ; bonus : { kind: 'bonus', tid, place, players, delta, points }.
 PP.logic.pointsHistory = function (tournaments, matchesByTournament, pid, friendlies) {
   const out = [];
   PP.logic.replayPoints(PP.logic.pointEvents(tournaments, matchesByTournament, friendlies), (e, r, delta) => {
     if (r.pid !== pid) return;
     out.push(e.kind === 'bonus' ? { kind: 'bonus', tid: e.tid, place: e.place, players: e.players, delta, points: r.points }
-      : { kind: e.kind, tid: e.tid, mid: e.mid, opp: e.winner === pid ? e.loser : e.winner, won: e.winner === pid, half: !!e.half, delta, points: r.points });
+      : { kind: e.kind, tid: e.tid, mid: e.mid, opp: e.winner === pid ? e.loser : e.winner, won: e.winner === pid, half: !!e.half, free: !!e.free && e.loser === pid, delta, points: r.points });
   });
   return out;
 };
@@ -1271,7 +1281,7 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 const APP_DATE = '30/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
@@ -2197,6 +2207,7 @@ try {
           h('table', { class: 'tbl', id: 'bonus-table' }, h('thead', null, h('tr', null, h('th', null, 'Joueurs'), h('th', null, '🥇'), h('th', null, '🥈'), h('th', null, '🥉'))),
             h('tbody', null, L.BONUS.map((b, i) => h('tr', null, h('td', null, L.BONUS[i + 1] ? b[0] + ' ou ' + (L.BONUS[i + 1][0] - 1) : b[0] + ' et plus'), ...b.slice(1).map((x) => h('td', null, sign(x))))))),
           h('p', { class: 'muted' }, 'Seulement si tous les matchs du tournoi sont joués.'),
+          h('div', { class: 'note-blue', id: 'final-free', style: 'margin-top:12px' }, h('b', null, 'Finale sans perte. '), 'Dès ' + L.BONUS[0][0] + ' joueurs, perdre la finale ne coûte aucun point. Le finaliste garde son bonus.'),
           h('h3', null, 'Points selon l’écart, pour un match de tournoi'), grid(), h('div', { class: 'ex', id: 'fftt-example' },
           'Exemple : Karim (490) bat Younes (530) : écart 40, surprise ⚡ → Karim ' + sign(d.win) + ', Younes ' + sign(d.loss)),
           h('p', { class: 'muted' }, 'Barème FFTT, coefficient 1. En cas d’égalité de points, le favori est celui qui a le plus de victoires. Source : ', h('a', { href: 'https://pingmap.fr/guide/calcul-points-fftt/', target: '_blank', rel: 'noopener' }, 'pingmap.fr'))];
@@ -3141,7 +3152,7 @@ try {
             delta(x.delta)) : h('div', { class: 'row' },
             h('span', { class: 'pill ' + (x.won ? 'done' : 'live') }, x.won ? 'V' : 'D'),
             h('span', { class: 'name' }, 'vs ' + (names[x.opp] || '?'), x.half ? h('span', { class: 'hw', 'aria-label': 'compte pour moitié' }, '½') : null,
-              h('div', { class: 'muted' }, x.kind === 'amical' ? '🤝 Amical' : tname[x.tid] || '')),
+              h('div', { class: 'muted' }, x.kind === 'amical' ? '🤝 Amical' : (tname[x.tid] || '') + (x.free ? ' · finale sans perte' : ''))),
             x.delta ? delta(x.delta) : h('span', { class: 'muted' }, '0'))) : h('p', { class: 'muted' }, 'Aucun match pour le moment.')));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
