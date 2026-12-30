@@ -1143,6 +1143,7 @@ test.describe('espace joueur', () => {
   });
 
   test('v1.4 : score en direct tenu par l’arbitre, vu en direct par les joueurs, puis validé', async ({ browser }) => {
+    test.setTimeout(60000); // 4 téléphones à la fois : 10 à 18 s en temps normal, plus de 30 s quand toute la suite tourne
     const { tid, names, matches } = await setup(browser, { n: 3, setsToWin: 1 });
     const byName = Object.fromEntries(Object.entries(names).map(([k, v]) => [v, k]));
     const target = matches.find((m) => ![m.p1, m.p2].includes(byName.Joueur3));

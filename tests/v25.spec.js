@@ -1,4 +1,4 @@
-// v2.5 : la finale perdue ne coûte aucun point ; bouton « Match amical » en haut de l'accueil du joueur.
+// v2.5 : la finale perdue ne coûte aucun point ; en haut de l'accueil, valider un amical en attente ou en créer un.
 // Lancé aussi en profil Android (voir playwright.config.js).
 const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers');
@@ -42,7 +42,7 @@ test.describe('v2.5 parcours', () => {
   test.beforeEach(async () => { await resetEmulators(); await createAdminUser(); });
   test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });
 
-  test('accueil : le bouton « Match amical » est en haut, avec ou sans tournoi en cours, et ouvre la saisie', async ({ browser }) => {
+  test('accueil : rien à valider, le bouton du haut crée un match amical, avec ou sans tournoi en cours', async ({ browser }) => {
     const a = await (await browser.newContext()).newPage();
     await openApp(a, 'admin-login');
     await a.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
@@ -56,7 +56,7 @@ test.describe('v2.5 parcours', () => {
     await p.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill('1001');
     await p.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
     await expect(p.locator('#hello')).toHaveText('Salut Joueur1');
-    const btn = p.getByRole('link', { name: 'Match amical' });
+    const btn = p.getByRole('link', { name: '🤝 Créer un match amical' });
     await expect(p.locator('#create-friends-t')).toBeVisible();
     await expect(btn).toHaveCount(1);
     const above = async (sel) => (await btn.boundingBox()).y < (await p.locator(sel).first().boundingBox()).y;
@@ -74,8 +74,53 @@ test.describe('v2.5 parcours', () => {
     await btn.click();
     await expect(p.locator('#new-friendly')).toBeVisible();
     await expect(p.locator('#friendly-opp')).toBeInViewport();
-    await goto(p, 'home');
-    await expect(p.locator('#home-friendly')).toBeVisible();
+  });
+
+  test('accueil : un amical attend ma validation, il passe en premier ; une fois validé, le bouton redevient « Créer »', async ({ browser }) => {
+    const a = await (await browser.newContext()).newPage();
+    await openApp(a, 'admin-login');
+    await a.getByLabel('E-mail', { exact: true }).fill(ADMIN.email);
+    await a.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
+    await a.getByRole('button', { name: 'Connexion admin' }).click();
+    await expect(a.getByRole('heading', { name: 'Joueurs' })).toBeVisible();
+    await a.evaluate(async () => { for (let i = 1; i <= 2; i++) await window.PP.data.createPlayer('Joueur' + i + ' NOM' + i, String(1000 + i)); });
+    const enter = async (i) => {
+      const p = await (await browser.newContext()).newPage();
+      await openApp(p);
+      await p.getByLabel('Nom', { exact: true }).fill('Joueur' + i + ' NOM' + i);
+      await p.getByLabel('Code (4 ou 5 chiffres)', { exact: true }).fill(String(1000 + i));
+      await p.getByRole('button', { name: /ENTRER SUR LE COURT/ }).click();
+      await expect(p.locator('#hello')).toContainText('Joueur' + i);
+      return p;
+    };
+    const p1 = await enter(1), p2 = await enter(2);
+    const send = () => p1.evaluate(async () => { const D = window.PP.data;
+      const ps = await new Promise((res) => { const un = D.watchPlayers((x) => { if (x.length === 2) { setTimeout(() => un(), 0); res(x); } }); });
+      await D.createFriendly(ps.find((x) => x.name.startsWith('Joueur2')).id, 1, [{ a: 11, b: 6 }]); });
+    await send();
+    const box = p2.locator('#home-friendly');
+    await expect(box.locator('.kicker')).toHaveText('🤝 Match amical à valider');
+    await expect(p2.locator('.conf')).toHaveCount(1); // une seule fois sur l'accueil
+    await expect(box.locator('.conf')).toContainText('Toi 6-11 Joueur1');
+    await expect(p2.locator('#hello')).toHaveText('À toi de jouer, Joueur2');
+    const ok = box.getByRole('button', { name: '✓ Valider' }), create = box.getByRole('link', { name: 'Créer un match amical' });
+    await expect(ok).toBeInViewport();
+    expect((await ok.boundingBox()).y).toBeLessThan((await create.boundingBox()).y);
+    // Celui qui a noté le score n'a rien à valider : son bouton sert à créer.
+    await expect(p1.locator('#home-friendly .conf')).toHaveCount(0);
+    await expect(p1.getByRole('link', { name: '🤝 Créer un match amical' })).toBeVisible();
+    await ok.click();
+    await expect(p2.locator('.conf')).toHaveCount(0);
+    await expect(p2.getByRole('link', { name: '🤝 Créer un match amical' })).toBeVisible();
+    await expect(p2.locator('#hello')).toHaveText('Salut Joueur2');
+    // Contester efface le match, après une question.
+    await send();
+    p2.once('dialog', (d) => d.accept());
+    await box.getByRole('button', { name: 'Contester' }).click();
+    await expect(p2.locator('.conf')).toHaveCount(0);
+    await goto(p2, 'matchs/amicaux');
+    await expect(p2.locator('[data-friendly]')).toHaveCount(1);
+    await expect(p2.locator('[data-friendly] .pill')).toHaveText('Défaite');
   });
 
   test('fiche du finaliste : la finale perdue vaut 0, le bonus reste', async ({ browser }) => {
