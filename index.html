@@ -82,6 +82,7 @@ button, input, select { font-family: inherit; }
 .ok { color: var(--up); font-weight: 600; margin: 8px 0; }
 .hello { font-size: 28px; font-weight: 900; letter-spacing: -.6px; margin: 10px 0 4px; }
 .hello b { color: var(--accent); }
+#home-friendly { margin: 10px 0 14px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
 .row .name { flex: 1; font-weight: 800; min-width: 120px; }
 .row.off .name { color: var(--muted); text-decoration: line-through; }
@@ -3155,7 +3156,8 @@ try {
     const me = session.pid;
     const firstName = splitName(session.name)[0];
     const hello = h('div', { class: 'hello', id: 'hello' }, 'Salut ' + firstName);
-    const wrap = h('div', null, hello);
+    // v2.5 : le match amical se lance d'ici, sans descendre sous les tournois.
+    const wrap = h('div', null, hello, h('a', { class: 'btn blue', id: 'home-friendly', href: '#matchs/amicaux' }, '🤝 Match amical'));
     const body = h('div', null, LOADING);
     let ts = null, lives = [], by = {}, names = null, referee = false, frs = [];
     const liveFriendlies = () => { const lf = frs.filter((f) => f.status === 'live' && f.live);
@@ -3176,7 +3178,6 @@ try {
       h('div', { class: 'b' }, ok, no), err);
     };
     const createBtn = (main) => h('a', { class: 'btn' + (main ? '' : ' ghost'), href: '#t/new', id: 'create-friends-t', style: main ? null : 'margin-top:14px' }, '➕ Créer un tournoi entre amis');
-    const friendlyBtn = () => h('a', { class: 'btn ghost', href: '#matchs/amicaux', style: 'margin:14px 0' }, 'Jouer un match amical');
     const draw = () => {
       if (!ts || !names) return;
       const pendF = frs.filter((f) => f.status === 'pending' && f.enteredBy !== me && (f.p1 === me || f.p2 === me)).map((f) => confirmCard(f, 'Match amical',
@@ -3185,7 +3186,7 @@ try {
       if (!lives.length) {
         greet(pendF.length);
         body.replaceChildren(...[...pendF, liveFriendlies(), h('div', { class: 'card' }, 'Aucun tournoi en cours pour le moment.'),
-          createBtn(true), friendlyBtn(), past()].filter(Boolean));
+          createBtn(true), past()].filter(Boolean));
         return;
       }
       const nm = (pid) => (pid ? names[pid] || '?' : 'À déterminer');
@@ -3255,7 +3256,7 @@ try {
           h('div', { class: 'line' }, h('b', null, nm(m.p1)), h('span', { class: 'vsx' }, 'VS'), h('b', null, nm(m.p2)),
             h('span', { class: 'pill ' + (m.status === 'pending' ? 'pending' : '') }, m.status === 'pending' ? 'À trancher' : 'À saisir'))))) : null;
       body.replaceChildren(...[...confirms, ...pendF, nextCard, refBlock, ...waitRows, liveBlock, liveFriendlies(), liveList,
-        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), createBtn(false), friendlyBtn(), past()].filter(Boolean));
+        mine.length ? null : h('p', { class: 'muted' }, several ? 'Tu ne joues dans aucun tournoi en cours.' : 'Tu ne joues pas dans ce tournoi.'), createBtn(false), past()].filter(Boolean));
     };
     const past = () => {
       const olds = ts.filter((t) => !lives.includes(t)).sort(byRecent);
