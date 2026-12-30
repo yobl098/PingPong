@@ -160,14 +160,19 @@ test.describe('mise en service : tournois joués de bout en bout', () => {
     const { pts, rec } = replay([...all.slice(0, nPool).map(game), { bonus: pool1, gain: 8 }, { bonus: pool2, gain: 4 }, { bonus: pool3, gain: 2 },
       ...all.slice(nPool).map(game), { bonus: elim1, gain: 6 }, { bonus: elim2, gain: 3 }]);
     await goto(any, 'general');
-    await expect(any.locator('[data-general]')).toHaveCount(6);
-    for (const p of players) {
+    // v2.4 : seuls les joueurs à 3 matchs ou plus sont au classement, les autres sont dans « Pas encore classés ».
+    const nbOf = (id) => rec[id].w + rec[id].l;
+    const ranked = players.filter((p) => nbOf(p.id) >= 3);
+    expect(ranked.length).toBeGreaterThanOrEqual(5);
+    await expect(any.locator('[data-general]')).toHaveCount(ranked.length);
+    for (const p of players.filter((x) => !ranked.includes(x))) await expect(any.locator('[data-unranked="' + p.name + '"]')).toContainText(nbOf(p.id) + '/3');
+    for (const p of ranked) {
       const row = any.locator('[data-general="' + p.name + '"]');
       await expect(row).toContainText(fr(pts[p.id]));
       await expect(row.locator('td.v')).toHaveText(String(rec[p.id].w));
       await expect(row.locator('td.l')).toHaveText(String(rec[p.id].l));
     }
-    const best = players.map((p) => p.id).sort((a, b) => pts[b] - pts[a] || rec[b].w - rec[a].w || (a < b ? -1 : 1))[0]; // à égalité parfaite : même départage que l'app (identifiant)
+    const best = ranked.map((p) => p.id).sort((a, b) => pts[b] - pts[a] || rec[b].w - rec[a].w || (a < b ? -1 : 1))[0]; // à égalité parfaite : même départage que l'app (identifiant)
     await expect(any.locator('[data-general]').first()).toHaveAttribute('data-general', names[best]);
 
     await ctx.close();

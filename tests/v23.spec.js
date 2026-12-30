@@ -161,7 +161,12 @@ test.describe('v2.3 parcours', () => {
     await a.locator('[data-pick="' + mardi + '"]').click();
     await expect(a.locator('#tournament-section h2.title')).toHaveText('Mardi');
     await goto(v, 'general');
-    await expect(v.locator('.gen .pts', { hasText: '503' })).toHaveCount(1); // le vainqueur ; un tournoi à 2 joueurs compte comme un amical
+    // Le vainqueur : 503, un tournoi à 2 joueurs compte comme un amical (v2.4 : 1 match sur 3, pas encore classé).
+    await v.locator('#unranked summary').click();
+    await expect(v.locator('[data-unranked]', { hasText: '1/3' })).toHaveCount(2);
+    const winner = await a.evaluate(async (tid) => (await new Promise((res) => { const un = window.PP.data.watchMatches(tid, (m) => { if (m.length && m[0].winner) { setTimeout(() => un(), 0); res(m); } }); }))[0].winner, lundi);
+    await goto(v, 'j/' + winner);
+    await expect(v.locator('#player-card .hero')).toContainText('503 pts');
   });
 
   test('amicaux : le compteur de la semaine, la fiche et le classement ; bonus sur la fiche et dans les résultats', async ({ browser }) => {
@@ -183,9 +188,15 @@ test.describe('v2.3 parcours', () => {
     }
     // 500 → 503 → 506 : le 3e amical ne change rien.
     await goto(p1, 'general');
-    await expect(p1.locator('[data-general="Joueur1 NOM1"] .pts')).toHaveText('506');
-    await expect(p1.locator('[data-general="Joueur2 NOM2"] .pts')).toHaveText('495');
-    await expect(p1.locator('[data-general="Joueur1 NOM1"] td.v')).toHaveText('2');
+    // v2.4 : 2 matchs comptés sur 3, donc pas encore au classement ; les points sont sur la fiche.
+    await expect(p1.locator('[data-general]')).toHaveCount(0);
+    for (const [who, pts] of [['Joueur1 NOM1', '506 pts'], ['Joueur2 NOM2', '495 pts']]) {
+      await expect(p1.locator('[data-unranked="' + who + '"]')).toContainText('2/3');
+      await p1.locator('[data-unranked="' + who + '"]').click();
+      await expect(p1.locator('#player-card .hero')).toContainText(who);
+      await expect(p1.locator('#player-card .hero')).toContainText(pts);
+      await goto(p1, 'general');
+    }
     // Tournoi à élimination à 4, joué en entier : bonus pour le vainqueur et le finaliste.
     const tid = await launch(a, 'Coupe', [1, 2, 3, 4], { format: 'elim', poolCount: undefined });
     for (const m of ['r1s0', 'r1s1', 'r2s0']) await a.evaluate(([id, mid]) => window.PP.data.adminSetScore(id, mid, [{ a: 11, b: 6 }]), [tid, m]);
@@ -194,8 +205,9 @@ test.describe('v2.3 parcours', () => {
     await expect(p2.locator('#champion')).toContainText('2 V · 0 D · invaincu · bonus +6');
     await expect(p2.locator('.place').first()).toContainText('bonus +3');
     const champ = await p2.locator('#champion .title').textContent();
-    await goto(p2, 'general');
-    await p2.locator('[data-general="' + champ + '"] a.who').click();
+    // Le tirage du tableau décide du champion : on ouvre sa fiche directement, qu'il ait déjà 3 matchs ou non.
+    const champId = await p2.evaluate((n) => new Promise((res) => { const un = window.PP.data.watchPlayers((p) => { const x = p.find((y) => y.name === n); if (x) { setTimeout(() => un(), 0); res(x.id); } }); }), champ);
+    await goto(p2, 'j/' + champId);
     await expect(p2.locator('#player-card [data-bonus="1"]')).toContainText('Bonus vainqueur');
     await expect(p2.locator('#player-card [data-bonus="1"]')).toContainText('Coupe · 4 joueurs');
     await goto(p2, 'j/' + (await p2.evaluate(async () => { const D = window.PP.data; return new Promise((res) => { const un = D.watchPlayers((p) => { setTimeout(() => un(), 0); res(p.find((x) => x.name.startsWith('Joueur1')).id); }); }); })));
@@ -238,7 +250,8 @@ test.describe('v2.3 parcours', () => {
     expect((await read(vieux + '/matches')).documents).toHaveLength(3);
     for (const t of [joue, attente, samedi]) expect(await statusOf(t)).toBe('live');
     await goto(o, 'general');
-    await expect(o.locator('.gen .v').filter({ hasText: /^2$|^1$/ }).first()).toBeVisible();
+    // Les matchs de « Vieux » et de « Joué hier » comptent toujours : 2 joueurs à 2 matchs sur 3, ou 1 commun à 2.
+    await expect(o.locator('[data-unranked] .steps3 b').filter({ hasText: /^[12]\/3$/ }).first()).toBeVisible();
   });
 
   test('48 h sans match : l’admin enregistre la fin de n’importe quel tournoi', async ({ browser }) => {
