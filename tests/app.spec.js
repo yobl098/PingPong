@@ -16,7 +16,7 @@ async function handStart(page) {
 test('shows title and version pill', async ({ page }) => {
   await openApp(page);
   await expect(page.locator('h1')).toContainText('PingPong');
-  await expect(page.locator('.version-pill')).toHaveText(/^v2\.3 · \d{2}\/\d{2}\/\d{4}$/);
+  await expect(page.locator('.version-pill')).toHaveText(/^v2\.4 · \d{2}\/\d{2}\/\d{4}$/);
   await expect(page.locator('.credit')).toHaveText('Développé par Younes Bouchta');
 });
 
@@ -874,11 +874,16 @@ test.describe('espace joueur', () => {
     await expect(pa.locator('[data-standing]').first()).toHaveAttribute('data-standing', A);
     // classement général : tournoi à 2 joueurs, compté comme un amical depuis la v2.3 (50 %) : 500 + 3 / 500 - 2,5
     await goto(pa, 'general');
-    await expect(pa.locator('[data-general="' + A + '"]')).toContainText('503');
-    await expect(pa.locator('[data-general="' + B + '"]')).toContainText('497,5');
-    await expect(pa.locator('[data-general="' + A + '"] td.v')).toHaveText('1');
-    await expect(pa.locator('[data-general="' + A + '"] td.l')).toHaveText('0');
+    // v2.4 : pas encore classés après 1 match ; les points se lisent sur la fiche.
+    await expect(pa.locator('[data-general]')).toHaveCount(0);
     await expect(pa.getByRole('link', { name: /Comment ça marche/ })).toHaveAttribute('href', '#regles');
+    for (const [who, pts] of [[A, '503 pts'], [B, '497,5 pts']]) {
+      await expect(pa.locator('[data-unranked="' + who + '"]')).toContainText('1/3');
+      await pa.locator('[data-unranked="' + who + '"]').click();
+      await expect(pa.locator('#player-card .hero')).toContainText(who);
+      await expect(pa.locator('#player-card .hero')).toContainText(pts);
+      await goto(pa, 'general');
+    }
   });
 
   test('offline score is synced', async ({ browser }) => {
@@ -1260,9 +1265,9 @@ test.describe('espace joueur', () => {
     await pb.locator('[data-friendly]').getByRole('button', { name: 'Confirmer' }).click();
     await expect(pb.locator('[data-friendly]')).toContainText('Défaite');
     await goto(pa, 'general');
-    await expect(pa.locator('[data-general="Joueur1"]')).toContainText('503');
-    await expect(pa.locator('[data-general="Joueur1"] td.v')).toHaveText('1');
-    await pa.locator('[data-general="Joueur1"] a').click();
+    await expect(pa.locator('[data-unranked="Joueur1"]')).toContainText('1/3');
+    await pa.locator('[data-unranked="Joueur1"]').click();
+    await expect(pa.locator('#player-card .hero')).toContainText('503 pts');
     await expect(pa.locator('#player-card')).toContainText('Amical');
     await expect(pa.locator('#player-card .stats').nth(1)).toContainText('1 V · 0 D');
   });

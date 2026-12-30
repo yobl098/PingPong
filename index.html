@@ -162,6 +162,17 @@ a.tcard.hl { border-left: 3px solid var(--accent); padding-left: 10px; }
 .down { color: var(--down); font-weight: 800; }
 .delta { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
 .delta.up { background: #2fe38a22; } .delta.down { background: #ff2d5522; }
+#unranked { margin: 12px 0 8px; border-top: 1px solid var(--line); }
+#unranked summary { min-height: 44px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 700; cursor: pointer; list-style: none; }
+#unranked summary::-webkit-details-marker { display: none; }
+#unranked summary::after { content: '›'; font-size: 20px; line-height: 1; transition: transform .15s; }
+#unranked[open] summary::after { transform: rotate(90deg); }
+#unranked a.row { color: var(--text); text-decoration: none; min-height: 48px; }
+.steps3 { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.steps3 i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
+.steps3 i.on { background: var(--accent); }
+.steps3 b { margin-left: 4px; font-size: 13px; color: var(--muted); }
+.unranked-note { display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--muted); font-weight: 700; }
 a.how { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-weight: 800; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-bottom: 8px; }
 .chip { font-family: var(--mono); background: #0a101d; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-weight: 700; font-size: 13px; }
@@ -1016,6 +1027,10 @@ PP.logic.replayPoints = function (events, visit) {
   return rows;
 };
 
+// v2.4 : on entre au classement à partir de 3 matchs qui comptent (colonnes V + D : tournois, et amicaux comptés à 50 %).
+PP.logic.MIN_MATCHES = 3;
+PP.logic.isRanked = (r) => !!r && r.wins + r.losses >= PP.logic.MIN_MATCHES;
+
 // activePids (optionnel) : joueurs actifs sans match confirmé, listés à 500 points (0–0).
 PP.logic.generalStandings = function (tournaments, matchesByTournament, activePids, friendlies) {
   const rows = PP.logic.replayPoints(PP.logic.pointEvents(tournaments, matchesByTournament, friendlies));
@@ -1255,8 +1270,8 @@ PP.demos = {
 };
 </script>
 <script type="module">
-const APP_VERSION = '2.3';
-const APP_DATE = '29/12/2026';
+const APP_VERSION = '2.4';
+const APP_DATE = '30/12/2026';
 const FIREBASE_VERSION = '12.19.0';
 const CDN = 'https://www.gstatic.com/firebasejs/' + FIREBASE_VERSION + '/';
 const NAME_OR_PASSWORD_ERROR = 'Nom ou code incorrect';
@@ -2176,6 +2191,7 @@ try {
           h('tbody', null, h('tr', null, h('td', null, '🏆 Tournoi'), h('td', null, '100 %'), h('td', null, sign(w0) + ' / ' + sign(l0))),
             h('tr', null, h('td', null, '🤝 Amical, ou tournoi à 2 joueurs'), h('td', null, '50 %'), h('td', null, sign(L.halfDelta(w0)) + ' / ' + sign(L.halfDelta(l0)))))),
           h('p', { class: 'muted' }, 'Au plus ' + L.LIGHT_PER_WEEK + ' amicaux par semaine comptent contre le même joueur, du lundi au dimanche. Les amicaux d’avant le 29/12/2026 à 20 h restent sans points.'),
+          h('p', { class: 'muted', id: 'min-matches' }, 'On entre au classement à partir de ' + L.MIN_MATCHES + ' matchs qui comptent, tournois et amicaux.'),
           h('h3', null, 'Bonus de fin de tournoi'),
           h('table', { class: 'tbl', id: 'bonus-table' }, h('thead', null, h('tr', null, h('th', null, 'Joueurs'), h('th', null, '🥇'), h('th', null, '🥈'), h('th', null, '🥉'))),
             h('tbody', null, L.BONUS.map((b, i) => h('tr', null, h('td', null, L.BONUS[i + 1] ? b[0] + ' ou ' + (L.BONUS[i + 1][0] - 1) : b[0] + ' et plus'), ...b.slice(1).map((x) => h('td', null, sign(x))))))),
@@ -3001,14 +3017,17 @@ try {
   };
 
   // ---- Classement des joueurs (tous tournois, points FFTT) ----
+  // Matchs joués avant d'entrer au classement : « 2/3 » avec une barre par match.
+  const rankSteps = (n) => h('span', { class: 'steps3' }, Array.from({ length: L.MIN_MATCHES }, (_, i) => h('i', { class: i < n ? 'on' : null, 'aria-hidden': 'true' })), h('b', null, n + '/' + L.MIN_MATCHES));
   UI.generalScreen = () => {
     const box = h('div', { class: 'card' }, h('h2', null, 'Classement général'), LOADING);
-    const st = { ts: null, by: null, names: null, active: [], fr: null };
+    const st = { ts: null, by: null, names: null, active: [], fr: null, open: null };
     const draw = () => {
       if (!st.ts || !st.by || !st.names || !st.fr) return;
       const nameOf = (pid) => st.names[pid] || '?';
       const key = (r) => [r.points, r.wins];
-      const rows = L.generalStandings(st.ts, st.by, st.active, st.fr)
+      const all = L.generalStandings(st.ts, st.by, st.active, st.fr);
+      const rows = all.filter(L.isRanked)
         .sort((x, y) => key(y)[0] - key(x)[0] || key(y)[1] - key(x)[1] || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
       const same = (a, b) => key(a)[0] === key(b)[0] && key(a)[1] === key(b)[1];
       const rank = rows.map((r, i) => {
@@ -3017,19 +3036,26 @@ try {
         const tie = rows.some((o, j) => j !== i && same(o, r));
         return (first + 1) + (tie ? '=' : '');
       });
-      // Médaille seulement pour un joueur qui a déjà joué (pas de podium à 0 match).
-      const medal = (rk, r) => (r.wins + r.losses ? { 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk : rk);
+      const medal = (rk) => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[parseInt(rk, 10)] || rk);
+      // Joueurs actifs à moins de 3 matchs : à part, sans place ni points, dans un volet fermé (ouvert si j'en fais partie).
+      const n = (r) => r.wins + r.losses;
+      const wait = all.filter((r) => !L.isRanked(r) && st.active.includes(r.pid)).sort((x, y) => n(y) - n(x) || nameOf(x.pid).localeCompare(nameOf(y.pid), 'fr'));
+      const waiting = wait.length ? h('details', { id: 'unranked', open: (st.open === null ? wait.some((r) => session && r.pid === session.pid) : st.open) ? '' : null },
+        h('summary', null, 'Pas encore classés (' + wait.length + ')'),
+        wait.map((r) => h('a', { class: 'row', href: '#j/' + r.pid, 'data-unranked': nameOf(r.pid) }, avatar(r.pid, nameOf(r.pid)), h('span', { class: 'name nm2' }, nameStack(nameOf(r.pid))), rankSteps(n(r))))) : null;
+      if (waiting) waiting.querySelector('summary').addEventListener('click', () => { st.open = !waiting.open; });
       const delta = (d) => d > 0 ? h('span', { class: 'delta up' }, '▲ ' + frNum(d)) : d < 0 ? h('span', { class: 'delta down' }, '▼ ' + frNum(-d)) : h('span', { class: 'muted' }, '–');
-      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tournois et amicaux, points FFTT'),
+      box.replaceChildren(h('h2', { class: 'title' }, 'Classement'), h('div', { class: 'muted' }, 'Tournois et amicaux, dès ' + L.MIN_MATCHES + ' matchs joués'),
         rows.length ? h('table', { class: 'tbl fit gen' },
           h('thead', null, h('tr', null, h('th', null, '#'), h('th', null, 'Joueur'), h('th', { class: 'num' }, 'V'), h('th', { class: 'num' }, 'D'),
             h('th', { class: 'num' }, 'Pts'), h('th', { class: 'num' }, '+/−'))),
           h('tbody', null, rows.map((r, i) => h('tr', { 'data-general': nameOf(r.pid), class: session && r.pid === session.pid ? 'me' : null },
-            h('td', { class: 'num rk' }, medal(rank[i], r)),
+            h('td', { class: 'num rk' }, medal(rank[i])),
             h('td', null, h('a', { class: 'who', href: '#j/' + r.pid }, avatar(r.pid, nameOf(r.pid)), h('span', { class: 'nm2' }, nameStack(nameOf(r.pid)), formDots(L.recentForm(st.ts, st.by, r.pid, 5, st.fr), true)))),
             h('td', { class: 'num v' }, r.wins), h('td', { class: 'num l' }, r.losses),
             h('td', { class: 'num pts' }, frNum(r.points)), h('td', { class: 'num' }, delta(r.lastDelta))))))
-          : h('p', { class: 'muted' }, 'Aucun joueur pour le moment.'),
+          : h('p', { class: 'muted', id: 'no-ranked' }, 'Personne n’a encore joué ' + L.MIN_MATCHES + ' matchs.'),
+        waiting,
         h('a', { class: 'how', href: '#regles' }, 'Comment ça marche ? Départ 500 pts, grille officielle FFTT ›'));
     };
     track(D.watchTournaments((ts) => { st.ts = ts; draw(); }, () => loadFail(box)));
@@ -3049,10 +3075,10 @@ try {
       const names = Object.fromEntries(st.ps.map((p) => [p.id, p.name]));
       const p = st.ps.find((x) => x.id === pid);
       if (!p) { box.replaceChildren(h('div', { class: 'card' }, 'Joueur introuvable')); return; }
-      const rows = L.generalStandings(st.ts, st.by, st.ps.filter((x) => x.active !== false).map((x) => x.id), st.fr)
-        .sort((x, y) => y.points - x.points || y.wins - x.wins || String(names[x.pid]).localeCompare(String(names[y.pid]), 'fr'));
+      const all = L.generalStandings(st.ts, st.by, st.ps.filter((x) => x.active !== false).map((x) => x.id), st.fr);
+      const rows = all.filter(L.isRanked).sort((x, y) => y.points - x.points || y.wins - x.wins || String(names[x.pid]).localeCompare(String(names[y.pid]), 'fr'));
       const i = rows.findIndex((r) => r.pid === pid);
-      const r = rows[i] || { points: 500, wins: 0, losses: 0, lastDelta: 0 };
+      const r = all.find((x) => x.pid === pid) || { points: 500, wins: 0, losses: 0, lastDelta: 0 };
       const hist = L.pointsHistory(st.ts, st.by, pid, st.fr);
       const inT = hist.filter((x) => x.kind === 'match'), frN = hist.filter((x) => x.kind === 'amical').length;
       const titles = st.ts.filter((t) => { const pod = isFinished(t, st.by[t.id] || []) && L.tournamentPodium(t, st.by[t.id] || []); return pod && pod.first === pid; }).length;
@@ -3096,6 +3122,7 @@ try {
           h('div', { class: 'title', style: 'margin:8px 0 2px' }, p.name),
           h('div', { class: 'muted' }, (i >= 0 ? (i + 1) + (i ? 'e' : 'er') + ' · ' : '') + frNum(r.points) + ' pts ', r.lastDelta ? delta(r.lastDelta) : null,
             p.referee ? h('span', { class: 'pill ref', style: 'margin-left:6px' }, '🧑‍⚖️ Arbitre') : null),
+          i < 0 ? h('div', { class: 'unranked-note', id: 'unranked-note' }, 'Pas encore classé', rankSteps(tot)) : null,
           spark, h('div', { class: 'muted' }, 'Évolution des points · ' + Math.min(hist.length, 10) + ' derniers matchs')),
         h('div', { class: 'card stats' },
           h('div', null, h('div', { class: 'n up' }, r.wins), h('div', { class: 'k' }, 'victoires')),

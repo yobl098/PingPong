@@ -145,7 +145,9 @@ test.describe('v2.2 parcours', () => {
   });
 
   test('classement : les points à virgule ne touchent pas la pastille, même sur un petit écran', async ({ browser }) => {
-    const { page } = await setup(browser, true);
+    const { page, ancien } = await setup(browser, true);
+    // v2.4 : il faut 3 matchs pour apparaître au classement.
+    for (const m of await matchesOf(page, ancien)) await page.evaluate(([t, id]) => window.PP.data.adminSetScore(t, id, [{ a: 11, b: 5 }]), [ancien, m.id]);
     await goto(page, 'general');
     const row = page.locator('[data-general]').first();
     await expect(row).toBeVisible();
