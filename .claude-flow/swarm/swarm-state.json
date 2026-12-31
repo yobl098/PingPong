@@ -1,0 +1,25 @@
+{
+  "swarms": {
+    "swarm-1798726361945-8q9xuv": {
+      "swarmId": "swarm-1798726361945-8q9xuv",
+      "topology": "mesh",
+      "maxAgents": 3,
+      "status": "running",
+      "agents": [
+        "agent-1798726366433-jyfyax"
+      ],
+      "tasks": [],
+      "config": {
+        "topology": "mesh",
+        "maxAgents": 3,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-12-31T14:12:41.945Z",
+      "updatedAt": "2026-12-31T14:12:41.945Z"
+    }
+  },
+  "version": "3.0.0"
+}

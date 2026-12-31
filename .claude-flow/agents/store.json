@@ -1,0 +1,21 @@
+{
+  "agents": {
+    "agent-1798726366433-jyfyax": {
+      "agentId": "agent-1798726366433-jyfyax",
+      "agentType": "architect",
+      "name": "design",
+      "status": "idle",
+      "health": 1,
+      "taskCount": 0,
+      "config": {
+        "provider": "anthropic",
+        "timeout": 300,
+        "autoTools": true
+      },
+      "createdAt": "2026-12-31T14:12:46.433Z",
+      "model": "opus",
+      "modelRoutedBy": "default"
+    }
+  },
+  "version": "3.0.0"
+}

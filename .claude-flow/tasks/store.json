@@ -1,0 +1,47 @@
+{
+  "tasks": {
+    "task-1798726363021-9wmadv": {
+      "taskId": "task-1798726363021-9wmadv",
+      "type": "implementation",
+      "description": "Chercher 3 directions visuelles tirees du vrai ping-pong",
+      "priority": "normal",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [],
+      "createdAt": "2026-12-31T14:12:43.021Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1798726361945-8q9xuv"
+    },
+    "task-1798726364145-6rivmy": {
+      "taskId": "task-1798726364145-6rivmy",
+      "type": "implementation",
+      "description": "Dessiner accueil et classement pour chaque direction",
+      "priority": "normal",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [],
+      "createdAt": "2026-12-31T14:12:44.145Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1798726361945-8q9xuv"
+    },
+    "task-1798726365272-gmdbif": {
+      "taskId": "task-1798726365272-gmdbif",
+      "type": "implementation",
+      "description": "Relire: contraste, 44 px, 12 px, iPhone 375",
+      "priority": "normal",
+      "status": "pending",
+      "progress": 0,
+      "assignedTo": [],
+      "tags": [],
+      "createdAt": "2026-12-31T14:12:45.272Z",
+      "startedAt": null,
+      "completedAt": null,
+      "swarmId": "swarm-1798726361945-8q9xuv"
+    }
+  },
+  "version": "3.0.0"
+}
